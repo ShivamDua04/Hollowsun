@@ -1,44 +1,575 @@
-import type { Ctx, EnchantDef, ItemDef, ItemId, ItemStack, PlayerStats, Recipe, RpgApi, SkillDef } from '../core/contract';
-import { BLOCKS } from '../blocks';
+import * as THREE from 'three';
+import type { Actor, Ctx, ItemDef, ItemId, ItemStack, Marker, PlayerStats, Rarity, Recipe, SovereignId } from '../core/contract';
+import { SOVEREIGNS } from '../core/contract';
+import { blockId } from '../blocks';
+import { CHARM_BY_ID, type Condition } from './charms';
+import { FLASK } from './consumables';
+import { DUNGEON_BOSSES, FOES, Luck, SOVEREIGN_DROPS, foeAsh, foeXp, hasFinds, newCharm, rollBlock, rollChest, rollFoe, type ChestType, type Drop } from './drops';
+import { BASE_FLASKS, DEATH_TOLL, DUPLICATE_ASH, MAX_LEVEL, MAX_WEAPON_LEVEL, SOVEREIGN_REWARD, UPGRADE_DISCOUNT, enchantAsh, enchantReagents, ashScale, enchantSlots, salvageAsh, tierScale, upgradeAsh, upgradeNeeds, weaponPower, xpForLevel } from './economy';
+import { ENCHANTS, ENCHANT_BY_ID } from './enchants';
+import type { RpgHost } from './host';
 import { itemIcon } from './icons';
+import { itemArt } from './art/paint';
+import { HOTBAR, Inventory, SLOTS } from './inventory';
+import { ITEMS, SOVEREIGN_RELIC, SOVEREIGN_WEAPON, blockItem } from './items';
+import { noMods, type PartialMods } from './mods';
+import { Procs } from './procs';
+import { RECIPES } from './recipes';
+import { SKILLS, SKILL_BY_ID } from './skills';
+import { computeStats, newStats, type Buff, type StatSource } from './stats';
+import { Glow } from './world/glow';
+import { Pickups, type SavedPickup } from './world/pickups';
+import { PlacedProps, Remains, type SavedRemains } from './world/places';
 
-/** STUB: a sword, blocks and flat stats. Owned by the items agent. */
-export class Rpg implements RpgApi {
-  readonly items = new Map<ItemId, ItemDef>();
-  readonly recipes: Recipe[] = []; readonly enchants: EnchantDef[] = []; readonly skills: SkillDef[] = [];
-  readonly slots: (ItemStack | null)[] = Array(36).fill(null);
-  selected = 0; readonly charms: (ItemStack | null)[] = [null, null, null];
-  level = 1; xp = 0; xpNext = 100; ash = 0; skillPoints = 0;
-  readonly stats: PlayerStats = { maxHp: 100, maxDread: 100, maxStamina: 100, attack: 1, rite: 1, defense: 1, speed: 1, critChance: 0.05, critDamage: 1.5, dreadGain: 1, lifesteal: 0 };
-  constructor(private ctx: Ctx) {
-    this.items.set('gravebrand', { id: 'gravebrand', name: 'Gravebrand', kind: 'weapon', rarity: 'common', description: 'The sword you were buried with.', stack: 1, weapon: { class: 'katana', damage: 14, speed: 1, poise: 12, element: 'steel' } });
-    for (const b of BLOCKS) if (b && b.category) this.items.set(`block:${b.id}`, { id: `block:${b.id}`, name: b.name, kind: 'block', rarity: 'common', description: '', stack: 99 });
-    this.slots[0] = { id: 'gravebrand', count: 1 };
-    if (ctx.mode === 'builder') [55, 77, 25, 58, 69, 70, 62, 76].forEach((id, i) => { this.slots[i + 1] = { id: `block:${id}`, count: 99 }; });
-    ctx.events.on('blockBroken', (e) => { if (ctx.mode === 'story' && this.items.has(`block:${e.id}`)) this.give(`block:${e.id}`, 1, true); });
-    ctx.events.on('kill', (e) => { if (e.byPlayer) { this.ash += 5; this.addXp(10); } });
-  }
-  get held() { return this.slots[this.selected]; }
-  get heldDef() { return this.held ? this.items.get(this.held.id) ?? null : null; }
-  give(id: ItemId, count = 1, silent = false) {
-    const s = this.slots.find((x) => x?.id === id) ?? null;
-    if (s && (this.items.get(id)?.stack ?? 1) > 1) s.count += count;
-    else { const i = this.slots.indexOf(null); if (i < 0) return; this.slots[i] = { id, count }; }
-    if (!silent) this.ctx.events.emit('itemGained', { id, count });
-  }
-  take(id: ItemId, count = 1) { const i = this.slots.findIndex((s) => s?.id === id && s.count >= count); if (i < 0) return false; const s = this.slots[i]!; s.count -= count; if (s.count <= 0) this.slots[i] = null; return true; }
-  count(id: ItemId) { return this.slots.reduce((a, s) => a + (s?.id === id ? s.count : 0), 0); }
-  select(i: number) { this.selected = (i + 9) % 9; }
-  move(a: number, b: number) { [this.slots[a], this.slots[b]] = [this.slots[b], this.slots[a]]; }
-  equipCharm(_s: number, _i: number) {}
-  use(slot: number) { const s = this.slots[slot], d = s && this.items.get(s.id); if (!d?.use?.(this.ctx)) return false; return this.take(d.id); }
-  canCraft(_r: Recipe) { return false; } craft(_id: string) { return false; }
-  enchant(_s: number, _e: string) { return false; } enchantCost(_s: number, _e: string) { return 0; }
-  upgradeWeapon(_s: number) { return false; } upgradeCost(_s: number) { return { ash: 0, needs: [] }; }
-  rank(_s: string) { return 0; } learnSkill(_id: string) { return false; }
-  addXp(n: number) { this.xp += n; while (this.xp >= this.xpNext) { this.xp -= this.xpNext; this.level++; this.ctx.events.emit('levelUp', { level: this.level }); } }
-  icon(id: ItemId) { return id.startsWith('block:') ? itemIcon(+id.slice(6)) : itemIcon(62); }
-  update(_dt: number) {}
-  serialize() { return { slots: this.slots, selected: this.selected, level: this.level, xp: this.xp, ash: this.ash }; }
-  restore(d: unknown) { const s = d as { slots: (ItemStack | null)[]; selected: number; level: number; xp: number; ash: number }; s.slots.forEach((x, i) => { this.slots[i] = x; }); this.selected = s.selected; this.level = s.level; this.xp = s.xp; this.ash = s.ash; }
+type Slot = ItemStack | null;
+/** Fields may be missing in saves from older versions, and unknown in saves from newer ones. */
+interface Saved {
+  version: number;
+  slots: Slot[]; charms: Slot[]; selected: number;
+  level: number; xp: number; ash: number; bonusPoints: number; ranks: Record<string, number>;
+  forged: number; crafted: string[]; slain: SovereignId[]; seen: ItemId[]; home: [number, number, number] | null;
+  misses: Record<string, number>; placed: string[]; ground: SavedPickup[]; remains: SavedRemains | null;
+  procs: { wickReady?: boolean };
+  /** Items this version does not know, kept so a newer one can hand them back. */
+  unknown: ItemStack[];
 }
+
+const STORY_START: [ItemId, number][] = [['gravebrand', 1], ['gravepick', 1], [FLASK, BASE_FLASKS], [blockItem(blockId('dark_planks')), 24], [blockItem(blockId('soul_lantern')), 6]];
+const STORY_BAG: [ItemId, number][] = [['headstone-chip', 1], ['homeward-candle', 1]];
+const BUILDER_BLOCKS = ['blackstone_bricks', 'dark_planks', 'roof_tile', 'paper_screen', 'soul_lantern', 'crimson_log', 'gilded_brick'];
+const BUILDER_BAG: ItemId[] = ['twinfangs', 'widowpike', 'mournweight', 'lastharvest', 'thousandcuts', 'stormpiercer', 'furnacemaul', 'choirglass', 'nullcrown', 'sixthmouth', FLASK, 'cinder-pot', 'frost-bell'];
+const MAX_PLACED = 6000;
+
+/** Inventory, crafting, enchanting, levels and loot. The rules live in the files next to this one. */
+export class Rpg implements RpgHost, StatSource {
+  readonly items = ITEMS;
+  readonly recipes: readonly Recipe[] = RECIPES;
+  readonly enchants = ENCHANTS;
+  readonly skills = SKILLS;
+  readonly charms: Slot[] = [null, null, null];
+  readonly stats: PlayerStats = newStats();
+  readonly buffs = new Map<string, Buff>();
+  selected = 0; level = 1; xp = 0; ash = 0;
+  home: THREE.Vector3 | null = null;
+
+  private bag = new Inventory();
+  private mods = noMods();
+  private ranks = new Map<string, number>();
+  private bonusPoints = 0;
+  /** Best weapon level ever forged. Reaching it again costs less. */
+  private forged = 0;
+  private crafted = new Set<string>();
+  private fallen = new Set<SovereignId>();
+  /** Charms and weapons ever held, so chests keep offering new ones even after old ones are sold. */
+  private seen = new Set<ItemId>();
+  /** Placed blocks that would otherwise pay out as if they were natural. */
+  private placed = new Set<string>();
+  private unknown: ItemStack[] = [];
+  private luck = new Luck();
+  private procs: Procs;
+  private glow = new Glow();
+  private pickups: Pickups;
+  private props: PlacedProps;
+  private remains: Remains;
+  private safe = new THREE.Vector3();
+  private clock = 0;
+  private free: boolean;
+
+  constructor(private ctx: Ctx) {
+    this.free = ctx.mode === 'builder';
+    this.procs = new Procs(ctx);
+    this.pickups = new Pickups(ctx, {
+      collect: (id, n) => this.collect(id, n), ash: (n) => { this.ash += n; },
+      room: (id) => this.bag.room(id) > 0, range: () => 5.5 + this.mods.magnet,
+    });
+    this.props = new PlacedProps(ctx, {
+      loot: (type, tier, at) => this.openChest(type, tier, at),
+      found: (m) => this.lanternFound(m), rest: (m) => this.rest(m),
+    });
+    this.remains = new Remains(ctx, (ash, at) => this.reclaim(ash, at));
+    ctx.scene.add(this.glow.mesh);
+    this.stock();
+    this.listen();
+    this.refresh();
+    if (import.meta.env.DEV) void import('./validate').then((v) => { for (const line of v.validateData()) console.error('Item data:', line); });
+  }
+
+  private stock() {
+    const put = (i: number, id: ItemId, count: number) => { this.slots[i] = { id, count }; };
+    if (this.free) {
+      put(0, 'gravebrand', 1); put(1, 'gravepick', 1);
+      BUILDER_BLOCKS.forEach((k, i) => put(i + 2, blockItem(blockId(k)), 99));
+      BUILDER_BAG.forEach((id, i) => put(HOTBAR + i, id, ITEMS.get(id)!.stack));
+    } else {
+      STORY_START.forEach(([id, n], i) => put(i, id, n));
+      STORY_BAG.forEach(([id, n], i) => put(HOTBAR + i, id, n));
+    }
+  }
+
+  private listen() {
+    const { events } = this.ctx;
+    events.on('kill', (e) => { if (e.byPlayer) this.slew(e.actor); });
+    events.on('blockBroken', (e) => this.mined(e));
+    events.on('blockPlaced', (e) => {
+      if (!hasFinds(e.id) || this.free) return;
+      if (this.placed.size >= MAX_PLACED) this.placed.delete(this.placed.values().next().value!);
+      this.placed.add(`${e.x},${e.y},${e.z}`);
+    });
+    events.on('sovereignSlain', (e) => this.sovereignFell(e.id));
+    events.on('dungeonCleared', (e) => this.dungeonCleared(e.site.id, e.site.tier));
+    events.on('playerDeath', () => this.died());
+  }
+
+  // --- Slots ----------------------------------------------------------------
+
+  get slots() { return this.bag.slots; }
+  get held(): Slot { return this.slots[this.selected]; }
+  get heldDef(): ItemDef | null { const h = this.held; return h ? ITEMS.get(h.id) ?? null : null; }
+  get flaskMax() { return BASE_FLASKS + this.mods.flasks; }
+  get flaskPower() { return Math.max(0.1, 1 + this.mods.flaskHeal); }
+  get slain() { return this.fallen.size; }
+
+  count(id: ItemId) { return this.bag.count(id); }
+  owns(id: ItemId) { return this.count(id) > 0 || this.wears(id); }
+  wears(id: string) { return this.charms.some((c) => c?.id === id); }
+
+  /** Whatever does not fit is laid at the player's feet, never lost. */
+  give(id: ItemId, count = 1, silent = false) {
+    if (!ITEMS.has(id) || !(count > 0)) return;
+    const left = this.bag.add(id, Math.floor(count));
+    if (left < count) this.note(id);
+    if (left > 0) { this.pickups.item(id, left, this.ctx.player.pos.clone().setY(this.ctx.player.pos.y + 1)); if (!silent) this.ctx.ui.toast('Your bag is full. It fell at your feet.'); }
+    if (left < count && !silent) this.ctx.events.emit('itemGained', { id, count: count - left });
+  }
+  take(id: ItemId, count = 1) { return this.bag.take(id, Math.floor(count), this.selected); }
+
+  private note(id: ItemId) { const k = ITEMS.get(id)?.kind; if (k === 'charm' || k === 'weapon') this.seen.add(id); }
+  private hasSeen = (id: ItemId) => this.seen.has(id) || this.owns(id);
+
+  private collect(id: ItemId, count: number): number {
+    const left = this.bag.add(id, count);
+    if (left < count) this.note(id);
+    if (left < count && !id.startsWith('block:')) this.ctx.events.emit('itemGained', { id, count: count - left });
+    return left;
+  }
+
+  select(slot: number) {
+    const next = ((Math.floor(slot) % HOTBAR) + HOTBAR) % HOTBAR;
+    if (next === this.selected) return;
+    this.selected = next;
+    this.ctx.audio.sfx('equip', { volume: 0.5 });
+    this.refresh();
+  }
+  /** Moving to -1 breaks the item down for ash. */
+  move(from: number, to: number) {
+    if (to === -1) { this.salvage(from); return; }
+    this.bag.move(from, to);
+    this.refresh();
+  }
+  sort() { this.bag.sort(); }
+
+  /** Ash a slot would return, or -1 if it cannot be broken down. */
+  salvageValue(slot: number) {
+    const s = this.slots[slot], d = s && ITEMS.get(s.id);
+    if (!s || !d || (d.kind === 'key' && d.rarity === 'sovereign') || d.kind === 'tool' || s.id === FLASK) return -1;
+    if (d.kind === 'weapon' && this.slots.filter((x) => x && ITEMS.get(x.id)?.kind === 'weapon').length < 2) return -1;
+    return salvageAsh(d.kind, d.rarity, s.count, s.level ?? 0);
+  }
+  salvage(slot: number): boolean {
+    const ash = this.salvageValue(slot);
+    if (ash < 0) { this.refuse('You cannot part with that.'); return false; }
+    this.slots[slot] = null;
+    this.ash += ash;
+    this.ctx.audio.sfx(ash ? 'coin' : 'equip');
+    this.refresh();
+    return true;
+  }
+
+  /** Swaps a bag slot with a charm slot. An empty bag slot, or -1 for any free one, takes the charm off. */
+  equipCharm(slot: number, index: number) {
+    if (slot === -1) slot = this.bag.freeSlot(false);
+    const { slots, charms } = this;
+    if (slots[slot] === undefined || charms[index] === undefined) return;
+    const next = slots[slot];
+    if (next && ITEMS.get(next.id)?.kind !== 'charm') return;
+    if (next && charms.some((c, i) => i !== index && c?.id === next.id)) return this.refuse('You are already wearing one.');
+    slots[slot] = charms[index]; charms[index] = next;
+    this.ctx.audio.sfx('equip');
+    this.refresh();
+  }
+
+  use(slot: number): boolean {
+    const s = this.slots[slot], def = s && ITEMS.get(s.id);
+    if (!s || !def?.use) return false;
+    if (s.count <= 0) { this.refuse('Empty. A lantern will fill it.'); return false; }
+    if (this.ctx.combat.dead || !def.use(this.ctx)) return false;
+    if (!this.free) {
+      s.count--;
+      if (s.count <= 0 && s.id !== FLASK) { this.slots[slot] = null; this.bag.refill(slot, s.id); }
+    }
+    this.refresh();
+    return true;
+  }
+
+  /** Drinks from the first flask, whatever is in hand. For a quick-heal key. */
+  quickFlask(): boolean {
+    const i = this.slots.findIndex((s) => s?.id === FLASK && s.count > 0);
+    if (i < 0) { this.refuse('Your flasks are empty.'); return false; }
+    return this.use(i);
+  }
+
+  private refuse(why: string) { this.ctx.ui.toast(why); this.ctx.audio.sfx('denied'); }
+
+  // --- Crafting -------------------------------------------------------------
+
+  private canPay(needs: readonly { id: ItemId; count: number }[]) { return this.free || needs.every((n) => this.count(n.id) >= n.count); }
+  private pay(needs: readonly { id: ItemId; count: number }[]) { if (!this.free) for (const n of needs) this.take(n.id, n.count); }
+  /** "2 Ember Core, 40 ash", listing only what is still missing. */
+  private missing(ash: number, needs: readonly { id: ItemId; count: number }[]) {
+    const out = needs.filter((n) => this.count(n.id) < n.count).map((n) => `${n.count - this.count(n.id)} ${ITEMS.get(n.id)!.name}`);
+    if (this.ash < ash) out.push(`${ash - this.ash} ash`);
+    return `You still need ${out.join(', ')}.`;
+  }
+
+  canCraft(r: Recipe) { return (!r.unlocked || r.unlocked(this.ctx)) && this.canPay(r.needs); }
+
+  /** The open panel decides which station's recipes are offered, so that is not checked again here. */
+  craft(id: string): boolean {
+    const r = RECIPES.find((x) => x.id === id);
+    if (!r) return false;
+    if (r.unlocked && !r.unlocked(this.ctx)) { this.refuse('You do not know how to make that yet.'); return false; }
+    if (!this.canPay(r.needs)) { this.refuse(this.missing(0, r.needs)); return false; }
+    this.pay(r.needs);
+    this.give(r.out.id, r.out.count);
+    this.ctx.audio.sfx('craft');
+    if (!this.crafted.has(id)) { this.crafted.add(id); this.addXp(ITEMS.get(r.out.id)!.kind === 'block' ? 4 : 15); }
+    this.ctx.events.emit('crafted', { recipe: r });
+    this.refresh();
+    return true;
+  }
+
+  private weaponAt(slot: number) { const s = this.slots[slot], d = s && ITEMS.get(s.id); return s && d?.kind === 'weapon' ? { s, d } : null; }
+
+  /** Level this enchantment would reach, or 0 if the weapon cannot take it. */
+  private nextEnchant(slot: number, enchantId: string) {
+    const w = this.weaponAt(slot), e = ENCHANT_BY_ID.get(enchantId);
+    if (!w || !e) return 0;
+    const list = w.s.enchants ?? [], now = list.find((x) => x.id === enchantId)?.level ?? 0;
+    if (now >= e.maxLevel || (!now && list.length >= enchantSlots(w.d.rarity, w.s.level ?? 0))) return 0;
+    return now + 1;
+  }
+  enchantSlots(slot: number) { const w = this.weaponAt(slot); return w ? enchantSlots(w.d.rarity, w.s.level ?? 0) : 0; }
+  /** Ash for the next level. Materials are in `enchantNeeds`. */
+  enchantCost(slot: number, enchantId: string) {
+    const w = this.weaponAt(slot), next = Math.max(1, this.nextEnchant(slot, enchantId));
+    if (!w || this.free || !ENCHANT_BY_ID.has(enchantId)) return 0;
+    return enchantAsh(next, (w.s.enchants ?? []).filter((x) => x.id !== enchantId).length, ENCHANT_BY_ID.get(enchantId)!.ash);
+  }
+  enchantNeeds(slot: number, enchantId: string): { id: ItemId; count: number }[] {
+    const e = ENCHANT_BY_ID.get(enchantId);
+    return e ? [{ id: e.reagent, count: enchantReagents(Math.max(1, this.nextEnchant(slot, enchantId))) }] : [];
+  }
+  enchant(slot: number, enchantId: string): boolean {
+    const w = this.weaponAt(slot), next = this.nextEnchant(slot, enchantId);
+    if (!w) return false;
+    if (!next) { this.refuse((w.s.enchants ?? []).some((x) => x.id === enchantId) ? 'It cannot hold any more of that.' : 'This blade has no room for another voice.'); return false; }
+    const ash = this.enchantCost(slot, enchantId), needs = this.enchantNeeds(slot, enchantId);
+    if (!this.free && (this.ash < ash || !this.canPay(needs))) { this.refuse(this.missing(ash, needs)); return false; }
+    this.ash -= ash;
+    this.pay(needs);
+    const list = (w.s.enchants ??= []), old = list.find((x) => x.id === enchantId);
+    if (old) old.level = next; else list.push({ id: enchantId, level: next });
+    this.ctx.audio.sfx('enchant');
+    this.ctx.events.emit('enchanted', { stack: w.s, enchant: enchantId });
+    this.refresh();
+    return true;
+  }
+  heldEnchant(id: string) { const list = this.held?.enchants; if (list) for (const e of list) if (e.id === id) return e.level; return 0; }
+
+  /** Work Maren has done before is half price and needs only iron. */
+  upgradeCost(slot: number): { ash: number; needs: { id: ItemId; count: number }[] } {
+    const w = this.weaponAt(slot), level = w?.s.level ?? 0;
+    if (!w || this.free || level >= MAX_WEAPON_LEVEL) return { ash: 0, needs: [] };
+    if (level < this.forged) return { ash: Math.round(upgradeAsh(level) * UPGRADE_DISCOUNT), needs: upgradeNeeds(level).slice(0, 1) };
+    return { ash: upgradeAsh(level), needs: upgradeNeeds(level) };
+  }
+  /** Damage before stats at the weapon's own level, or at another one for an upgrade preview. */
+  weaponDamage(slot: number, level?: number) {
+    const w = this.weaponAt(slot);
+    return w ? Math.round(w.d.weapon!.damage * weaponPower(level ?? w.s.level ?? 0) * 10) / 10 : 0;
+  }
+  upgradeWeapon(slot: number): boolean {
+    const w = this.weaponAt(slot);
+    if (!w) return false;
+    const level = w.s.level ?? 0, cost = this.upgradeCost(slot);
+    if (level >= MAX_WEAPON_LEVEL) { this.refuse('There is nothing left in it to wake.'); return false; }
+    if (!this.free && (this.ash < cost.ash || !this.canPay(cost.needs))) { this.refuse(this.missing(cost.ash, cost.needs)); return false; }
+    this.ash -= cost.ash;
+    this.pay(cost.needs);
+    w.s.level = level + 1;
+    this.forged = Math.max(this.forged, level + 1);
+    this.ctx.audio.sfx('craft', { pitch: 1 + level * 0.03 });
+    if (level + 1 === 5 || level + 1 === MAX_WEAPON_LEVEL) { this.ctx.audio.sfx('levelUp'); this.ctx.ui.toast(level + 1 === 5 ? 'The blade opens. It can hold one more enchantment.' : `${w.d.name} has nothing left to prove.`); }
+    this.refresh();
+    return true;
+  }
+
+  // --- Levels and skills ----------------------------------------------------
+
+  get xpNext() { return xpForLevel(this.level); }
+  /** Always derived, so changing the tree between versions cannot strand points. */
+  get skillPoints() {
+    let spent = 0;
+    for (const [id, rank] of this.ranks) { const s = SKILL_BY_ID.get(id)!; for (let r = 0; r < rank; r++) spent += s.cost(r); }
+    return this.free ? 99 : this.level - 1 + this.bonusPoints - spent;
+  }
+  rank(skill: string) { return this.ranks.get(skill) ?? 0; }
+
+  learnSkill(id: string): boolean {
+    const s = SKILL_BY_ID.get(id), rank = this.rank(id);
+    if (!s || rank >= s.max) return false;
+    if (s.needs && !this.rank(s.needs)) { this.refuse(`Learn ${SKILL_BY_ID.get(s.needs)!.name} first.`); return false; }
+    if (!this.free && this.skillPoints < s.cost(rank)) { this.refuse('Not enough skill points.'); return false; }
+    this.ranks.set(id, rank + 1);
+    this.ctx.audio.sfx('ready');
+    this.refresh();
+    return true;
+  }
+
+  addXp(n: number) {
+    if (this.level >= MAX_LEVEL || !(n > 0)) return;
+    this.xp += Math.round(n * (1 + this.mods.xp));
+    let rose = false;
+    while (this.level < MAX_LEVEL && this.xp >= this.xpNext) {
+      this.xp -= this.xpNext; this.level++; rose = true;
+      this.refresh();
+      this.ctx.events.emit('levelUp', { level: this.level });
+    }
+    if (this.level >= MAX_LEVEL) this.xp = 0;
+    if (rose) this.celebrate();
+  }
+
+  private celebrate() {
+    const { ctx } = this, at = ctx.player.pos;
+    ctx.combat.heal(Math.round(this.stats.maxHp * 0.35));
+    ctx.audio.sfx('levelUp');
+    ctx.fx.ring(at, { color: 0xffc46a, radius: 4, seconds: 0.7 });
+    // From inside your own head a pillar of light is just a blindfold.
+    if (!ctx.cam.first) ctx.fx.beam(at.clone(), at.clone().setY(at.y + 9), { color: 0xffc46a, width: 0.5, seconds: 0.7 });
+    ctx.fx.burst(at.clone().setY(at.y + 1), { color: 0xffd9a0, count: 40, speed: 4, size: 0.08, seconds: 1, gravity: -2 });
+    ctx.ui.toast(`Level ${this.level}. ${this.skillPoints} skill point${this.skillPoints === 1 ? '' : 's'} to spend.`);
+  }
+
+  buff(id: string, mods: PartialMods, seconds: number, maxStacks = 1) {
+    const b = this.buffs.get(id);
+    if (b) { b.mods = mods; b.left = seconds; b.stacks = Math.min(maxStacks, b.stacks + 1); } else this.buffs.set(id, { mods, left: seconds, stacks: 1 });
+    this.refresh();
+  }
+  dropBuff(id: string) { if (this.buffs.delete(id)) this.refresh(); }
+
+  is(c: Condition) {
+    const k = this.ctx.combat;
+    if (!k) return false;
+    return c === 'hurt' ? k.hp < this.stats.maxHp * 0.35 : c === 'unhurt' ? k.hp > this.stats.maxHp * 0.9 : k.dread > this.stats.maxDread * 0.9;
+  }
+
+  private refresh() {
+    computeStats(this, this.stats, this.mods);
+    this.ctx.player.airJumps = 1 + this.mods.airJumps;
+  }
+
+  // --- Loot -----------------------------------------------------------------
+
+  private throwOut(drops: readonly Drop[], at: THREE.Vector3, force = 1) { for (const d of drops) this.pickups.item(d.id, d.count, at, { force }); }
+
+  private slew(actor: Actor) {
+    // Enemies made by systems other than ours carry their own worth; zero means "summoned, worth nothing".
+    const own = actor as Actor & { stats?: { xp?: number; ash?: number }; tier?: number }, tier = own.tier ?? 1;
+    if (actor.kind in SOVEREIGN_REWARD || own.stats?.xp === 0) return;
+    const known = actor.kind in FOES, xp = known ? foeXp(actor.kind, tier) : (own.stats?.xp ?? 5) * tierScale(tier), ash = known ? foeAsh(actor.kind, tier) : (own.stats?.ash ?? 2) * ashScale(tier);
+    const at = actor.pos.clone().setY(actor.pos.y + actor.height * 0.6), boss = DUNGEON_BOSSES.has(actor.kind);
+    this.pickups.ash(Math.round(ash * (1 + this.mods.ash)), at);
+    this.throwOut(rollFoe(actor.kind, tier, this.mods.luck, this.luck), at, boss ? 1.7 : 1);
+    if (boss) this.charmOrAsh(tier >= 3 ? ['rare', 'cursed'] : ['common', 'rare'], at);
+    this.addXp(Math.round(xp));
+  }
+
+  /** A free slot, even in a full bag: the last stack of blocks or materials is laid on the ground instead. */
+  private clearSlot(): number {
+    const free = this.bag.freeSlot(true);
+    if (free >= 0) return free;
+    const kinds = ['block', 'material', 'consumable'], { slots } = this;
+    for (const kind of kinds) for (let i = SLOTS - 1; i >= 0; i--) {
+      const s = slots[i];
+      if (!s || s.id === FLASK || ITEMS.get(s.id)!.kind !== kind) continue;
+      slots[i] = null;
+      this.pickups.item(s.id, s.count, this.ctx.player.pos.clone().setY(this.ctx.player.pos.y + 1));
+      return i;
+    }
+    this.salvage(SLOTS - 1);
+    return SLOTS - 1;
+  }
+
+  private charmOrAsh(rarities: readonly Rarity[], at: THREE.Vector3) {
+    const id = newCharm(rarities, this.hasSeen, this.luck);
+    if (id) this.pickups.item(id, 1, at, { force: 1.6 }); else this.pickups.ash(DUPLICATE_ASH[rarities[rarities.length - 1]], at);
+  }
+
+  private mined({ id, x, y, z }: { id: number; x: number; y: number; z: number }) {
+    if (this.free) return;
+    const placed = this.placed.delete(`${x},${y},${z}`);
+    const bonus = this.mods.luck, at = new THREE.Vector3(x + 0.5, y + 0.5, z + 0.5);
+    for (const d of rollBlock(id, placed, bonus, this.luck)) this.pickups.item(d.id, d.count, at, { force: 0.45, wait: 0.25 });
+  }
+
+  private openChest(type: ChestType, tier: number, at: THREE.Vector3) {
+    const r = rollChest(type, tier, this.mods.luck, this.hasSeen, this.luck);
+    this.pickups.ash(Math.round(r.ash * (1 + this.mods.ash)) + (r.duplicate ? DUPLICATE_ASH[r.duplicate] : 0), at);
+    this.throwOut(r.drops, at, 1.35);
+    this.addXp(Math.round((type === 'common' ? 15 : 35) * tierScale(tier)));
+  }
+
+  private sovereignFell(id: SovereignId) {
+    if (this.fallen.has(id)) return;
+    this.fallen.add(id);
+    const { ctx } = this, weapon = SOVEREIGN_WEAPON[id], relic = SOVEREIGN_RELIC[id], reward = SOVEREIGN_REWARD[id];
+    const boss = ctx.actors.list.find((a) => a.kind === id), at = (boss?.pos ?? ctx.player.pos).clone();
+    at.y += 1.6;
+    // The weapon arrives close to what you already carry, so it is a choice and not a chore.
+    const stack: ItemStack = { id: weapon, count: 1, level: Math.max(0, this.forged - 1) };
+    this.slots[this.clearSlot()] = stack;
+    ctx.events.emit('itemGained', { id: weapon, count: 1 });
+    this.give('sun-shard');
+    if (relic) this.give(relic);
+    this.throwOut(SOVEREIGN_DROPS[id], at, 2);
+    this.pickups.ash(reward.ash, at);
+    this.bonusPoints += 2;
+    this.addXp(reward.xp);
+    ctx.ui.toast(`${SOVEREIGNS[id].name} is gone. 2 skill points.`);
+    this.refresh();
+  }
+
+  private dungeonCleared(site: string, tier: number) {
+    const key = `rpg:cleared:${site}`, { ctx } = this;
+    if (ctx.flags.has(key)) return;
+    ctx.flags.add(key);
+    this.bonusPoints++;
+    this.pickups.ash(Math.round(90 * ashScale(tier)), ctx.player.pos.clone().setY(ctx.player.pos.y + 2.5));
+    this.pickups.item('sun-splinter', 1, ctx.player.pos.clone().setY(ctx.player.pos.y + 2.5), { force: 1.4 });
+    this.addXp(Math.round(120 * tierScale(tier)));
+    ctx.ui.toast('Dungeon cleared. 1 skill point.');
+  }
+
+  // --- Death and rest -------------------------------------------------------
+
+  private died() {
+    if (this.free) return;
+    const lost = Math.floor(this.ash * DEATH_TOLL);
+    this.buffs.clear();
+    if (lost > 0) { this.ash -= lost; this.remains.leave(this.safe, lost); }
+    this.refresh();
+  }
+  private reclaim(ash: number, at: THREE.Vector3) {
+    const { ctx } = this;
+    this.ash += ash;
+    ctx.audio.sfx('loot', { pitch: 0.7 }); ctx.audio.sfx('coin');
+    ctx.fx.ring(at, { color: 0xff2036, radius: 4, seconds: 0.5 });
+    ctx.fx.burst(at.clone().setY(at.y + 1), { color: 0xff5a3a, count: 40, speed: 5, seconds: 0.8 });
+    ctx.ui.toast(`You take back ${ash} ash.`);
+  }
+
+  private lanternFound(m: Marker) {
+    const site = this.ctx.sites(m.x, m.z, 0)[0];
+    this.ctx.ui.banner({ title: 'Lantern Lit', subtitle: site?.name, kind: 'place', seconds: 3.5 });
+    this.addXp(Math.round(30 * tierScale(m.tier)));
+  }
+  private rest(m: Marker) {
+    const { ctx } = this;
+    ctx.combat.freeze(0.7);
+    ctx.hero.play('interact', { speed: 0.6 });
+    ctx.combat.heal(ctx.combat.maxHp);
+    this.fillFlasks();
+    ctx.post.flash(0xffa040, 0.35, 0.8);
+    ctx.audio.sfx('shrine'); ctx.audio.sfx('heal');
+    this.home = ctx.player.pos.clone();
+    ctx.respawnAt(this.home);
+    ctx.events.emit('shrineRest', { id: m.id });
+    ctx.save();
+  }
+  private fillFlasks() {
+    const extra = this.slots.filter((s) => s?.id === FLASK);
+    // Flasks split across slots count as one supply.
+    extra.forEach((s, i) => { if (i === 0) s!.count = this.flaskMax; else this.slots[this.slots.indexOf(s)] = null; });
+    if (!extra.length) this.give(FLASK, this.flaskMax, true);
+  }
+
+  // --- Frame ----------------------------------------------------------------
+
+  icon(id: ItemId) { return id.startsWith('block:') ? itemIcon(+id.slice(6)) : itemArt(id); }
+
+  update(dt: number) {
+    const { player } = this.ctx;
+    if (player.onGround) this.safe.copy(player.pos);
+    let changed = false;
+    for (const [id, b] of this.buffs) if ((b.left -= dt) <= 0) { this.buffs.delete(id); changed = true; }
+    this.clock -= dt;
+    // Conditional charms follow health and Dread, and other systems may change slots directly.
+    if (changed || this.clock <= 0) { this.clock = 0.1; this.refresh(); }
+    this.procs.update();
+    this.glow.begin(this.ctx.time);
+    this.pickups.update(dt, this.glow);
+    this.props.update(dt, this.glow);
+    this.remains.update(this.glow);
+    this.glow.end();
+    this.procs.observe();
+  }
+
+  // --- Saving ---------------------------------------------------------------
+
+  serialize(): Saved {
+    return {
+      version: 1, slots: this.slots, charms: this.charms, selected: this.selected,
+      level: this.level, xp: this.xp, ash: this.ash + this.pickups.pendingAsh, bonusPoints: this.bonusPoints, ranks: Object.fromEntries(this.ranks),
+      forged: this.forged, crafted: [...this.crafted], slain: [...this.fallen], seen: [...this.seen], home: this.home ? [this.home.x, this.home.y, this.home.z] : null,
+      misses: this.luck.misses, placed: [...this.placed], ground: this.pickups.serialize(), remains: this.remains.serialize(),
+      procs: this.procs.serialize(), unknown: this.unknown,
+    };
+  }
+
+  restore(data: unknown) {
+    const d = structuredClone(data ?? {}) as Partial<Saved>;
+    this.unknown = [];
+    const arrive = (s: Slot | undefined): Slot => {
+      if (!s) return null;
+      if (!ITEMS.has(s.id)) { this.unknown.push(s); return null; }
+      const level = clampInt(s.level, 0, MAX_WEAPON_LEVEL), enchants = s.enchants?.filter((e) => ENCHANT_BY_ID.has(e.id)).map((e) => ({ id: e.id, level: clampInt(e.level, 1, ENCHANT_BY_ID.get(e.id)!.maxLevel) }));
+      const out: ItemStack = { id: s.id, count: clampInt(s.count, s.id === FLASK ? 0 : 1, 9999) };
+      if (level) out.level = level;
+      if (enchants?.length) out.enchants = enchants;
+      return out;
+    };
+    for (let i = 0; i < SLOTS; i++) this.slots[i] = arrive(d.slots?.[i]);
+    for (let i = 0; i < 3; i++) { const c = arrive(d.charms?.[i]); this.charms[i] = c && CHARM_BY_ID.has(c.id) ? c : null; }
+    this.selected = clampInt(d.selected, 0, HOTBAR - 1);
+    this.level = clampInt(d.level, 1, MAX_LEVEL); this.xp = clampInt(d.xp, 0, 1e9); this.ash = clampInt(d.ash, 0, 1e9);
+    this.bonusPoints = clampInt(d.bonusPoints, 0, 1000); this.forged = clampInt(d.forged, 0, MAX_WEAPON_LEVEL);
+    this.crafted = new Set(d.crafted); this.fallen = new Set(d.slain); this.seen = new Set(d.seen); this.placed = new Set(d.placed);
+    this.home = d.home ? new THREE.Vector3(...d.home) : null;
+    this.luck.misses = d.misses ?? {};
+    this.ranks.clear();
+    for (const [id, r] of Object.entries(d.ranks ?? {})) { const s = SKILL_BY_ID.get(id); if (s && r > 0) this.ranks.set(id, clampInt(r, 1, s.max)); }
+    if (this.skillPoints < 0) this.ranks.clear();
+    this.buffs.clear();
+    this.procs.restore(d.procs);
+    this.pickups.restore((d.ground ?? []).filter((g) => ITEMS.has(g.id)));
+    this.remains.restore(d.remains);
+    // Items unknown when this was saved may be known now.
+    for (const s of d.unknown ?? []) {
+      const i = ITEMS.has(s.id) ? this.bag.freeSlot(false) : -1;
+      if (i >= 0) this.slots[i] = arrive(s); else this.unknown.push(s);
+    }
+    this.refresh();
+  }
+}
+
+const clampInt = (v: number | undefined, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(Number.isFinite(v) ? v! : lo)));
