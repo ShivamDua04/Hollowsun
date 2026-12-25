@@ -49,7 +49,8 @@ export class Animator {
     return d.dur / (o.speed ?? 1);
   }
   stop() { this.current = null; this.onHit = null; }
-  get busy() { return this.current !== null; }
+  /** True while a two-handed sign hides the weapon. */
+  get stowed() { return !!(this.current && this.clip?.def.stow); }
 
   update(dt: number, g: GaitInput, slouch: number, steering: boolean) {
     this.gait.update(dt, g);
