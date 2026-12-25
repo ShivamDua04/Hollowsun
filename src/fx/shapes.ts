@@ -190,8 +190,10 @@ export const beams = (c: Clock) => new Batch(c, {
       float on = ease(t / max(iP.y, 0.001)), off = 1.0 - smoothstep(1.0 - iP.z, 1.0, t);
       float r = iP.x * (on + 0.35 * sin(3.14159 * clamp(t / max(iP.y, 0.001), 0.0, 1.0))) * mix(0.04, 1.0, off * off);
       r *= iQ.y > 1.5 ? pow(max(0.0, sin(3.14159 * s)), 0.8) + 0.02 : mix(1.0, smoothstep(0.0, iP.x * 2.2, m), iQ.y) * (1.0 + 0.07 * sin(m * 1.1 - age * 40.0));
+      vec3 axis = mix(iA.xyz, iB.xyz, s);
+      r = max(r, min(iP.x, distance(cameraPosition, axis) * 0.0016)); // thin lines never break into dots
       vN = x * position.x + y * position.z;
-      vec3 p = mix(iA.xyz, iB.xyz, s) + vN * r;
+      vec3 p = axis + vN * r;
       vView = cameraPosition - p; vView -= d * dot(vView, d); vAlong = m; vLen = len; vRad = max(r, 0.02); vQ = iQ; vP = iP; vAng = atan(position.z, position.x);
       gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
     }`,
