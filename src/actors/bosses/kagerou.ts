@@ -44,6 +44,8 @@ export class Kagerou extends Boss {
   private formation: 'fan' | 'wheel' | 'spread' = 'fan';
   private spin = 0; private wheelR = 2;
 
+  readonly faceAt = 0.6;
+
   constructor(ctx: Ctx, at: THREE.Vector3) {
     super(ctx, 'kagerou', at, { hp: 3600, radius: 0.42, height: 2.15, speed: 3.6, damage: 17, poise: 210 }, { width: 3.4, height: 4 });
     this.makeRig(slender(2.15, { shoulders: 0.2 }));

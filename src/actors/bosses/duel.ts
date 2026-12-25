@@ -108,10 +108,10 @@ export class Duel {
     ctx.combat.freeze(7.5);
     boss.place(1.15, Math.max(4, boss.height * 1.25));
     // The scene is written for six seconds, however many lines it has.
-    boss.shot({ a: 0.55, d: boss.height * 1.35, h: 0.4 }, { a: 0.1, d: boss.height * 1.05, h: 0.5 }, 3.4, 44, 0.5);
+    boss.shot({ a: 0.55, d: boss.height * 1.35, h: 0.4 }, { a: 0.1, d: boss.height * 1.05, h: 0.6 }, (6 / lines.length) * (lines.length - 1) + 0.3, 46, boss.faceAt);
     for (const [i, line] of lines.entries()) {
       boss.say(line, 6 / lines.length);
-      if (i === lines.length - 1) boss.shot({ a: -0.5, d: boss.height * 0.85, h: 0.7 }, { a: -0.35, d: boss.height * 1.5, h: 0.95 }, 6 / lines.length + 1.2, 42, 0.5);
+      if (i === lines.length - 1) boss.shot({ a: -0.5, d: boss.height * 0.95, h: 0.75 }, { a: -0.35, d: boss.height * 1.5, h: 0.95 }, 6 / lines.length + 1.2, 44, boss.faceAt);
       yield 6 / lines.length;
     }
     const barrier = this.barrier!;
@@ -124,7 +124,8 @@ export class Duel {
     this.arena.heal();
     ctx.events.emit('sovereignSlain', { id: this.id });
     ctx.save();
-    yield 7;
+    // The story speaks five seconds after a victory, and by then the stage has to be its own.
+    yield 4.6;
     ctx.audio.music(ctx.sky.isNight ? 'night' : 'explore');
     this.end(false);
   }

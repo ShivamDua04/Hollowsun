@@ -63,6 +63,8 @@ export class Vey extends Boss {
   private maw = 0; private gape = 0; private dead = 0;
   private get true() { return this.phase >= 4; }
 
+  readonly faceAt = 0.52;
+
   constructor(ctx: Ctx, at: THREE.Vector3) {
     super(ctx, 'vey', at, { hp: 12500, radius: 0.4, height: 1.85, speed: 5, damage: 25, poise: 280 }, { width: 2.8, height: 3.2 });
     this.phases = 4; this.gates = [0.76, 0.52, 0.28]; this.range = 5; this.pauses = [0.95, 0.75, 0.65, 0.6];
