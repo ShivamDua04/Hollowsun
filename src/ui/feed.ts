@@ -16,6 +16,9 @@ export class Banner {
     if (o.kind === 'sovereign' || this.kind === 'place') { this.queue = [o]; this.left = 0; } else this.queue.push(o);
   }
 
+  /** True while large words are up, so that smaller news can wait. */
+  get loud() { return this.left > 0; }
+
   update(dt: number) {
     if (this.left > 0) {
       this.left -= dt;
@@ -112,12 +115,14 @@ export class Notices {
 
   push(n: Notice) { if (!this.queue.some((q) => q.title === n.title)) this.queue.push(n); }
 
-  update(dt: number) {
+  update(dt: number, wait: boolean) {
+    this.card.toggle('wait', wait);
     for (const [k, v] of this.items) {
       v.left -= dt;
       v.el.classList.toggle('out', v.left < 0.35);
       if (v.left <= 0) { v.el.remove(); this.items.delete(k); }
     }
+    if (wait) return;
     if (this.left > 0) { this.left -= dt; if (this.left < 0.4) this.card.toggle('on', false); return; }
     const n = this.queue.shift();
     if (!n) return;

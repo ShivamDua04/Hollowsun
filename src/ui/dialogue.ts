@@ -40,7 +40,7 @@ export class Dialogue {
     this.talk = { lines, i: 0, done, opts };
     this.hush = 0.12;
     this.dark.classList.toggle('on', !!opts.dark);
-    if (fresh) { this.who = ''; this.cam.on = false; }
+    if (fresh) { this.who = '\0'; this.cam.on = false; }
     this.hooks.start();
     this.box.hidden = false;
     this.show();
@@ -50,8 +50,7 @@ export class Dialogue {
     const t = this.talk!, l = t.lines[t.i], key = portraitKey(l.who), plain = !l.who;
     this.full = l.text; this.shown = 0; this.blip = 0;
     this.text.textContent = '';
-    this.box.classList.toggle('narration', plain);
-    this.box.classList.toggle('dark', !!t.opts.dark);
+    for (const e of [this.box, this.choices]) { e.classList.toggle('dark', !!t.opts.dark); e.classList.toggle('narration', plain); }
     this.box.dataset.who = key ?? '';
     if (l.who !== this.who) {
       this.who = l.who;
@@ -59,7 +58,8 @@ export class Dialogue {
       this.name.replaceChildren(...(l.who ? [l.who === '???' ? el('span', {}, '? ? ?') : brushWord(l.who, 26, { color: accentOf(l.who) })] : []));
       this.face.innerHTML = portrait(l.who) ?? '';
       this.box.classList.remove('swap'); void this.box.offsetWidth; this.box.classList.add('swap');
-      this.aim(l.who);
+      // Narration at the start of a scene looks at whoever is about to speak.
+      this.aim(l.who || (this.cam.on ? '' : t.lines.find((x) => x.who)?.who ?? ''));
     }
     this.choices.replaceChildren();
     this.more.classList.remove('on');
@@ -68,7 +68,7 @@ export class Dialogue {
   /** Points the camera at the speaker from over the hero's shoulder. */
   private aim(who: string) {
     const t = this.talk!, c = this.cam, spot = new THREE.Vector3();
-    if (t.opts.dark || !t.opts.look?.(who, spot)) return;
+    if (t.opts.dark || !who || !t.opts.look?.(who, spot)) return;
     const p = this.ctx.player.eye(new THREE.Vector3()), away = p.clone().sub(spot).setY(0);
     if (away.lengthSq() < 0.01) away.set(0, 0, 1);
     away.normalize();
@@ -86,6 +86,7 @@ export class Dialogue {
     this.shown = this.full.length;
     this.text.textContent = this.full;
     if (l.choices?.length) {
+      this.hush = 0.3; // a key pressed to hurry the text must not also answer
       this.choices.replaceChildren(...l.choices.map((c, i) => el('button', { data: { choice: String(i) }, attr: { type: 'button' }, on: { click: () => this.pick(i) } }, el('kbd', {}, String(i + 1)), el('span', {}, c))));
       (this.choices.firstElementChild as HTMLElement).focus();
     } else this.more.classList.add('on');
@@ -132,6 +133,7 @@ export class Dialogue {
   /** Returns true if the key was used. */
   key(code: string): boolean {
     const digit = /^(?:Digit|Numpad)([1-4])$/.exec(code);
+    if (this.hush > 0 && this.choices.firstChild) return true;
     if (digit) { this.pick(+digit[1] - 1); return true; }
     if (code === 'Escape') { this.skip(); return true; }
     if (['Space', 'KeyE', 'Enter'].includes(code)) {

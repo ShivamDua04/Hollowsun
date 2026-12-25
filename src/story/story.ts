@@ -145,6 +145,7 @@ export class Story implements StoryApi {
     this.approach();
     this.count('iron', () => this.ctx.rpg.count('hollow-iron'));
     this.tendStone();
+    if (!this.ctx.combat.inCombat) this.endings.resume();
     this.log.dirty(); // nearest shrines and dungeons move as the player does
   }
 
@@ -291,10 +292,13 @@ export class Story implements StoryApi {
   }
 
   private tendStone() {
-    const { ctx, log } = this, g = this.grave, w = ctx.world, x = g.x + 2.6;
-    if (!this.stone && w.isReady(Math.floor(x), Math.floor(g.z))) {
+    const { ctx, log } = this, g = this.grave, w = ctx.world, h = this.home, far = Math.hypot(h.x - g.x, h.z - g.z) || 1, dx = (h.x - g.x) / far, dz = (h.z - g.z) / far;
+    // Beside the grave, on the way out, where it is easy to walk past.
+    const x = g.x + dz * 3.4 + dx * 1.6, z = g.z - dx * 3.4 + dz * 1.6;
+    if (!this.stone && w.isReady(Math.floor(x), Math.floor(z))) {
       this.stone = new SecondStone();
-      const pos = this.stone.root.position.set(x, w.topSolid(Math.floor(x), Math.floor(g.z)) + 1, g.z);
+      const pos = this.stone.root.position.set(x, w.topSolid(Math.floor(x), Math.floor(z)) + 1, z);
+      this.stone.root.rotation.y = Math.atan2(g.x - x, g.z - z);
       ctx.scene.add(this.stone.root);
       ctx.interactables.set('second-stone', { id: 'second-stone', pos, radius: 2, prompt: 'Look at the second stone', use: () => {
         const known = log.is('second-stone', 'done') || this.memory.has('turned');
@@ -442,8 +446,9 @@ export class Story implements StoryApi {
   private skyward() {
     const { sky, player, cam } = this.ctx, sun = sky.light.position.clone().sub(sky.light.target.position).normalize();
     if (sun.y < 0.05) return;
-    const eye = player.eye(new THREE.Vector3()), from = eye.clone().addScaledVector(sun.clone().setY(0).normalize(), -3.4).setY(eye.y + 0.2);
-    cam.cinematic({ from, to: from.clone().setY(from.y + 0.9), look: eye.clone().addScaledVector(sun, 60), seconds: 4, fov: 52 });
+    const eye = player.eye(new THREE.Vector3()), from = eye.clone().addScaledVector(sun.clone().setY(0).normalize(), -3.4);
+    // Rise over the treetops so that nothing stands in front of it.
+    cam.cinematic({ from, to: from.clone().setY(from.y + 17), look: eye.clone().addScaledVector(sun, 200), seconds: 4.4, fov: 52 });
   }
   private shine() { this.ctx.sky.shards = this.memory.n; }
 
