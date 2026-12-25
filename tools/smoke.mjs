@@ -38,8 +38,9 @@ try {
 
   const cast = await g.js(async () => {
     const c = game.ctx; c.combat.dread = 100;
+    // Pressed while the finishing move of the last fight may still be playing: it must wait its turn, not vanish.
     let n = 0; c.events.on('cast', () => n++);
-    c.rites.press(0); await new Promise((r) => setTimeout(r, 300)); c.rites.release(0); await new Promise((r) => setTimeout(r, 700));
+    c.rites.press(0); await new Promise((r) => setTimeout(r, 300)); c.rites.release(0); await new Promise((r) => setTimeout(r, 1500));
     return n;
   });
   check('a rite can be cast', cast >= 1);

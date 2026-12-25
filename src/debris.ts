@@ -50,7 +50,7 @@ export class Debris {
   }
 
   burst(x: number, y: number, z: number, id: number, tint: number[]) {
-    const small = BLOCKS[id].shape === 'plant' || BLOCKS[id].shape === 'torch';
+    const small = ['plant', 'torch', 'thin'].includes(BLOCKS[id].shape);
     for (let k = 0; k < (small ? 12 : 34); k++) {
       const a = Math.random(), b = Math.random(), c = Math.random();
       this.spawn(x + a, y + b * (small ? 0.6 : 1), z + c, (a - 0.5) * 4, b * 3.4 + 0.6, (c - 0.5) * 4, id, tint, 0.07 + Math.random() * 0.09);

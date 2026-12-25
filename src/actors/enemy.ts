@@ -78,7 +78,8 @@ export abstract class Enemy implements Actor {
     this.flash = 1;
     if (d.knockback && !this.isBoss) this.vel.addScaledVector(d.knockback, 1 - this.stats.weight);
     if (d.status) this.applyStatus(d.status.kind, d.status.seconds, d.status.power);
-    if (d.kind !== 'dot') {
+    // Burns and bleeds never break poise, but triggered effects may ask to.
+    if (d.kind !== 'dot' || d.poise) {
       this.poiseLeft -= d.poise ?? 10; this.poiseRegen = 2.5;
       if (this.poiseLeft <= 0) { this.poiseLeft = this.stats.poise; this.staggered = Math.max(this.staggered, this.isBoss ? 1.6 : 0.7); this.onStagger(); }
     }
