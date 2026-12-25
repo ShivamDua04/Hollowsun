@@ -1,93 +1,99 @@
 import type * as THREE from 'three';
-import type { AudioApi, BlockSound as SoundKind, MusicMood, SfxName } from '../core/contract';
+import type { AudioApi, BlockSound, MusicMood, SfxName } from '../core/contract';
+import { Bakery } from './bakery';
+import { RATE } from './dsp';
+import { Mixer } from './mixer';
+import { Music } from './music/engine';
+import { Orchestra } from './music/instruments';
+import { SCORE } from './music/tracks';
+import { SfxBank } from './sfx/bank';
+import { NUKE_BLAST, RECIPES, type GroundName, type SoundId } from './sfx';
+import { Voices } from './voices';
 
-/** All sound effects are synthesised, so the game ships no audio files. */
-interface Voice { freq: number; q: number; decay: number; gain: number; grains: number; tone?: number }
-const VOICES: Record<SoundKind, Voice> = {
-  grass: { freq: 1500, q: 0.7, decay: 0.07, gain: 0.5, grains: 4 },
-  stone: { freq: 900, q: 1.6, decay: 0.05, gain: 0.85, grains: 2, tone: 170 },
-  wood: { freq: 520, q: 2.4, decay: 0.06, gain: 1.0, grains: 2, tone: 125 },
-  sand: { freq: 2600, q: 0.5, decay: 0.09, gain: 0.32, grains: 4 },
-  snow: { freq: 3400, q: 0.9, decay: 0.06, gain: 0.36, grains: 5 },
-  glass: { freq: 3600, q: 5, decay: 0.09, gain: 0.7, grains: 3, tone: 1900 },
-  cloth: { freq: 700, q: 0.6, decay: 0.06, gain: 0.45, grains: 2 },
-};
+/** Rites that end a charge: whatever was being gathered is let go. */
+const RELEASES = new Set<SoundId>(['cleave', 'thunder', 'zap', 'fire', 'explosion', 'nuke', 'ice', 'shatter', 'void', 'blood', 'domain', 'swingHeavy', 'dash', 'hurt', 'death']);
+/** A sound that is not rendered yet may still play if it is ready within this many seconds. */
+const PATIENCE = 0.18;
+type Options = { at?: THREE.Vector3; volume?: number; pitch?: number };
 
-/** STUB: block sounds work, everything else is a simple blip. Owned by the audio agent. */
+/**
+ * All sound in the game. Nothing is recorded: effects and instruments are synthesised once,
+ * in the background, and played from memory; the music is written bar by bar as you play.
+ */
 export class Sound implements AudioApi {
-  setMusicVolume(_v: number) {}
-  music(_m: MusicMood) {}
-  intensity(_v: number) {}
-  update(_dt: number, _at: THREE.Vector3, _yaw: number) {}
-  sfx(name: SfxName, o: { at?: THREE.Vector3; volume?: number; pitch?: number } = {}) {
-    if (name === 'click') return this.click();
-    if (this.ctx) this.burst(this.ctx.currentTime, 700 * (o.pitch ?? 1), 0.8, 0.12, 0.3 * (o.volume ?? 1));
-  }
-  volume = 0.7;
   private ctx: AudioContext | null = null;
-  private out!: GainNode;
-  private noise!: AudioBuffer;
+  private mixer!: Mixer;
+  private voices!: Voices;
+  private conductor!: Music;
+  // Rendering needs no permission, so it starts behind the title screen and is mostly done by the first click.
+  private bakery = new Bakery();
+  private bank = new SfxBank(this.bakery);
+  private orchestra = new Orchestra(this.bakery);
+  private volume = 0.7;
+  private musicVolume = 0.6;
+  /** Asked for before the browser allowed sound. */
+  private mood: MusicMood | null = null;
 
-  /** Must be called from a click or key press. */
+  constructor() {
+    this.orchestra.order(SCORE.title.band, true);
+    for (const m of ['explore', 'combat', 'sanctuary'] as const) this.orchestra.order(SCORE[m].band);
+    // The rest of the orchestra, in the order the story needs it.
+    for (const t of Object.values(SCORE)) this.orchestra.order(t.band);
+  }
+
+  /** Must be called from a click or key press. Later calls wake the sound up if the browser has paused it. */
   start() {
-    if (this.ctx) { void this.ctx.resume(); return; }
-    const c = (this.ctx = new AudioContext());
-    this.out = c.createGain();
-    const limiter = c.createDynamicsCompressor();
-    this.out.connect(limiter).connect(c.destination);
-    this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate);
-    const d = this.noise.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    if (this.ctx) { this.wake(); return; }
+    this.ctx = new AudioContext({ sampleRate: RATE, latencyHint: 'interactive' });
+    this.mixer = new Mixer(this.ctx);
+    this.voices = new Voices(this.mixer);
+    this.conductor = new Music(this.mixer, this.orchestra);
     this.setVolume(this.volume);
+    this.setMusicVolume(this.musicVolume);
+    if (this.mood) this.conductor.play(this.mood);
+    // Frames stop while the tab is hidden, so stop the clock too: the music resumes on the very next sample.
+    document.addEventListener('visibilitychange', () => { if (document.hidden) void this.ctx?.suspend(); else this.wake(); });
+    this.wake();
   }
+  private wake() { if (this.ctx && this.ctx.state !== 'running' && !document.hidden) this.ctx.resume().catch(() => {}); }
 
-  setVolume(v: number) {
-    this.volume = v;
-    if (this.ctx) this.out.gain.value = v * v;
-  }
+  setVolume(v: number) { this.volume = v; if (this.ctx) this.mixer.setSfx(v); }
+  setMusicVolume(v: number) { this.musicVolume = v; if (this.ctx) this.mixer.setMusic(v); }
 
-  private burst(at: number, freq: number, q: number, decay: number, gain: number) {
-    const c = this.ctx!;
-    const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
-    src.buffer = this.noise;
-    f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
-    g.gain.setValueAtTime(0, at);
-    g.gain.linearRampToValueAtTime(gain, at + 0.004);
-    g.gain.exponentialRampToValueAtTime(0.0008, at + decay + 0.01);
-    src.connect(f).connect(g).connect(this.out);
-    src.start(at, Math.random() * 0.8, decay + 0.05);
-  }
-
-  private tone(at: number, from: number, to: number, decay: number, gain: number, type: OscillatorType = 'sine') {
-    const c = this.ctx!;
-    const o = c.createOscillator(), g = c.createGain();
-    o.type = type;
-    o.frequency.setValueAtTime(from, at);
-    o.frequency.exponentialRampToValueAtTime(to, at + decay);
-    g.gain.setValueAtTime(gain, at);
-    g.gain.exponentialRampToValueAtTime(0.0008, at + decay);
-    o.connect(g).connect(this.out);
-    o.start(at); o.stop(at + decay + 0.02);
-  }
-
-  private hit(kind: SoundKind, loud: number, pitch: number, length: number) {
+  sfx(name: SfxName, o: Options = {}) {
     if (!this.ctx) return;
-    const v = VOICES[kind], t = this.ctx.currentTime, p = pitch * (0.9 + Math.random() * 0.2);
-    for (let i = 0; i < v.grains; i++) {
-      this.burst(t + i * 0.022 * length * (0.6 + Math.random() * 0.8), v.freq * p * (0.8 + Math.random() * 0.4), v.q, v.decay * length, v.gain * loud * (1 - i * 0.14));
-    }
-    if (v.tone) this.tone(t, v.tone * p, v.tone * p * 0.6, 0.07 * length, loud * 0.35, 'triangle');
+    if (RELEASES.has(name)) this.voices.release('charge', o.at ?? null, 0.09);
+    this.play(name, o);
   }
 
-  step(k: SoundKind) { this.hit(k, 0.2, 0.9, 0.9); }
-  dig(k: SoundKind) { this.hit(k, 0.3, 0.75, 0.8); }
-  break(k: SoundKind) { this.hit(k, 0.85, 0.95, 1.7); }
-  place(k: SoundKind) { this.hit(k, 0.7, 0.72, 1.1); }
-  land(k: SoundKind, speed: number) { this.hit(k, Math.min(0.9, speed * 0.045), 0.65, 1.3); }
-  splash(speed: number) {
+  music(mood: MusicMood) { this.mood = mood; if (this.ctx) this.conductor.play(mood); }
+  /** Goes back to a calm 0.35 whenever the mood changes, so call it after `music`. */
+  intensity(v: number) { if (this.ctx) this.conductor.intensity(v); }
+
+  step(k: BlockSound) { this.ground(`soft-${k}`, 0.24, 0.92); }
+  dig(k: BlockSound) { this.ground(`soft-${k}`, 0.36, 0.78); }
+  break(k: BlockSound) { this.ground(`hard-${k}`, 1, 1); }
+  place(k: BlockSound) { this.ground(`soft-${k}`, 0.85, 0.74); }
+  land(k: BlockSound, speed: number) { this.ground(`hard-${k}`, Math.min(1, speed * 0.05), 0.68); }
+  splash(speed: number) { this.ground('splash', Math.min(1, speed * 0.075), 1); }
+
+  update(_dt: number, listener: THREE.Vector3, yaw: number) {
+    this.bakery.pump();
     if (!this.ctx) return;
-    const t = this.ctx.currentTime, g = Math.min(0.8, speed * 0.06);
-    for (let i = 0; i < 5; i++) this.burst(t + i * 0.035, 900 + Math.random() * 1400, 0.6, 0.22, g * (1 - i * 0.15));
+    this.voices.listen(listener, yaw);
+    if (this.ctx.state === 'running') this.conductor.update();
   }
-  click() { if (this.ctx) this.tone(this.ctx.currentTime, 620, 480, 0.045, 0.16, 'square'); }
+
+  private ground(id: GroundName, volume: number, pitch: number) { if (this.ctx) this.play(id, { volume, pitch }); }
+
+  private play(id: SoundId, { at, volume = 1, pitch = 1 }: Options) {
+    const asked = this.ctx!.currentTime, spot = at?.clone() ?? null;
+    const buffer = this.bank.take(id, () => { if (this.ctx!.currentTime - asked < PATIENCE) this.play(id, { at: spot ?? undefined, volume, pitch }); });
+    if (!buffer) return;
+    const mix = RECIPES[id], nuke = id === 'nuke';
+    if (!this.voices.play({ name: id, buffer, mix, volume, pitch, at: spot }, nuke)) return;
+    if (nuke) this.mixer.vacuum(0.2, NUKE_BLAST + 0.5);
+    // Distant or quiet events should not push the music around.
+    if (mix.duck && volume > 0.5 && this.voices.near(spot, mix.reach)) this.mixer.duck(mix.duck[0], mix.duck[1]);
+  }
 }
