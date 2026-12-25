@@ -33,8 +33,8 @@ const print = () => blueprint('dirgebearer', () => {
   // Hanging head: a long bone mask behind a widow's veil.
   s.add('neck', tube([[0, 0.1, 0.3], [0, 0.05, 0], [0, -0.08, -0.3]], [0.34, 0.22, 0.17], 7), { c: HIDE, c2: INK });
   s.add('head', loft([{ y: -0.42, rx: 0.07, rz: 0.08, z: -0.12 }, { y: -0.24, rx: 0.16, rz: 0.15, z: -0.09 }, { y: 0, rx: 0.23, rz: 0.22, z: -0.04 }, { y: 0.2, rx: 0.21, rz: 0.22 }, { y: 0.32, rx: 0.09, rz: 0.12, z: 0.04 }], 9), { c: 0x9c9079, c2: BONE, rot: [0.15, 0, 0] });
-  s.pair('head', 'head', blob(0.055, 0.075, 0.05, { rough: 0.15 }), { c: 0x040305, at: [0.095, 0.02, -0.235], rot: [0, 0, 0.35] });
-  s.pair('head', 'head', blob(0.02, 0.028, 0.02, { rough: 0 }), { c: TOLL, glow: 1.9, at: [0.095, 0.015, -0.28] });
+  s.pair('head', 'head', blob(0.075, 0.085, 0.06, { rough: 0.3 }), { c: 0x040305, at: [0.1, 0.0, -0.225], rot: [0, 0, -0.5] });
+  s.pair('head', 'head', blob(0.036, 0.011, 0.02, { rough: 0 }), { c: 0xff8a1a, glow: 1.5, at: [0.098, 0.0, -0.28], rot: [0, 0, 0.45] });
   for (let i = -3; i <= 3; i++) s.add('head', taper(-0.13 - (i % 2 ? 0.05 : 0), 0.022, 0.004, { sides: 4 }), { c: BONE, at: [i * 0.034, -0.2, -0.235 + Math.abs(i) * 0.012] });
   s.pair('head', 'head', tube([[0.16, 0.22, 0], [0.4, 0.3, 0.1], [0.62, 0.18, -0.02], [0.66, -0.08, -0.22], [0.52, -0.26, -0.34]], [0.085, 0.08, 0.062, 0.04, 0.005], 6), { c: INK, c2: BONE });
   s.soft(['veil1', 'veil2'], sheet(0.5, 0.56, 0.36, { cols: 6, rows: 3, torn: 0.9, curve: -0.13, seed: 5 }), { c: 0x15121a, c2: 0x3a2f2c, at: [0, 0.12, -0.05], rot: [0.12, 0, 0] });
