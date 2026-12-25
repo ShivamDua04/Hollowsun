@@ -52,7 +52,7 @@ const print = () => blueprint('stalker', () => {
 /** Circles half-seen, then steps out of the dark beside you with both blades raised. */
 export class Stalker extends Creature {
   protected accent = VOID;
-  protected sight = 28;
+  sight = 28;
   private m = new Model<Bone>(print(), 0x5a3a96, VOID);
   private feet: Feet; private drift = new Drift();
   private seen = 1; private rear = 0; private cut = 0; private side = 1; private crouch = 0;

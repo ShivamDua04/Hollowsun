@@ -31,7 +31,7 @@ const print = () => blueprint('gravecrow', () => {
 /** Picks over the ground in flocks, bursts into the air when you come near, and settles somewhere else. */
 export class Gravecrow extends Creature {
   protected accent = EYE;
-  protected sight = 7; protected riseTime = 0.01;
+  sight = 7; protected riseTime = 0.01;
   private m = new Model<Bone>(print(), 0x3a3560, EYE);
   private flap = Math.random() * 6; private spread = 0; private peck = 0; private tilt = 0; private turn = 0;
   private spot = new THREE.Vector3();

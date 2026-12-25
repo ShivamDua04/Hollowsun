@@ -48,7 +48,7 @@ const print = () => blueprint('mournwolf', () => {
 /** Hunts in packs: they ring you, howl, and spring one at a time from wherever you are not looking. */
 export class Mournwolf extends Quadruped {
   protected accent = MOON;
-  protected sight = 26; protected riseTime = 0.01;
+  sight = 26; protected riseTime = 0.01;
   protected build = BUILD;
   protected beast = new Model<BeastBone>(print(), 0x3f6296, MOON);
   private slot = Math.random() * Math.PI * 2;
