@@ -37,8 +37,32 @@ const skirtRings = (t: Tailor, o: SkirtShape): Ring[] => [0, 0.33, 0.66, 1].map(
   y: o.top + (o.hem - o.top) * v, rx: ((o.rx ?? 0.138) + o.flare * Math.pow(v, 0.8)) * t.bulk, rz: ((o.rz ?? 0.106) + o.flare * 1.05 * Math.pow(v, 0.8)) * t.bulk, sq: 2.2,
 }));
 
+/** One coat sleeve with the arm in it. The hero's sword arm is torn off at the elbow and bandaged. */
+export function coatSleeve(t: Tailor, e: number) {
+  const { s } = t, k = t.bulk;
+  const bare = !!t.look.chosen && e === 1;
+  t.arm(e, t.main, bare
+    ? [[1.488, 0.03], [1.474, 0.062], [1.42, 0.071], [1.32, 0.064], [1.21, 0.062], [1.165, 0.07]]
+    : [[1.488, 0.03], [1.474, 0.062], [1.42, 0.071], [1.32, 0.06], [1.2, 0.052], [1.145, 0.053], [1.05, 0.056], [0.96, 0.066]], { cap: 'both' });
+  if (bare) {
+    t.arm(e, t.skin, [[1.19, 0.044], [1.145, 0.042], [1.08, 0.043], [0.97, 0.036], [0.87, 0.028], [0.85, 0.022]]);
+    t.bandage(e, 1.16, 0.85, 0.046, 0.031);
+    t.hand(e, t.wrapping);
+    t.ribbon(B.foreR, [D.shoulderX, 1.06, 0.045], [0, -0.2, 1], 0.34, 0.026, t.wrapping, paint(0x8f8272), { side: [0, 1, 0], soft: 0.9, drag: 0.9, seg: 3 });
+  } else {
+    s.skin(t.armW(e), () => {
+      const x = D.shoulderX * e + (k - 1) * 0.05 * e;
+      // Turned-back cuff.
+      t.tube([[0.985, 0.066 * k], [0.98, 0.073 * k], [0.93, 0.078 * k], [0.925, 0.068 * k]], x, t.trim);
+      t.tube([[1.2, 0.058 * k], [1.185, 0.059 * k]], x, t.leather, { n: 12 });
+    });
+    t.arm(e, t.leather, [[0.95, 0.034], [0.87, 0.03], [0.85, 0.026]]);
+    t.hand(e, t.leather, { knuckles: t.iron });
+  }
+}
+
 export function coat(t: Tailor) {
-  const { s, look } = t, hero = !!look.chosen, k = t.bulk;
+  const { s, look } = t, hero = !!look.chosen;
   const trousers = paint(shade(look.secondary, 0.8));
   t.torso(hero ? t.skin : t.second, trousers);
   if (hero) ribcage(t);
@@ -59,25 +83,7 @@ export function coat(t: Tailor) {
   });
 
   for (const e of [1, -1]) {
-    const bare = hero && e === 1;
-    t.arm(e, t.main, bare
-      ? [[1.488, 0.03], [1.474, 0.062], [1.42, 0.071], [1.32, 0.064], [1.21, 0.062], [1.165, 0.07]]
-      : [[1.488, 0.03], [1.474, 0.062], [1.42, 0.071], [1.32, 0.06], [1.2, 0.052], [1.145, 0.053], [1.05, 0.056], [0.96, 0.066]], { cap: 'both' });
-    if (bare) {
-      t.arm(e, t.skin, [[1.19, 0.044], [1.145, 0.042], [1.08, 0.043], [0.97, 0.036], [0.87, 0.028], [0.85, 0.022]]);
-      t.bandage(e, 1.16, 0.85, 0.046, 0.031);
-      t.hand(e, t.wrapping);
-      t.ribbon(B.foreR, [D.shoulderX, 1.06, 0.045], [0, -0.2, 1], 0.34, 0.026, t.wrapping, paint(0x8f8272), { side: [0, 1, 0], soft: 0.9, drag: 0.9, seg: 3 });
-    } else {
-      s.skin(t.armW(e), () => {
-        const x = D.shoulderX * e + (k - 1) * 0.05 * e;
-        // Turned-back cuff.
-        t.tube([[0.985, 0.066 * k], [0.98, 0.073 * k], [0.93, 0.078 * k], [0.925, 0.068 * k]], x, t.trim);
-        t.tube([[1.2, 0.058 * k], [1.185, 0.059 * k]], x, t.leather, { n: 12 });
-      });
-      t.arm(e, t.leather, [[0.95, 0.034], [0.87, 0.03], [0.85, 0.026]]);
-      t.hand(e, t.leather, { knuckles: t.iron });
-    }
+    coatSleeve(t, e);
     t.shoulder(e, (x) => {
       if (hero && e === -1) for (let i = 0; i < 3; i++) s.at([x - 0.016 - i * 0.012, 1.478 - i * 0.042, 0], [0, 0, 24 + i * 15], () => s.box(0.118 - i * 0.008, 0.016, 0.15 - i * 0.012, i ? t.iron : t.trimDark, { bevel: 0.007 }));
       else s.at([x + 0.004 * e, 1.488, 0], [0, 0, -14 * e], () => s.box(0.09, 0.014, 0.05, t.trim, { bevel: 0.005 }));
@@ -95,8 +101,6 @@ export function coat(t: Tailor) {
       }
     }));
     s.ink = 1;
-    // Baldric across the chest.
-    s.skin(t.torsoW, () => s.loft([{ y: 1.262, rx: 0.178, rz: 0.126 }, { y: 1.256, rx: 0.18, rz: 0.128 }, { y: 1.232, rx: 0.18, rz: 0.128 }, { y: 1.226, rx: 0.178, rz: 0.126 }].map((r) => ({ ...r, rx: r.rx * 1.02, sq: 2.5, x: 0, tilt: 0 })), { p: t.leather, n: 22, cap: 'none' }));
   }
 }
 

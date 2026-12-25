@@ -6,7 +6,7 @@ import { Cloth } from './cloth';
 import { faceTexture } from './face';
 import type { GaitInput } from './gait';
 import type { HeroLook } from './parts';
-import { P } from './pose';
+import { P, type Pose } from './pose';
 import { BONE, DIM, PoseSkeleton } from './skeleton';
 import { Solver } from './solve';
 import { bodyMaterial, inkMaterial, toonUniforms, type ToonUniforms } from './toon';
@@ -14,7 +14,7 @@ import { makeWeapon, type ArmId, type WeaponModel } from './weapons';
 
 /** Height the shared rig is modelled at. */
 export const RIG_HEIGHT = 1.8;
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _tip = new THREE.Vector3();
+const _s = new THREE.Vector3(), _tip = new THREE.Vector3();
 
 export interface Direction { aim: number; lookYaw: number; lookPitch: number; slouch: number; steering: boolean }
 
@@ -41,8 +41,9 @@ export class Figure {
   private lastTip = new THREE.Vector3();
   private visible = true;
 
-  constructor(readonly look: HeroLook) {
-    const model = bodyModel(look);
+  /** `armsOnly` builds just the sleeves and hands, for the first-person view. */
+  constructor(readonly look: HeroLook, armsOnly = false) {
+    const model = bodyModel(look, armsOnly);
     this.uniforms = toonUniforms(faceTexture(look, look.chosen), look.chosen ? 0xd8b4c4 : 0xb9a8c8);
     this.skeleton = new PoseSkeleton(model.rig);
     this.solver = new Solver(this.skeleton);
@@ -96,16 +97,25 @@ export class Figure {
     this.root.updateWorldMatrix(true, false);
     this.cloth.update(dt, this.root.matrixWorld, g.time);
     this.skeleton.flush();
-    this.hold(dt);
+    this.hold(dt, a.stowed);
 
     this.blinkAt -= dt;
     if (this.blinkAt < -0.13) this.blinkAt = 1.8 + Math.random() * 3.6;
     this.uniforms.uBlink.value = this.blinkAt < 0 || (a.current === 'death' && a.u > 0.6) ? 1 : 0;
   }
 
+  /** First person: only the arms, hanging from shoulders the caller placed through the chest bone and `solver.frame`. */
+  updateArms(dt: number, p: Pose, time: number, stowed: boolean) {
+    this.solver.arms(p, 0.12);
+    this.root.updateWorldMatrix(true, false);
+    this.cloth.update(dt, this.root.matrixWorld, time);
+    this.skeleton.flush();
+    this.hold(dt, stowed);
+  }
+
   /** Puts the weapon in the hands; quick swings stretch it a little, like a smear frame. */
-  private hold(dt: number) {
-    const s = this.solver, w = this.weapon, stowed = !!(this.animator.current && this.animator.clip?.def.stow);
+  private hold(dt: number, stowed: boolean) {
+    const s = this.solver, w = this.weapon;
     if (w) {
       _tip.set(0, w.tip, 0).applyQuaternion(s.weaponQ).add(s.weaponP);
       if (dt > 0) {
@@ -121,7 +131,7 @@ export class Figure {
     }
     if (this.prop) {
       // Floats just above the open palm.
-      this.prop.position.set(0, 0.15, 0).applyQuaternion(_q.identity()).add(s.weaponP);
+      this.prop.position.set(0, 0.15, 0).add(s.weaponP);
       this.prop.position.z -= 0.05;
     }
   }
@@ -144,7 +154,7 @@ export class Figure {
     base.applyMatrix4(this.root.matrixWorld); tip.applyMatrix4(this.root.matrixWorld);
   }
   /** World transform of a bone, for things worn on the body. */
-  bone(i: number, out: THREE.Matrix4) { return this.skeleton.matrix(i, _m).premultiply(this.root.matrixWorld) && out.copy(_m); }
+  bone(i: number, out: THREE.Matrix4) { return this.skeleton.matrix(i, out).premultiply(this.root.matrixWorld); }
 
   dispose() {
     this.weapon?.dispose();
