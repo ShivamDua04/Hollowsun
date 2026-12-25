@@ -9,6 +9,8 @@ export abstract class DungeonBoss extends Creature {
   protected abstract readonly title: { name: string; title: string };
   protected phase = 1;
   sight = 24; protected leash = 34;
+  /** Lesser things it called up. They fall with it. */
+  protected brood: Creature[] = [];
   private last = '';
   private shown = false; private farewell = 0;
 
@@ -65,7 +67,7 @@ export abstract class DungeonBoss extends Creature {
     this.approach(dt, d);
   }
   protected approach(dt: number, d: number) {
-    if (d > this.radius + 2.4) this.go(this.target.pos, this.stats.speed * (this.phase === 2 ? 1.25 : 1), dt, 3); else { this.halt(dt); this.faceTowards(this.target.pos, 2.5, dt); }
+    if (d < this.radius + 1) { const away = this.dirTo(this.target).negate(); if (this.safe(away.x, away.z)) this.walk(away.x, away.z, this.stats.speed, dt); else this.halt(dt); this.faceTowards(this.target.pos, 2.5, dt); } else if (d > this.radius + 2.4) this.go(this.target.pos, this.stats.speed * (this.phase === 2 ? 1.25 : 1), dt, 3); else { this.halt(dt); this.faceTowards(this.target.pos, 2.5, dt); }
   }
 
   // --- Shared pieces of attacks ---
@@ -120,10 +122,11 @@ export abstract class DungeonBoss extends Creature {
     }
   }
   /** Returns to its first shape when the fight is abandoned. */
-  protected calmDown() { this.phase = 1; this.hp = this.maxHp; }
+  protected calmDown() { this.phase = 1; this.hp = this.maxHp; for (const c of this.brood) if (c.alive) c.crumble(); this.brood = []; }
 
   protected onDeath() {
     super.onDeath();
+    for (const c of this.brood) if (c.alive) c.crumble();
     const { fx, audio, cam, events, sites } = this.ctx, c = this.centre(new THREE.Vector3());
     this.ctx.slowmo(0.25, 0.9);
     audio.sfx('bossDown'); cam.shake(0.7, 1);

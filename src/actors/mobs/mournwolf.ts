@@ -89,7 +89,7 @@ export class Mournwolf extends Quadruped {
       this.crouch = 0; this.jawOpen = 1; this.vel.y = 4.6;
       this.ctx.audio.sfx('swing', { at: this.pos, pitch: 0.8, volume: 0.6 });
       let bit = false;
-      yield* this.dash(this.aimFlat(), 11, 0.48, () => { if (!bit && this.hit(0.9, 1, { push: 5 })) bit = true; });
+      yield* this.dash(this.aimFlat(0.3), 11, 0.48, () => { if (!bit && this.hit(0.9, 1, { push: 5 })) bit = true; });
       this.jawOpen = 0;
       // Skids past with its flank open.
       yield* this.dash(this.forward(new THREE.Vector3()), 3, 0.25);

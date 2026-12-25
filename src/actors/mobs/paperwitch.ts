@@ -74,8 +74,8 @@ export class Paperwitch extends Walker {
     const t = this.target, dir = new THREE.Vector3(t.pos.x - _a.x, t.pos.y + 1 - _a.y, t.pos.z - _a.z).normalize();
     for (let i = 0; i < n; i++) this.slip(_a, dir.clone().applyAxisAngle(UP, (i - (n - 1) / 2) * gap).multiplyScalar(speed));
   }
-  private slip(from: THREE.Vector3, vel: THREE.Vector3, homing?: number) {
-    orb(this.ctx, { from, vel, color: SEAL, size: 0.2, life: 2, mesh: slipMesh(), team: this.team, damage: { ...this.blow({ mult: 0.75, push: 3, poise: 8 }, vel.clone().normalize()), kind: 'projectile' }, homing: homing ? { target: this.target, rate: homing } : undefined });
+  private slip(from: THREE.Vector3, vel: THREE.Vector3, homing = 0) {
+    orb(this.ctx, { from, vel, color: SEAL, size: 0.2, life: 2, mesh: slipMesh(), team: this.team, damage: { ...this.blow({ mult: homing ? 0.35 : 0.75, push: 3, poise: 8 }, vel.clone().normalize()), kind: 'projectile' }, homing: homing ? { target: this.target, rate: homing } : undefined });
   }
   /** Seals appear under you, one after another, then burn. */
   private *seals(): Script {

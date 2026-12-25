@@ -34,7 +34,7 @@ export abstract class Creature extends Enemy {
   protected age = 0;
   /** 0..1 while an attack winds up. Drives pose and glow. */
   protected charge = 0;
-  /** Seconds until it may attack again. */
+  /** Seconds until it may attack again. Only runs down between attacks. */
   protected ready = 0.8 + Math.random();
   protected scale = 1;
   protected accent = BLOOD;
@@ -43,6 +43,7 @@ export abstract class Creature extends Enemy {
   protected lastSeen = new THREE.Vector3();
   protected spin = Math.random() < 0.5 ? 1 : -1;
   private script: Script | null = null;
+  private stepping = false;
   private senseClock = Math.random() * 0.2;
   private unseen = 0;
   private restClock = 1 + Math.random() * 3;
@@ -82,23 +83,30 @@ export abstract class Creature extends Enemy {
 
   protected think(dt: number) {
     if (this.age < this.riseTime) return this.halt(dt);
-    this.ready -= dt;
     this.sense(dt);
     if (this.script) {
-      if (this.script.next(this.hasStatus('chill') ? dt * 0.7 : dt).done) this.finish();
+      const s = this.script;
+      this.stepping = true;
+      const over = s.next(this.hasStatus('chill') ? dt * 0.7 : dt).done;
+      this.stepping = false;
+      // A parry or a death inside its own blow has already replaced or ended the script.
+      if (this.script !== s) s.return(); else if (over) this.finish();
       return;
     }
+    this.ready -= dt;
     if (this.mood === 'return') return this.goHome(dt);
     if (this.aware) { this.mood = 'stalk'; this.engage(dt, this.distTo(this.target)); } else if (this.mood === 'search') this.search(dt); else if (!this.marching(dt)) this.wander(dt);
   }
 
   get acting() { return !!this.script; }
   /** Starts a scripted action, replacing any other. */
-  protected run(s: Script) { this.script?.return(); this.script = s; this.mood = 'attack'; s.next(); }
+  protected run(s: Script) { this.drop(); this.script = s; this.mood = 'attack'; s.next(); }
+  /** A generator cannot be closed from inside itself, so a running one is closed after its step. */
+  private drop() { if (!this.stepping) this.script?.return(); }
   private finish() { this.script = null; this.charge = 0; pack.done(this); }
   protected cancel() {
     if (!this.script) return;
-    this.script.return(); this.finish(); this.interrupted();
+    this.drop(); this.finish(); this.interrupted();
   }
   /** Runs an attack if the group allows another attacker. `rest` is the pause afterwards. */
   protected attack(make: () => Script, rest: number, ranged = false): boolean {
@@ -207,12 +215,15 @@ export abstract class Creature extends Enemy {
       each?.(dt, Math.min(1, t / seconds));
     }
   }
-  /** Warns with pose, sound and glow. It stops tracking for the last quarter, so a late dodge works. */
-  protected *windup(seconds: number, o: { turn?: number; pitch?: number; volume?: number; each?: (dt: number, t: number) => void } = {}): Script {
+  /** Warns with pose, sound and glow. With `creep` it closes in to that distance meanwhile. It stops tracking for the last quarter, so a late dodge works. */
+  protected *windup(seconds: number, o: { turn?: number; pitch?: number; volume?: number; creep?: number; each?: (dt: number, t: number) => void } = {}): Script {
     this.ctx.audio.sfx('telegraph', { at: this.pos, pitch: o.pitch ?? 1, volume: o.volume ?? 0.8 });
     yield* this.wait(seconds, (dt, t) => {
       this.charge = Math.max(0.001, t);
-      if (t < 0.75) this.faceTowards(this.target.pos, o.turn ?? 7, dt);
+      if (t < 0.75) {
+        this.faceTowards(this.target.pos, o.turn ?? 7, dt);
+        if (o.creep !== undefined && this.distTo(this.target) > o.creep) this.go(this.target.pos, this.stats.speed * 1.1, dt, 0);
+      }
       o.each?.(dt, t);
     });
   }
@@ -243,8 +254,11 @@ export abstract class Creature extends Enemy {
       knockback: dir ? new THREE.Vector3(dir.x, 0, dir.z).multiplyScalar(o.push ?? 6).setY(o.lift ?? 2.5) : undefined,
     };
   }
-  /** Horizontal direction to the target, as a fresh vector scripts may keep. */
-  protected aimFlat() { return this.dirTo(this.target, new THREE.Vector3()); }
+  /** Horizontal direction to the target, as a fresh vector scripts may keep. `lead` aims that many seconds ahead of it. */
+  protected aimFlat(lead = 0) {
+    const t = this.target;
+    return new THREE.Vector3(t.pos.x + t.vel.x * lead - this.pos.x, 0, t.pos.z + t.vel.z * lead - this.pos.z).normalize();
+  }
 
   // --- Being hit ---
 
@@ -267,6 +281,9 @@ export abstract class Creature extends Enemy {
   }
   /** 0..1 jolt right after a hit, for poses. */
   protected get jolt() { return this.flinch; }
+
+  /** Falls apart by itself, with no reward for anyone. */
+  crumble() { this.die({ amount: 0, element: 'void', source: null, kind: 'dot' }); }
 
   protected onDeath() {
     this.cancel(); pack.done(this);

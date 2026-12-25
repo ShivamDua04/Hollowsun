@@ -96,7 +96,7 @@ export class Mawling extends Creature {
     this.vel.y = 5.2;
     this.ctx.audio.sfx('swing', { at: this.pos, pitch: 1.5, volume: 0.5 });
     let bitten = false;
-    yield* this.dash(this.aimFlat(), 9.5 * power, 0.42, () => {
+    yield* this.dash(this.aimFlat(0.28), 9.5 * power, 0.42, () => {
       if (!bitten) bitten = this.hit(0.7, 1.2, { push: 4 });
       if (bitten) { this.vel.set(-this.vel.x * 0.4, 4, -this.vel.z * 0.4); return true; }
     });
