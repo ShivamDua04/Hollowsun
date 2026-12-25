@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import type { Ctx, Line } from '../core/contract';
-import { SOLID } from '../blocks';
 import { raycast } from '../raycast';
 import { brushWord } from './brush';
 import { $, el } from './dom';
@@ -14,7 +13,7 @@ export interface SceneOptions {
 }
 interface Talk { lines: Line[]; i: number; done?: (choice: number) => void; opts: SceneOptions }
 
-const CPS = 52;
+const CPS = 52, UP = new THREE.Vector3(0, 1, 0);
 /** Talk blip pitch per speaker. */
 const PITCH: Record<string, number> = { vey: 0.72, voice: 0.6, maren: 0.8, tomo: 1.25, 'brother-ash': 0.9, iori: 1.6, kagerou: 0.75, raijuna: 1.35, goroth: 0.45, shiora: 1.45, nihil: 0.55, you: 1 };
 
@@ -72,13 +71,20 @@ export class Dialogue {
     const p = this.ctx.player.eye(new THREE.Vector3()), away = p.clone().sub(spot).setY(0);
     if (away.lengthSq() < 0.01) away.set(0, 0, 1);
     away.normalize();
-    const side = new THREE.Vector3(away.z, 0, -away.x);
-    const from = spot.clone().addScaledVector(away, 2.1).addScaledVector(side, 0.95);
-    from.y += 0.12;
-    const dir = from.clone().sub(spot), len = dir.length(), wall = raycast(this.ctx.world, spot, dir.normalize(), len + 0.2, true);
-    if (wall) from.copy(spot).addScaledVector(dir, Math.max(0.8, wall.dist - 0.3));
-    if (SOLID[Math.max(0, this.ctx.world.get(Math.floor(from.x), Math.floor(from.y), Math.floor(from.z)))]) return;
-    c.from.copy(from); c.look.copy(spot).addScaledVector(side, 0.5); c.look.y -= 0.22; c.age = 0; c.on = true;
+    // Step around the speaker until nothing is in the way.
+    const dir = new THREE.Vector3(), side = new THREE.Vector3();
+    let room = 0;
+    for (const turn of [0.42, -0.42, 0.95, -0.95, 1.5, -1.5]) {
+      dir.copy(away).applyAxisAngle(UP, turn).setY(0.05).normalize();
+      const clear = Math.min(2.3, (raycast(this.ctx.world, spot, dir, 2.7, true)?.dist ?? 9) - 0.35);
+      if (clear <= room + 0.05) continue;
+      room = clear;
+      c.from.copy(spot).addScaledVector(dir, clear);
+      side.set(dir.z, 0, -dir.x);
+      c.look.copy(spot).addScaledVector(side, turn > 0 ? 0.5 : -0.5).y -= 0.22;
+      if (clear >= 2.3) break;
+    }
+    if (room > 0.9) { c.age = 0; c.on = true; }
   }
 
   private finishLine() {

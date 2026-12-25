@@ -1,7 +1,6 @@
 import type { Ctx, ItemDef, Recipe } from '../../core/contract';
 import { button, el } from '../dom';
 import { elementColor } from '../icons';
-import { rpgOf } from '../rpg';
 import { costRow, itemCard, nameOf, roman } from './items';
 
 const SHELVES: [name: string, kinds: ItemDef['kind'][]][] = [['Arms', ['weapon', 'tool']], ['Charms', ['charm']], ['Supplies', ['consumable', 'key', 'material']], ['Blocks', ['block']]];
@@ -45,13 +44,13 @@ export class Forge {
   readonly root = el('div'); private slot: number; private recipes: Recipes;
   constructor(private ctx: Ctx) { this.slot = ctx.rpg.selected; this.recipes = new Recipes(ctx, 'forge', () => this.paint()); this.paint(); }
   private paint() {
-    const { ctx } = this, r = rpgOf(ctx);
+    const { ctx } = this, r = ctx.rpg;
     this.recipes.paint();
     this.root.replaceChildren(bench(ctx, this.slot, (i) => { this.slot = i; this.paint(); }, (slot) => {
       const s = r.slots[slot]!, level = s.level ?? 0, cost = r.upgradeCost(slot), top = !cost.ash && !cost.needs.length;
-      const ok = !top && r.ash >= cost.ash && cost.needs.every((n) => r.count(n.id) >= n.count), now = r.weaponDamage?.(slot), next = r.weaponDamage?.(slot, level + 1);
+      const ok = !top && r.ash >= cost.ash && cost.needs.every((n) => r.count(n.id) >= n.count), now = r.weaponDamage(slot), next = r.weaponDamage(slot, level + 1);
       return el('div', 'work', itemCard(ctx, s, slot), ...(top ? [el('p', 'hint', 'This blade cannot be made any better. You can.')] : [
-        el('div', 'step', el('h4', {}, `Temper to +${level + 1}`), now && next ? el('p', 'better', `Damage ${Math.round(now)} `, el('b', {}, `to ${Math.round(next)}`)) : null, costRow(ctx, cost.needs, cost.ash)),
+        el('div', 'step', el('h4', {}, `Temper to +${level + 1}`), el('p', 'better', `Damage ${Math.round(now)} `, el('b', {}, `to ${Math.round(next)}`)), costRow(ctx, cost.needs, cost.ash)),
         button(el('span', {}, ok ? 'Strike' : 'Not enough'), `act${ok ? '' : ' off'}`, () => { if (r.upgradeWeapon(slot)) { ctx.audio.sfx('craft'); this.paint(); } else ctx.audio.sfx('denied'); })]));
     }, el('div', 'side', el('h2', {}, 'Forge'), this.recipes.root)));
   }
@@ -61,12 +60,12 @@ export class Altar {
   readonly root = el('div'); private slot: number; private recipes: Recipes;
   constructor(private ctx: Ctx) { this.slot = ctx.rpg.selected; this.recipes = new Recipes(ctx, 'altar', () => this.paint()); this.paint(); }
   private paint() {
-    const { ctx } = this, r = rpgOf(ctx);
+    const { ctx } = this, r = ctx.rpg;
     this.recipes.paint();
     this.root.replaceChildren(bench(ctx, this.slot, (i) => { this.slot = i; this.paint(); }, (slot) => {
-      const s = r.slots[slot]!, used = s.enchants?.length ?? 0, room = r.enchantSlots?.(slot);
+      const s = r.slots[slot]!, used = s.enchants?.length ?? 0, room = r.enchantSlots(slot);
       const list = r.enchants.map((e) => {
-        const now = s.enchants?.find((x) => x.id === e.id)?.level ?? 0, full = now >= e.maxLevel, cost = r.enchantCost(slot, e.id), needs = full ? [] : r.enchantNeeds?.(slot, e.id) ?? [], crowded = !now && room !== undefined && used >= room;
+        const now = s.enchants?.find((x) => x.id === e.id)?.level ?? 0, full = now >= e.maxLevel, cost = r.enchantCost(slot, e.id), needs = full ? [] : r.enchantNeeds(slot, e.id), crowded = !now && used >= room;
         const ok = !full && !crowded && r.ash >= cost && needs.every((n) => r.count(n.id) >= n.count);
         const b = button([el('i', 'dot'), el('div', {}, el('h4', {}, `${e.name} ${roman(Math.min(e.maxLevel, now + 1))}`), el('p', {}, e.description), full ? null : costRow(ctx, needs, cost)), el('b', {}, full ? 'Bound' : now ? roman(now) : '')], `rune${ok ? '' : ' off'}${now ? ' bound' : ''}`, () => {
           if (r.enchant(slot, e.id)) { ctx.audio.sfx('enchant'); this.paint(); } else ctx.audio.sfx('denied');
@@ -74,7 +73,7 @@ export class Altar {
         b.style.setProperty('--accent', elementColor(e.element));
         return { b, rank: now ? 0 : ok ? 1 : 2 };
       }).sort((a, b) => a.rank - b.rank);
-      return el('div', 'work', itemCard(ctx, s, slot), room === undefined ? null : el('p', 'hint', used >= room ? `All ${room} bindings are taken. The ones you have can still grow.` : `${used} of ${room} bindings used.`), el('div', 'runes', ...list.map((x) => x.b), list.length ? null : el('p', 'empty', 'The altar is quiet.')));
+      return el('div', 'work', itemCard(ctx, s, slot), el('p', 'hint', used >= room ? `All ${room} bindings are taken. The ones you have can still grow.` : `${used} of ${room} bindings used.`), el('div', 'runes', ...list.map((x) => x.b), list.length ? null : el('p', 'empty', 'The altar is quiet.')));
     }, el('div', 'side', el('h2', {}, 'Offerings'), this.recipes.root)));
   }
 }

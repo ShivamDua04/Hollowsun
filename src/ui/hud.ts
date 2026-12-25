@@ -177,6 +177,7 @@ export class Hud {
         if (id) s.img.src = r.icon(id);
         s.root.el.dataset.rarity = r.items.get(id)?.rarity ?? '';
       }
+      s.root.toggle('bare', !item).toggle('empty', item?.count === 0);
       s.count.text(item && item.count !== 1 && this.ctx.mode === 'story' ? String(item.count) : '');
       s.root.toggle('on', i === r.selected);
     });

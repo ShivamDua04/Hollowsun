@@ -2,9 +2,13 @@ import type { Note } from '../types';
 
 /** Things people left behind. A note is chosen when it is read, so every page found is a new one. */
 export const NOTES: readonly Note[] = [
+  { id: 'own-grave', title: 'Your headstone', text: 'Your name. Under it, one word, in a different hand:\nSORRY.\nThen a line scored through it, and:\nNo. You do not get to be sorry. Get up.', by: 'Maren, both times', fixed: true },
+  { id: 'lantern-tree', title: 'A plaque on the roots', text: 'This lamp was carried up from the bridge road on the last morning.\nIt was still lit. We did not know what else to do with it, so we built a village.', by: 'The Last Lantern', fixed: true },
+  { id: 'the-ninety-nine', title: 'Ninety-nine sticks', text: 'Somebody has pushed a stick into the ground for every day without a sun. They are very straight.\nThe first forty have flowers on. After that, I suppose, there were no more flowers.', by: 'Brother Ash cannot see them. He counts by touch.', fixed: true },
+  { id: 'regret-vey', title: 'A bill, on black paper', text: 'One sister: returned, as agreed.\nOne sun: received, with thanks.\nCompany, while it lasted: no charge.', by: 'V.', fixed: true },
   { id: 'baker', title: 'On a bakery door', text: 'Back in five minutes.\nIf it is still dark when you read this, I have gone to see why.', by: 'The baker' },
   { id: 'day-one', title: 'A diary, first page', text: 'Day 1. The sun went out at ten past eleven. Everybody stood in the street and waited for somebody to be in charge.\nDay 2. Nobody was.', by: 'Unsigned' },
-  { id: 'day-forty', title: 'A diary, last page', text: 'Day 40. Grandmother came back this morning. She sat in her own chair. She did not bite until we tried to give her the blanket.\nI think she thought we were taking something away.', by: 'Unsigned' },
+  { id: 'day-forty', title: 'A diary, last page', text: 'Day 40. Grandmother came back this morning. She sat in her own chair. She did not bite until we tried to give her the blanket.\nI think she thought we were taking something away.', by: 'Unsigned', near: ['ossuary'] },
   { id: 'list', title: 'Shopping list', text: 'Candles\nCandles\nMore candles\nSalt\nSomething nice for Ana', by: 'Found folded very small' },
   { id: 'kag-count', title: 'Marks on a wall', text: 'Nine hundred and ninety-nine lines, in bundles of five.\nNext to the last bundle there is room for one more. The knife has been held there for a long time. It has worn a dent.', by: 'Kagerou', near: ['kagerou', 'blades', 'sword'] },
   { id: 'kag-her', title: 'A note under a bowl', text: 'You did not come in, so I am bringing it out to you.\nDo not jump.', by: 'In a kind hand', near: ['kagerou', 'blades'] },
@@ -21,13 +25,13 @@ export const NOTES: readonly Note[] = [
   { id: 'nih-gate', title: 'A stone over a gate', text: 'HERE LIVES KING\nand then a smooth place, where somebody has been very thorough.', by: 'A mason', near: ['nihil', 'palms'] },
   { id: 'nih-daughter', title: 'A schoolbook', text: 'My name is\nMy name is\nMy father\'s name is\nSee me after class. You must put your NAME on your work.', by: 'No name', near: ['nihil', 'palms'] },
   { id: 'nih-treaty', title: 'Treaty of peace', text: 'Both sides agree to stop fighting, since neither can remember who it was for.\nSigned:\nSigned:', by: 'Two armies', near: ['nihil', 'palms'] },
-  { id: 'ash-order', title: 'Rule of the order', text: 'One. A fire is a guest.\nTwo. Feed it, thank it, and never ask it for advice.\nThe second rule has been underlined, later, by a shaking hand.', by: 'Brother Ash' },
+  { id: 'ash-order', title: 'Rule of the order', text: 'One. A fire is a guest.\nTwo. Feed it, thank it, and never ask it for advice.\nThe second rule has been underlined, later, by a shaking hand.', by: 'Brother Ash', near: ['ossuary'] },
   { id: 'fox', title: 'A receipt', text: 'Rope, 1. Rope, 1. Bell, 1. Boat, 1.\nCandle, black, 1.\nNo refunds. I did try to say.', by: 'T.' },
-  { id: 'maren-tally', title: 'A gravedigger\'s tally', text: 'Forty-one this spring.\nForty-two is small. Took me all day. The ground was not even hard.\nForty-three I put next to her.', by: 'M.' },
+  { id: 'maren-tally', title: 'A gravedigger\'s tally', text: 'Forty-one this spring.\nForty-two is small. Took me all day. The ground was not even hard.\nForty-three I put next to her.', by: 'M.', near: ['ossuary'] },
   { id: 'lamp', title: 'Lamplighter\'s round', text: 'Hill lamp: lit. Mill lamp: lit. Well lamp: lit.\nBridge lamp: out again. Will do it tomorrow.', by: 'In your own handwriting' },
   { id: 'coat', title: 'An order form', text: 'One winter coat. Girl\'s. Red lining.\nShe will say she does not need it. Please make it anyway.', by: 'In your own handwriting' },
   { id: 'song', title: 'A tune, with no words', text: 'Eleven notes, pencilled on the back of a hymn.\nThe last bar is empty. Underneath: ask them how it ends, they always hum it wrong.', by: 'Iori' },
-  { id: 'question', title: 'Scratched under a bridge', text: 'It asked me what I would pay. I said, what have you got?\nIt laughed. It had a lovely laugh. I ran.\nIf you hear this: RUN. It is very easy to like.', by: 'Somebody luckier than you' },
+  { id: 'question', title: 'Scratched under a bridge', text: 'It asked me what I would pay. I said, what have you got?\nIt laughed. It had a lovely laugh. I ran.\nIf you hear this: RUN. It is very easy to like.', by: 'Somebody luckier than you', near: ['ossuary'] },
   { id: 'sixth', title: 'A child\'s rhyme', text: 'Five little mouths went up to bed,\nFive little mouths were overfed.\nWho was it lit them all upstairs?\nCount again. Count the chairs.', by: 'Skipping song' },
   { id: 'morning', title: 'On the last page of a prayer book', text: 'If you are reading this by daylight, I would like you to go outside for me and do nothing whatsoever.', by: 'Unsigned' },
 ];

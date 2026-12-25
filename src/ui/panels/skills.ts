@@ -1,17 +1,15 @@
 import type { Ctx, SkillDef } from '../../core/contract';
 import { button, el } from '../dom';
 
-type Skill = SkillDef & { branch?: string; tier?: number };
-
 /** Skills grouped by branch, or by the root each one grows from. */
-function branches(all: readonly Skill[]): Skill[][] {
-  const by = new Map(all.map((s) => [s.id, s])), groups = new Map<string, Skill[]>();
-  const root = (s: Skill): string => { let r = s; for (let i = 0; i < 20 && r.needs && by.has(r.needs); i++) r = by.get(r.needs)!; return r.id; };
+function branches(all: readonly SkillDef[]): SkillDef[][] {
+  const by = new Map(all.map((s) => [s.id, s])), groups = new Map<string, SkillDef[]>();
+  const root = (s: SkillDef): string => { let r = s; for (let i = 0; i < 20 && r.needs && by.has(r.needs); i++) r = by.get(r.needs)!; return r.id; };
   for (const s of all) { const r = s.branch ?? root(s); groups.set(r, [...(groups.get(r) ?? []), s]); }
   return [...groups.values()];
 }
 const TITLES = ['The blade', 'The flame', 'The body'];
-const depth = (s: Skill, all: readonly Skill[]): number => { const up = all.find((x) => x.id === s.needs); return s.tier ?? (up ? 1 + depth(up, all) : 0); };
+const depth = (s: SkillDef, all: readonly SkillDef[]): number => { const up = all.find((x) => x.id === s.needs); return s.tier ?? (up ? 1 + depth(up, all) : 0); };
 
 export class SkillsPanel {
   readonly root = el('div', 'skills-panel'); private pick = '';

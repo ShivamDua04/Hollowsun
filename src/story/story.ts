@@ -3,6 +3,7 @@ import { SOVEREIGNS, type Ctx, type Site, type SovereignId, type StoryApi } from
 import { elementColor, SUN } from '../ui/icons';
 import type { UI } from '../ui/ui';
 import { Endings } from './endings';
+import { floorNear } from './ground';
 import { NAMES, People } from './people';
 import { Pages } from './pages';
 import { QuestLog } from './quests';
@@ -132,7 +133,7 @@ export class Story implements StoryApi {
   update(dt: number) {
     if (dt <= 0) return;
     if (this.ctx.mode !== 'story') { if ((this.clock -= dt) <= 0) { this.clock = 0.5; this.walk(); } return; }
-    this.lesson?.update(dt);
+    if (this.lesson) this.teach(dt);
     this.people.update(dt);
     this.pages.update(dt);
     this.voice.update(dt);
@@ -201,13 +202,20 @@ export class Story implements StoryApi {
     const fresh = !this.seen.has(site.id);
     this.seen.add(site.id);
     if (site.kind === 'sanctuary') {
-      if (this.log.is('wake', 'open') && this.lesson) this.arrive();
-      else if (this.memory.n >= 5 && !this.memory.has('turned')) this.queue('turn', 1.2);
+      if (this.memory.n >= 5 && !this.memory.has('turned')) this.queue('turn', 1.2);
       else if (!this.log.is('wake', 'open')) this.voice.say('sanctuary');
     } else if (site.kind !== 'arena' && fresh) {
       this.ctx.ui.banner({ title: site.name, subtitle: { dungeon: 'Dungeon', shrine: 'A lantern on the road', landmark: undefined }[site.kind], kind: 'place' });
       this.voice.say(site.kind);
     }
+  }
+
+  /** The light is reached once the lessons are over, or by walking straight up to it. */
+  private teach(dt: number) {
+    const p = this.ctx.player.pos, h = this.home;
+    this.lesson!.update(dt);
+    if (this.lesson!.strayed > 20 && this.ctx.cam.inCinematic && !this.lesson!.learned) this.ctx.cam.cinematic(null);
+    if (Math.hypot(p.x - h.x, p.z - h.z) < (this.lesson!.learned && !this.ctx.actors.hostiles('player', p, 20).length ? h.radius - 2 : 15)) this.arrive();
   }
 
   private arrive() {
@@ -324,6 +332,7 @@ export class Story implements StoryApi {
   private news(id: NpcId) { return this.memory.has('dawn-walk') && !this.memory.has('ending:dawn') ? !this.talked.has(`bye:${id}`) : !!(this.readyFor(id) || this.nextTalk(id)); }
 
   private talkTo(id: NpcId) {
+    if (this.lesson) this.arrive();
     const m = this.memory, ready = this.readyFor(id), t = this.nextTalk(id);
     this.ctx.events.emit('npcTalk', { id });
     if (this.endings.goodbye(id, this.talked)) return;
@@ -420,10 +429,14 @@ export class Story implements StoryApi {
   /** Out of the ground, with the dead sun overhead. */
   private rise() {
     const { hero, cam, player: p, audio } = this.ctx, f = new THREE.Vector3(-Math.sin(p.yaw), 0, -Math.cos(p.yaw)), side = new THREE.Vector3(f.z, 0, -f.x);
-    const at = (ahead: number, across: number, up: number) => p.pos.clone().addScaledVector(f, ahead).addScaledVector(side, across).setY(p.pos.y + up);
+    const at = (ahead: number, across: number, up: number) => {
+      const v = p.pos.clone().addScaledVector(f, ahead).addScaledVector(side, across);
+      return v.setY(Math.max(p.pos.y, floorNear(this.ctx.world, v.x, v.z, p.pos.y) ?? 0) + up);
+    };
     audio.sfx('heal', { pitch: 0.5 });
     hero.play('rise', { speed: 0.7 });
-    cam.cinematic({ from: at(4.4, 1.6, 1.5), to: at(5.6, 0.4, 2.5), look: () => at(0, 0, 1.3), seconds: 3.4, fov: 48 });
+    cam.cinematic({ from: at(4.4, 1.6, 0.7), to: at(5.6, 0.4, 1.9), look: () => p.pos.clone().setY(p.pos.y + 1.2), seconds: 3.4, fov: 48 });
+    this.ui.letterbox();
     this.ctx.ui.banner({ title: 'Ninety-nine days', subtitle: 'Prologue', kind: 'chapter', seconds: 3.6 });
     this.lesson = new Tutorial(this.ctx, this.home);
   }
@@ -449,6 +462,7 @@ export class Story implements StoryApi {
     const eye = player.eye(new THREE.Vector3()), from = eye.clone().addScaledVector(sun.clone().setY(0).normalize(), -3.4);
     // Rise over the treetops so that nothing stands in front of it.
     cam.cinematic({ from, to: from.clone().setY(from.y + 17), look: eye.clone().addScaledVector(sun, 200), seconds: 4.4, fov: 52 });
+    this.ui.letterbox();
   }
   private shine() { this.ctx.sky.shards = this.memory.n; }
 

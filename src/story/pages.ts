@@ -22,13 +22,13 @@ export class Pages {
   update(dt: number) {
     if ((this.clock -= dt) > 0) return;
     this.clock = 0.7;
-    const { ctx } = this, p = ctx.player.pos, px = Math.floor(p.x) >> 4, pz = Math.floor(p.z) >> 4, keep = new Set<string>();
-    if (this.found.length < NOTES.length) for (const [cx, cz] of ctx.world.loaded()) {
+    const { ctx } = this, p = ctx.player.pos, px = Math.floor(p.x) >> 4, pz = Math.floor(p.z) >> 4, keep = new Set<string>(), known = new Set(this.read.values()), loose = NOTES.some((n) => !n.fixed && !known.has(n.id));
+    for (const [cx, cz] of ctx.world.loaded()) {
       if (Math.abs(cx - px) > REACH || Math.abs(cz - pz) > REACH) continue;
       const key = `${cx},${cz}`;
       let list = this.chunks.get(key);
       if (!list) this.chunks.set(key, (list = ctx.world.gen.structures.markersIn(cx, cz).filter((m) => m.kind === 'lore')));
-      for (const m of list) if (!this.read.has(m.id)) { keep.add(m.id); if (!this.near.has(m.id)) this.place(m); }
+      for (const m of list) if (!this.read.has(m.id) && (loose || NOTES.some((n) => n.fixed && n.id === m.type))) { keep.add(m.id); if (!this.near.has(m.id)) this.place(m); }
     }
     for (const [id, g] of this.near) if (!keep.has(id)) { g.removeFromParent(); this.near.delete(id); ctx.interactables.delete(`lore:${id}`); }
   }
@@ -37,7 +37,7 @@ export class Pages {
     const g = new THREE.Group(), sheet = new THREE.Mesh(PAPER, paper), wax = new THREE.Mesh(SEAL, seal), post = new THREE.Mesh(PIN, pin), id = `lore:${m.id}`;
     post.position.y = 0.45; sheet.position.set(0, 0.82, -0.05); sheet.rotation.set(-0.16, 0, 0.07); wax.position.set(0.04, 0.68, -0.09);
     g.add(post, sheet, wax);
-    g.position.set(m.x + 0.5, m.y, m.z + 0.5);
+    g.position.set(m.x, m.y, m.z);
     g.rotation.y = m.yaw ?? 0;
     this.ctx.scene.add(g);
     this.near.set(m.id, g);
@@ -47,7 +47,7 @@ export class Pages {
   private take(m: Marker) {
     const known = new Set(this.read.values()), left = NOTES.filter((n) => !known.has(n.id)), where = `${m.site} ${m.type ?? ''}`;
     // Pages about a place turn up in that place first. The rest wait their turn in order.
-    const n = left.find((x) => x.near?.some((k) => where.includes(k))) ?? left.find((x) => !x.near) ?? left[0];
+    const n = left.find((x) => x.id === m.type) ?? left.find((x) => x.near?.some((k) => where.includes(k))) ?? left.find((x) => !x.near && !x.fixed) ?? left.find((x) => !x.fixed);
     if (!n) return;
     this.read.set(m.id, n.id);
     this.clock = 0;

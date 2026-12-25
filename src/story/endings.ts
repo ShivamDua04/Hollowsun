@@ -36,7 +36,11 @@ export class Endings {
   /** Puts the sky back the way the ending left it. */
   resume() {
     const { sky } = this.ctx;
-    if (this.m.has('dawn-walk')) { sky.shards = 5; sky.setMood('calm'); sky.time = 0; }
+    if (this.m.has('dawn-walk')) {
+      const p = this.ctx.player.pos;
+      sky.shards = 5; sky.setMood('calm'); sky.time = 0;
+      (this.ctx.ui as UI).daybreak(p.y > this.ctx.world.topSolid(Math.floor(p.x), Math.floor(p.z)) - 14);
+    }
     if (this.m.has('eclipse-walk')) sky.setMood('vey');
   }
 
@@ -73,6 +77,7 @@ export class Endings {
       ctx.audio.music('sanctuary');
       ctx.post.flash(0xfff0d0, 0.8, 4);
       ctx.cam.cinematic({ from: g.clone().add(new THREE.Vector3(1.4, 1.8, 1.4)), to: g.clone().add(new THREE.Vector3(3, 17, 3)), look: g, seconds: 5, fov: 50 });
+      (ctx.ui as UI).letterbox();
       this.after = () => h.play(DAWN, () => this.end('dawn', 'Dawn', 'You gave it back'), true);
     });
   }

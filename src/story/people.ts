@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Ctx, Humanoid, HumanoidLook, Marker, Site } from '../core/contract';
 import { makeHumanoid } from '../models/humanoid';
+import { floorNear } from './ground';
 import type { NpcId } from './types';
 
 const LOOKS: Record<NpcId, HumanoidLook> = {
@@ -28,8 +29,8 @@ export class People {
     const places = this.ctx.world.gen.structures, r = (home.radius + 16) >> 4, cx = home.x >> 4, cz = home.z >> 4, found = new Map<string, Marker>();
     for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) for (const m of places.markersIn(cx + i, cz + j)) if (m.kind === 'npc' && m.type) found.set(m.type, m);
     RESIDENTS.forEach((id, i) => {
-      const m = found.get(id), a = 0.6 + i * 1.5, x = m?.x ?? home.x + Math.round(Math.cos(a) * 7), z = m?.z ?? home.z + Math.round(Math.sin(a) * 7);
-      this.all.set(id, person(id, new THREE.Vector3(x + 0.5, m?.y ?? -1, z + 0.5), m?.yaw ?? Math.atan2(home.x - x, home.z - z)));
+      const m = found.get(id), a = 0.6 + i * 1.5, x = m?.x ?? home.x + Math.round(Math.cos(a) * 7) + 0.5, z = m?.z ?? home.z + Math.round(Math.sin(a) * 7) + 0.5;
+      this.all.set(id, person(id, new THREE.Vector3(x, m?.y ?? -1, z), m?.yaw ?? Math.atan2(home.x - x, home.z - z)));
     });
   }
 
@@ -39,11 +40,8 @@ export class People {
   summon(seconds = 2.5) {
     const { ctx } = this, p = ctx.player, w = ctx.world, at = p.pos.clone();
     for (const [turn, far] of [[0, 2.8], [0.6, 2.8], [-0.6, 2.8], [1.2, 2.6], [-1.2, 2.6], [2.2, 2.4], [-2.2, 2.4], [0, 1.6]]) {
-      const x = p.pos.x - Math.sin(p.yaw + turn) * far, z = p.pos.z - Math.cos(p.yaw + turn) * far, bx = Math.floor(x), bz = Math.floor(z);
-      let y = Math.floor(p.pos.y + 1.2);
-      while (y > p.pos.y - 3 && !w.isSolid(bx, y - 1, bz)) y--;
-      at.set(x, y, z);
-      if (!w.isSolid(bx, y, bz) && !w.isSolid(bx, y + 1, bz) && w.isSolid(bx, y - 1, bz)) break;
+      const x = p.pos.x - Math.sin(p.yaw + turn) * far, z = p.pos.z - Math.cos(p.yaw + turn) * far, y = floorNear(w, x, z, p.pos.y, 3, 4);
+      if (y !== null) { at.set(x, y, z); break; }
     }
     const old = this.all.get('iori'), yaw = Math.atan2(at.x - p.pos.x, at.z - p.pos.z), iori = old ?? person('iori', at, yaw);
     iori.at.copy(at); iori.yaw = iori.home = yaw;
@@ -63,7 +61,7 @@ export class People {
     this.marks();
   }
   /** Keeps faces moving while the world is paused for talk. */
-  animate(dt: number) { this.float += dt; for (const p of this.all.values()) this.step(p, dt, true); }
+  animate(dt: number) { this.float += dt; for (const m of this.mark) m.visible = false; for (const p of this.all.values()) this.step(p, dt, true); }
 
   private fade() {
     const p = this.all.get('iori');

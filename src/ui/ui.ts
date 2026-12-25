@@ -28,7 +28,8 @@ export class UI implements UiApi {
   private numbers: Numbers; private talk: Dialogue; private embers = new Embers();
   private panel: { id: PanelId; view: { update?(): void } } | null = null;
   private waiting: { lines: Line[]; done?: (c: number) => void; opts?: SceneOptions }[] = [];
-  private cinema = false;
+  /** Seconds the camera has been away from the player. */
+  private away = 0; private morning = live($('daybreak')); private frame = live(document.body);
   /** Finds the speaker in the world, set by the story. */
   look: SceneOptions['look'];
 
@@ -45,6 +46,9 @@ export class UI implements UiApi {
     // Capture phase: keys used here must not also reach the game.
     addEventListener('keydown', (e) => { if (this.key(e)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
     ctx.events.on('riteLearned', ({ rite }) => { if (this.screen !== 'title') this.notice({ kind: 'Rite remembered', title: rite.name, text: `${rite.description} Press K to give it a key.`, icon: riteIcon(rite, ctx.rites.defs), color: elementColor(rite.school), seconds: 5 }); });
+    // Sounds take a few seconds to prepare, and browsers only allow it after a key or click.
+    const wake = () => ctx.audio.start();
+    for (const e of ['pointerdown', 'keydown'] as const) addEventListener(e, wake, { once: true, capture: true });
     document.body.dataset.screen = 'title';
   }
 
@@ -132,10 +136,12 @@ export class UI implements UiApi {
   toast(text: string) { this.toasts.add(text); }
   notice(n: Notice) { this.notices.push(n); }
   teach(keys: string[] | null, text?: string) { this.hud.teach(keys, text); }
+  /** Morning, laid over the world. */
+  daybreak(on: boolean) { this.morning.toggle('on', on); }
   /** Cuts to black and opens again slowly. */
   curtain() { live($('void')).kick('curtain'); }
-  /** Letterbox and no HUD, for scenes the player walks through. */
-  letterbox(on: boolean) { this.cinema = on; }
+  /** Black bars at once. Without this they wait, so that a quick finishing blow does not blink the interface. */
+  letterbox() { this.away = 1; }
   boss(b: Parameters<UiApi['boss']>[0]) { this.hud.boss(b); }
   damage(at: THREE.Vector3, amount: number, o?: Parameters<UiApi['damage']>[2]) { this.numbers.add(at, amount, o); }
   prompt(text: string | null) { this.hud.prompt(text); }
@@ -153,7 +159,8 @@ export class UI implements UiApi {
     this.numbers.update(playing ? dt : 0);
     if (s === 'panel') this.panel?.view.update?.();
     this.embers.update(dt, s === 'title' || s === 'dead' || s === 'pause', s === 'title' ? 1 : 0.5);
-    document.body.classList.toggle('cinema', s === 'dialogue' || (playing && (this.cinema || this.ctx.cam.inCinematic)));
+    this.away = this.ctx.cam.inCinematic ? this.away + dt : 0;
+    this.frame.toggle('cinema', s === 'dialogue' || (playing && this.away > 0.9));
     if (s === 'play' && this.waiting.length) { const w = this.waiting.shift()!; this.dialogue(w.lines, w.done, w.opts); }
   }
 }

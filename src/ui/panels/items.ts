@@ -1,7 +1,6 @@
 import type { Ctx, ItemDef, ItemId, ItemStack } from '../../core/contract';
 import { el } from '../dom';
 import { elementColor } from '../icons';
-import { rpgOf } from '../rpg';
 
 const KIND: Record<ItemDef['kind'], string> = { weapon: 'Weapon', tool: 'Tool', block: 'Block', consumable: 'Consumable', material: 'Material', charm: 'Charm', key: 'Key' };
 const CLASS = { katana: 'Katana', greatsword: 'Greatsword', twin: 'Twin blades', spear: 'Spear', scythe: 'Scythe', hammer: 'Hammer', rapier: 'Rapier' };
@@ -16,7 +15,7 @@ export function itemCard(ctx: Ctx, s: ItemStack, slot = -1): HTMLElement {
   if (!def) return box;
   box.append(el('div', 'top', el('img', { attr: { src: ctx.rpg.icon(s.id), alt: '' } }), el('div', {}, el('small', {}, `${def.rarity === 'common' ? '' : `${def.rarity} `}${def.weapon ? CLASS[def.weapon.class] : KIND[def.kind]}`), el('h3', {}, nameOf(ctx, s)))));
   if (def.weapon) {
-    const w = def.weapon, damage = (slot >= 0 && rpgOf(ctx).weaponDamage?.(slot)) || w.damage, stat = (name: string, v: number, max: number, text: string) => { const f = el('i'); f.style.transform = `scaleX(${Math.min(1, v / max)})`; return el('div', 'stat', el('span', {}, name), el('div', 'line', f), el('b', {}, text)); };
+    const w = def.weapon, damage = (slot >= 0 && ctx.rpg.weaponDamage(slot)) || w.damage, stat = (name: string, v: number, max: number, text: string) => { const f = el('i'); f.style.transform = `scaleX(${Math.min(1, v / max)})`; return el('div', 'stat', el('span', {}, name), el('div', 'line', f), el('b', {}, text)); };
     box.append(stat('Damage', damage, 80, String(Math.round(damage))), stat('Speed', w.speed, 1.8, w.speed.toFixed(1)), stat('Stagger', w.poise, 60, String(Math.round(w.poise))));
     if (w.element !== 'steel') box.append(tag(w.element[0].toUpperCase() + w.element.slice(1), elementColor(w.element)));
   }

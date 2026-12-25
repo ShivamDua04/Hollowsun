@@ -39,5 +39,5 @@ export interface QuestDef {
 }
 export interface QuestState { id: string; count: number; state: 'open' | 'ready' | 'done' }
 
-export interface Note { id: string; title: string; text: string; by: string; /** Prefers places whose id contains one of these. */ near?: readonly string[] }
+export interface Note { id: string; title: string; text: string; by: string; /** Prefers places whose id contains one of these. */ near?: readonly string[]; /** Only at the marker of the same name. */ fixed?: true }
 export interface Flame { id: string; x: number; y: number; z: number }
