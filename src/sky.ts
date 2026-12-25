@@ -3,7 +3,7 @@ import { shared } from './materials';
 import { clamp, hash3, smoothstep } from './noise';
 import { makeDome } from './look/dome';
 import { blendMood, moodFor, newMood, type Mood } from './look/moods';
-import type { SkyApi, SovereignId } from './core/contract';
+import type { SkyApi, SkyMood, SovereignId } from './core/contract';
 
 /** Real seconds for a full dusk and night. */
 export const DAY_SECONDS = 1200;
@@ -23,7 +23,9 @@ export class Sky implements SkyApi {
   private target = newMood();
   private from = newMood();
   private blend = 1;
-  private wanted: SovereignId | 'calm' | null = null;
+  private wanted: SkyMood | null = null;
+  private place: SkyMood | null = null;
+  private cast: SovereignId | null = null;
   private dome = makeDome();
   private shardGlow = 0;
   private shadowSpan = 0;
@@ -35,7 +37,11 @@ export class Sky implements SkyApi {
     scene.add(this.dome, this.light, this.light.target, this.ambient);
   }
 
-  setMood(mood: SovereignId | 'calm' | null) {
+  setMood(mood: SkyMood | null) { this.place = mood; this.settle(); }
+  setCastMood(mood: SovereignId | null) { this.cast = mood; this.settle(); }
+
+  private settle() {
+    const mood = this.cast ?? this.place;
     if (mood === this.wanted) return;
     this.wanted = mood;
     blendMood(this.from, this.mood, this.mood, 0);
@@ -44,7 +50,7 @@ export class Sky implements SkyApi {
 
   setShadowQuality(fancy: boolean) {
     const s = this.light.shadow, size = fancy ? 4096 : 2048;
-    this.shadowSpan = fancy ? 84 : 60;
+    this.shadowSpan = fancy ? 64 : 48;
     if (s.mapSize.x !== size) {
       s.mapSize.set(size, size);
       s.map?.dispose();
@@ -104,7 +110,7 @@ export class Sky implements SkyApi {
     u.uSmokeLit.value.fromArray(m.smokeLit);
     u.uVeil.value.fromArray(m.veil);
     u.uReach.value = m.reach; u.uCover.value = m.cover; u.uStars.value = m.stars; u.uRush.value = m.rush;
-    u.uInvert.value = m.invert; u.uBleed.value = m.bleed; u.uFlash.value = flash; u.uShards.value = this.shardGlow;
+    u.uInvert.value = m.invert; u.uBleed.value = m.bleed; u.uSun.value = m.sun; u.uFlash.value = flash; u.uShards.value = this.shardGlow;
   }
 
   /** Silent double flashes at uneven intervals, driven by game time so they pause and slow down. */

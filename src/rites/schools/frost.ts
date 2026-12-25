@@ -160,7 +160,7 @@ export const lastcathedral: Rite = {
     if (Math.hypot(at.x - k.feet.x, at.z - k.feet.z) < R + 3) { at.copy(k.feet).addScaledVector(k.flat, R + 4); k.ground(at); }
     k.pose('castRaise', 0.8); ctx.combat.freeze(1.2);
     k.shot([2.4, 1.2, 5], [3.6, 3.6, 8], () => at.clone().setY(at.y + 7), 2.3, 78);
-    ctx.sky.setMood('shiora');
+    ctx.sky.setCastMood('shiora');
     fx.veil(0x081420, { strength: 0.7, seconds: 2.2, attack: 0.3, release: 0.8 });
     fx.sigil(at, { color: k.color, radius: R + 1, seconds: 2.8, sides: 12 });
     k.sfx('bell', at, { pitch: 0.7 });
@@ -191,7 +191,7 @@ export const lastcathedral: Rite = {
     k.area(at, R + 1.5, 135, { push: 10, lift: 9, poise: 120, status: 'frozen', seconds: 1.5, edge: 0.6 });
     raise(k, at, spires);
     yield 0.9;
-    ctx.sky.setMood(null);
+    ctx.sky.setCastMood(null);
   },
 };
 

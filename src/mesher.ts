@@ -29,6 +29,8 @@ export const MAX_QUADS = 60000;
 
 export interface MeshData {
   position: Int16Array; normal: Int8Array; tex: Uint8Array; light: Uint8Array; tint: Uint8Array; quads: number;
+  /** Quads before the plants. Plants come last and in scattered order, so drawing fewer of them thins a field evenly. */
+  fixed: number;
 }
 
 class Buf {
@@ -38,6 +40,7 @@ class Buf {
   light = new Uint8Array(4096 * 16);
   tint = new Uint8Array(4096 * 16);
   quads = 0;
+  fixed = 0;
 
   reserve() {
     if ((this.quads + 1) * 16 <= this.position.length) return;
@@ -58,12 +61,14 @@ class Buf {
     const n = this.quads * 16;
     return {
       position: this.position.slice(0, n), normal: this.normal.slice(0, n), tex: this.tex.slice(0, n),
-      light: this.light.slice(0, n), tint: this.tint.slice(0, n), quads: this.quads,
+      light: this.light.slice(0, n), tint: this.tint.slice(0, n), quads: this.quads, fixed: this === cutout ? this.fixed : this.quads,
     };
   }
 }
 
 const solid = new Buf(), cutout = new Buf(), water = new Buf();
+/** Faces no sky light reaches, and leaf faces inside a canopy. Kept apart because they are only drawn nearby. */
+const deep = new Buf(), inner = new Buf();
 
 interface Face { o: number[]; u: number[]; v: number[]; dn: number; du: number; dv: number }
 const off = (d: number[]) => (d[1] * W + d[2]) * W + d[0];
@@ -231,10 +236,13 @@ const LEAF_TINT = { oak: [0.78, 0.81, 0.74], birch: [1.0, 0.95, 0.84], spruce: [
 const tintGrid = new Float32Array((CS + 1) * (CS + 1) * 3);
 const tintOut = [0, 0, 0];
 
+const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+
 export function buildMesh(chunks: Uint8Array, cx: number, cz: number, gen: WorldGen) {
   const top = gather(chunks);
   computeLight(top);
-  solid.quads = cutout.quads = water.quads = 0;
+  solid.quads = cutout.quads = water.quads = deep.quads = inner.quads = 0;
+  const plants: number[] = [];
 
   const ox = cx * CS, oz = cz * CS;
   for (let z = 0; z <= CS; z++) {
@@ -252,7 +260,7 @@ export function buildMesh(chunks: Uint8Array, cx: number, cz: number, gen: World
         if (id === B.AIR) continue;
         const block = B.BLOCKS[id];
         switch (block.shape) {
-          case 'plant': plant(block, i, x, y, z, ox + x, oz + z); break;
+          case 'plant': plants.push(x, y, z); break;
           case 'torch': torch(block, x, y, z); break;
           case 'thin': thin(block, i, x, y, z); break;
           case 'liquid': liquid(i, x, y, z); break;
@@ -260,6 +268,15 @@ export function buildMesh(chunks: Uint8Array, cx: number, cz: number, gen: World
         }
       }
     }
+  }
+
+  cutout.fixed = cutout.quads;
+  const n = plants.length / 3;
+  let step = Math.max(1, Math.round(n * 0.618));
+  while (gcd(step, n) > 1) step++;
+  for (let j = 0, k = 0; j < n; j++, k = (k + step) % n) {
+    const x = plants[k * 3], y = plants[k * 3 + 1], z = plants[k * 3 + 2], i = at(x + CS, y, z + CS);
+    plant(B.BLOCKS[vol[i]], i, x, y, z, ox + x, oz + z);
   }
 
   // Light for the centre chunk goes back to the main thread to shade the player and items.
@@ -270,7 +287,7 @@ export function buildMesh(chunks: Uint8Array, cx: number, cz: number, gen: World
       for (let x = 0; x < CS; x++) light[d + x] = (sky[s + x] << 4) | glow[s + x];
     }
   }
-  return { solid: solid.take(), cutout: cutout.take(), water: water.take(), light, top };
+  return { solid: solid.take(), cutout: cutout.take(), water: water.take(), deep: deep.take(), inner: inner.take(), light, top };
 }
 
 const leafTint = [0, 0, 0];
@@ -278,15 +295,15 @@ const leafTint = [0, 0, 0];
 function cube(block: B.Block, i: number, x: number, y: number, z: number) {
   const id = block.id;
   const isCube = block.shape === 'cube', isLeaf = block.shape === 'leaves';
-  const buf = isCube ? solid : cutout;
   for (let fi = 0; fi < 6; fi++) {
     const f = FACES[fi];
     const nid = vol[i + f.dn];
     if (B.OPAQUE[nid]) continue;
     // Shared leaf faces are drawn once (they are double-sided). Glass hides its inner faces.
     if (nid === id && (block.shape === 'glass' || (isLeaf && (fi & 1)))) continue;
-    if (buf.quads >= MAX_QUADS) return;
     shadeFace(i, f);
+    const buf = isCube ? (qs[0] + qs[1] + qs[2] + qs[3] > 0 ? solid : deep) : isLeaf && nid === id ? inner : cutout;
+    if (buf.quads >= MAX_QUADS) continue;
     if (block.light) { qg.fill(255); qr.fill(B.GLOW_R[id]); qb.fill(B.GLOW_B[id]); }
     buf.reserve();
     const layer = block.faces[fi];
