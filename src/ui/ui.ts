@@ -147,8 +147,8 @@ export class UI implements UiApi {
     const s = this.screen, playing = s === 'play' || (s === 'panel' && this.ctx.mode === 'builder');
     this.talk.update(dt);
     if (s === 'dialogue') (this.ctx.story as Story).animate(dt);
-    if (playing) { this.hud.update(dt); this.subs.update(dt); this.notices.update(dt); }
-    if (playing || s === 'dialogue' || s === 'dead') this.banners.update(dt);
+    if (playing) { this.hud.update(dt); this.subs.update(dt); this.notices.update(dt, this.banners.loud); }
+    if (playing || s === 'dead') this.banners.update(dt);
     this.toasts.update(dt);
     this.numbers.update(playing ? dt : 0);
     if (s === 'panel') this.panel?.view.update?.();

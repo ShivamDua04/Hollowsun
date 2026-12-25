@@ -14,7 +14,7 @@ const RANKS: [hits: number, name: string, color: string][] = [[5, 'Stirring', '#
 class GhostBar {
   private shown = 1; private wait = 0; private last = 1;
   private fill: Live; private ghost: Live;
-  constructor(root: HTMLElement) { this.ghost = live(el('i', 'ghost')); this.fill = live(el('i', 'fill')); root.append(this.ghost.el, this.fill.el); }
+  constructor(root: HTMLElement) { this.ghost = live(el('i', 'lost')); this.fill = live(el('i', 'fill')); root.append(this.ghost.el, this.fill.el); }
   set(v: number, dt: number) {
     if (v < this.last - 0.001) this.wait = 0.55;
     if (v > this.shown) this.shown = v;

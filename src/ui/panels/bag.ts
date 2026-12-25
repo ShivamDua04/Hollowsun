@@ -24,7 +24,7 @@ export class Bag {
     const s = ctx.rpg.stats, pct = (v: number) => `${Math.round(v * 100)}%`;
     const stats: [string, string][] = [['Health', String(Math.round(s.maxHp))], ['Dread', String(Math.round(s.maxDread))], ['Stamina', String(Math.round(s.maxStamina))], ['Attack', pct(s.attack)], ['Rites', pct(s.rite)], ['Defence', pct(s.defense)], ['Critical', `${pct(s.critChance)} for ${pct(s.critDamage)}`], ['Lifesteal', pct(s.lifesteal)]];
     this.root.append(
-      el('div', 'left', el('div', 'top', el('h2', {}, 'What you carry'), button([el('span', {}, 'Sort'), el('kbd', {}, 'R')], 'small', () => this.sort())), this.grid, el('h4', {}, 'In reach'), this.bar, el('h4', {}, 'Charms'), this.charms, el('dl', 'stats', ...stats.map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v))))),
+      el('div', 'left', el('div', 'bag-head', el('h2', {}, 'What you carry'), button([el('span', {}, 'Sort'), el('kbd', {}, 'R')], 'small', () => this.sort())), this.grid, el('h4', {}, 'In reach'), this.bar, el('h4', {}, 'Charms'), this.charms, el('dl', 'stats', ...stats.map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v))))),
       el('div', 'right', this.info, el('h2', {}, 'Made by hand'), this.craft.root), this.ghost);
     for (let i = 9; i < 36; i++) this.grid.append(this.cell({ kind: 'slot', i }));
     for (let i = 0; i < 9; i++) this.bar.append(this.cell({ kind: 'slot', i }));
@@ -110,7 +110,7 @@ export class Bag {
     if (!def || c.kind !== 'slot' || (r.salvageValue?.(c.i) ?? -1) < 0) { this.ctx.audio.sfx('denied'); return; }
     if (!this.sure && (def.kind === 'weapon' || def.kind === 'charm')) { this.sure = true; this.describe(); return; }
     this.sure = false;
-    if (r.salvage?.(c.i)) { this.ctx.audio.sfx('ash'); this.paint(); this.redraw(); }
+    if (r.salvage?.(c.i)) { this.ctx.audio.sfx('coin'); this.paint(); this.redraw(); }
   }
 
   private describe(over = this.chosen) {

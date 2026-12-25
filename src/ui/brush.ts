@@ -52,7 +52,7 @@ const GLYPHS: Record<string, [width: number, ...Stroke[]]> = {
   9: [82, [-1.05, 54, -8, 2, 4, 2, 48, 48, 56], [-1.25, 34, -8, 76, 10, 60, 74, 14, 114]],
   '-': [44, [0.9, -2, 60, 48, 48]], '.': [22, [1.1, 6, 88, 18, 108]], ',': [22, [1, 12, 88, 2, 124]], "'": [20, [0.9, 14, -12, 6, 24]], ':': [22, [1.1, 6, 34, 18, 54], [1.1, 6, 84, 18, 104]],
   '!': [28, [1.25, 18, -14, 12, 76], [1.1, 6, 90, 18, 110]], '?': [58, [-1.15, 0, 14, 50, -14, 64, 30, 24, 72], [1.1, 18, 90, 30, 110]], '+': [54, [0.9, -2, 58, 54, 46], [0.9, 30, 20, 24, 88]],
-  ' ': [34],
+  ' ': [46],
 };
 
 function random(seed: number) {
@@ -163,8 +163,8 @@ const cache = new Map<string, HTMLCanvasElement>();
  * The element keeps its own width in rem so it follows the interface scale.
  */
 export function brushWord(text: string, size: number, ink: Ink = { color: '#efe6d3' }): HTMLCanvasElement {
-  const key = `${text}|${size}|${ink.color}|${ink.dry}|${ink.weight}`, hit = cache.get(key);
-  const k = (size / 100) * Math.min(2, devicePixelRatio || 1), padX = 16, padY = 22;
+  const k = (size / 100) * Math.min(2.5, (devicePixelRatio || 1) * (parseFloat(getComputedStyle(document.documentElement).fontSize) / 16)), padX = 26, padY = 22;
+  const key = `${text}|${k}|${ink.color}|${ink.dry}|${ink.weight}`, hit = cache.get(key);
   const w = measure(text) + padX * 2, h = 100 + padY * 2;
   const c = document.createElement('canvas');
   c.width = Math.ceil(w * k); c.height = Math.ceil(h * k);
