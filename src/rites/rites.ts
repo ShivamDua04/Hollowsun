@@ -14,6 +14,8 @@ import { BLOOD } from './schools/blood';
 const STARTER = 'crescent';
 /** Seconds a key press is remembered while another cast finishes. */
 const BUFFER = 0.3;
+/** Presses during a finishing move or other cinematic wait this long for it to end. */
+const CINEMATIC_BUFFER = 1.5;
 
 interface Saved { known: string[]; equipped: (string | null)[]; domain: string | null; cooldowns?: [string, number][] }
 
@@ -93,7 +95,8 @@ export class Rites implements RitesApi, DomainHost {
 
   press(slot: RiteSlot) {
     const { ctx } = this, id = slot === 'domain' ? this.domainRite : this.equipped[slot], rite = id ? this.rites.get(id) : undefined;
-    if (ctx.combat.dead || ctx.cam.inCinematic) return;
+    if (ctx.combat.dead) return;
+    if (ctx.cam.inCinematic) { this.buffered = { slot, left: CINEMATIC_BUFFER, released: false }; return; }
     if (!rite) return this.refuse(slot === 'domain' ? 'You have not opened a Domain yet' : 'No rite in this slot');
     if (this.charging) return;
     if (this.lock > 0) { this.buffered = { slot, left: BUFFER, released: false }; return; }
@@ -164,7 +167,7 @@ export class Rites implements RitesApi, DomainHost {
     if (this.buffered) {
       const b = this.buffered;
       b.left -= dt;
-      if (this.lock <= 0) { this.buffered = null; this.press(b.slot); if (b.released) this.release(b.slot); }
+      if (this.lock <= 0 && !ctx.cam.inCinematic) { this.buffered = null; this.press(b.slot); if (b.released) this.release(b.slot); }
       else if (b.left <= 0) this.buffered = null;
     }
     if (this.charging) this.chargeUp(dt);
