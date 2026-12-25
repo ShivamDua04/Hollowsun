@@ -123,7 +123,12 @@ export class Batch {
     this.dirty(i);
   }
 
-  kill(i: number) { this.death[i] = 0; this.data[i * STRIDE + 7] = 1e-4; this.dirty(i); }
+  kill(i: number) {
+    this.death[i] = 0; this.data[i * STRIDE + 7] = 1e-4; this.dirty(i);
+    // Holding an effect moves its end, so the latest one has to be found again.
+    this.lastDeath = 0;
+    for (const d of this.death) if (d > this.lastDeath) this.lastDeath = d;
+  }
 
   get busy() { return this.lastDeath > this.clock.value; }
 

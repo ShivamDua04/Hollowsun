@@ -184,16 +184,11 @@ export const horizon: Rite = {
     k.shot([3, 2.6, 6.5], [4.6, 7, 10.5], () => foot.clone().addScaledVector(flat, 10), 1.25);
     fx.veil(0x100205, { strength: 0.8, seconds: 0.55, attack: 0.02, release: 0.6 });
     const tip = vec();
-    let falling = true;
-    const edge = (inner: number) => (b: V3, e: V3) => { b.lerpVectors(foot, tip, inner); e.copy(tip); };
-    tip.copy(foot).setY(foot.y + BLADE);
-    fx.trail(edge(0.25), { color: k.color, seconds: 0.3, alive: () => falling, boost: 1.1 });
     yield* over(0.2, (t) => {
       const a = (Math.PI / 2) * (1 - t * t * t) - 0.03;
       tip.copy(foot).addScaledVector(flat, Math.cos(a) * BLADE); tip.y += Math.sin(a) * BLADE;
       for (const [h, w] of [[blade, 0.2], [ink, 1.3]] as const) h?.move(foot).set(4, tip.x, tip.y, tip.z).set(12, w).hold(0.3);
     });
-    falling = false;
     ctx.hitstop(0.16);
     ctx.post.flash(0xffe8e8, 0.45, 0.2); ctx.post.impact(1); ctx.cam.punch(-10);
     k.shake(1, 0.9); k.sfx('explosion'); k.sfx('cleave', undefined, { pitch: 0.5 });
