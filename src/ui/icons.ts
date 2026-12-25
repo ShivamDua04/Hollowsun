@@ -43,5 +43,4 @@ const SITE: Record<Site['kind'] | 'quest' | 'player', string> = {
   player: f('M32 2 L56 60 L32 46 L8 60Z'),
 };
 export const siteIcon = (k: keyof typeof SITE) => svg(SITE[k]);
-export const siteShape = (k: keyof typeof SITE) => [...SITE[k].matchAll(/ d="([^"]+)"/g)].map((m) => m[1]).join(' ');
 export const SUN = svg('<path d="M32 8a24 24 0 1 1-20 11" fill="none" stroke="currentColor" stroke-width="7"/>');

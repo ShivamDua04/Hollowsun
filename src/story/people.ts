@@ -7,7 +7,7 @@ import type { NpcId } from './types';
 const LOOKS: Record<NpcId, HumanoidLook> = {
   maren: { height: 1.74, skin: 0xb87c5a, hair: 0xe9e0d0, hairStyle: 'ponytail', eyes: 0xffb067, outfit: 'coat', primary: 0x6b3f25, secondary: 0x241a22, accent: 0xff7a1f },
   tomo: { height: 1.7, skin: 0xe0c4a8, hair: 0x2a1c16, hairStyle: 'wild', eyes: 0xffb82e, outfit: 'kimono', primary: 0x7a1420, secondary: 0x1c1218, accent: 0xffb82e, mask: 'fox', scarf: true },
-  'brother-ash': { height: 1.84, skin: 0xd8c5b1, hair: 0x9a928c, hairStyle: 'hood', eyes: 0xb8b4b0, outfit: 'robe', primary: 0x3a333f, secondary: 0x1f1a24, accent: 0xa8f0ff, mask: 'half', cape: true },
+  'brother-ash': { height: 1.84, skin: 0xd8c5b1, hair: 0x9a928c, hairStyle: 'hood', eyes: 0xeeeae4, outfit: 'robe', primary: 0x3a333f, secondary: 0x1f1a24, accent: 0xa8f0ff, mask: 'half', cape: true },
   iori: { height: 1.56, skin: 0xf4fbff, hair: 0xcfe6f2, hairStyle: 'long', eyes: 0x9fd8f0, eyeGlow: 0xbfeaff, outfit: 'dress', primary: 0xe4f3fa, secondary: 0xb9dced, accent: 0xe3122c },
 };
 export const NAMES: Record<NpcId, string> = { maren: 'Maren', tomo: 'Tomo', 'brother-ash': 'Brother Ash', iori: 'Iori' };
@@ -49,7 +49,7 @@ export class People {
     this.ghost = seconds;
     const chest = at.clone().setY(at.y + 1);
     ctx.fx.burst(chest, { color: 0xbfeaff, count: 34, speed: 1.4, size: 0.07, seconds: 1.4, gravity: -1.5 });
-    ctx.fx.light(chest, { color: 0xbfeaff, intensity: 2.4, radius: 7, seconds: 1.6 });
+    ctx.fx.light(chest, { color: 0xbfeaff, intensity: 0.6, radius: 5, seconds: 1.6 });
     ctx.audio.sfx('shrine', { at, pitch: 1.4, volume: 0.6 });
     this.step(iori, 0, true);
   }

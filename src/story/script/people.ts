@@ -186,7 +186,6 @@ export const IDLE: Record<Exclude<NpcId, 'iori'>, (m: Memory) => readonly string
 };
 
 /** Vey answers when you talk to somebody after the fifth court but before going home. */
-export const FIFTH_HINT: Script = [['Maren', 'It is so bright out. Come in, stand by the lantern. All of us. I want to look at your face.']];
 
 /** Iori speaks at the road lanterns, one meeting at a time. */
 export const IORI: readonly { id: string; if: (m: Memory) => boolean; script: Script }[] = [
