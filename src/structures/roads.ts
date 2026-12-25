@@ -3,7 +3,7 @@ import type { Noise } from '../noise';
 import { clamp, smoothstep } from '../noise';
 import type { Brush } from './brush';
 import { CS, SEA, gridKey } from './grid';
-import type { Anchor } from './layout';
+import { type Anchor, NEEDLE_DROP } from './layout';
 import { stoneLantern } from './parts';
 
 interface Node { x: number; z: number; y: number; bridge: number; s: number }
@@ -48,8 +48,8 @@ export class Roads {
     });
     // Both ends meet their place exactly, and nowhere is steeper than a comfortable stair.
     nodes[0].y = nodes[1].y = home.y;
-    for (let i = nodes.length - 7; i < nodes.length; i++) nodes[i].y = raw[i];
-    nodes[nodes.length - 1].y = raw[raw.length - 1];
+    // The last stretch is level, so it cuts through a crater rim or carries over a moat.
+    for (let i = nodes.length - 7; i < nodes.length; i++) nodes[i].y = to.y - (to.sovereign === 'raijuna' ? NEEDLE_DROP : 0);
     const limit = (from: number, to: number, step: number) => {
       for (let i = from; i !== to; i += step) {
         const a = nodes[i], b = nodes[i + step], m = Math.hypot(a.x - b.x, a.z - b.z) * 0.6;
