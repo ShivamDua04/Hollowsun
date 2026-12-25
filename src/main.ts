@@ -13,7 +13,7 @@ import { raycast, type Hit } from './raycast';
 import { itemGeometry, itemTint } from './rpg/icons';
 import { itemMaterial, shared } from './materials';
 import { createTileTexture } from './textures';
-import { clamp, lerp } from './noise';
+import { clamp } from './noise';
 import { createEvents } from './core/events';
 import type { Ctx, GameMode, RiteSlot, Site } from './core/contract';
 import { Post } from './post';
@@ -76,8 +76,10 @@ class Game {
   private spaceAt = -1;
   private site: Site | null = null;
   private pixelRatio = 1;
+  /** Limits and memory of the automatic resolution. */
+  private sharp = { min: 0.75, max: 1, good: 0, bad: 0, since: 0, wait: 10, raised: false };
   private debugOn = false;
-  private fps = { frames: 0, clock: 0, value: 0, slow: 0 };
+  private fps = { frames: 0, clock: 0, value: 0 };
 
   async start() {
     const r = this.renderer, c = this.ctx, query = new URLSearchParams(location.search);
@@ -318,8 +320,10 @@ class Game {
     c.audio.setVolume(s.volume / 100);
     c.audio.setMusicVolume(s.music / 100);
     c.player.autoJump = s.autoJump;
-    this.pixelRatio = Math.min(devicePixelRatio, s.fancy ? 2 : 1);
-    this.fps.slow = 0;
+    // With 4x smoothing, 1.5 looks as clean as full Retina and costs little more than half.
+    this.sharp.max = Math.min(devicePixelRatio, s.fancy ? 1.5 : 1); this.sharp.min = s.fancy ? Math.min(1, this.sharp.max) : 0.75;
+    this.pixelRatio = this.sharp.max;
+   
     this.resize();
   }
 
@@ -546,11 +550,7 @@ class Game {
     if (f.clock < 0.5) return;
     f.value = Math.round(f.frames / f.clock);
     f.frames = f.clock = 0;
-    // If the Mac cannot keep up for a while, trade sharpness for smoothness.
-    if (c.ui.screen === 'play' && !document.hidden) {
-      f.slow = f.value < 45 ? f.slow + 1 : Math.max(0, f.slow - 1);
-      if (f.slow >= 8 && this.pixelRatio > 0.8) { this.pixelRatio = lerp(this.pixelRatio, 0.75, 0.4); f.slow = 0; this.resize(); }
-    }
+    if (c.ui.screen === 'play' && !document.hidden) this.adapt(f.value);
     if (!this.debugOn) return;
     const p = c.player.pos, i = this.renderer.info.render, st = c.world.stats();
     c.ui.debug([
@@ -559,6 +559,23 @@ class Game {
       `${BIOMES[c.world.gen.column(Math.floor(p.x), Math.floor(p.z)).biome]}   seed ${c.world.seed}   ${this.site?.name ?? ''}`,
       `${st.chunks} chunks   ${st.busy} jobs   ${c.actors.list.length} actors   ${this.pixelRatio.toFixed(2)}x`,
     ].join('\n'));
+  }
+
+  /**
+   * Called every half second. Trades sharpness for smoothness when the graphics chip falls behind, as in a crowded
+   * fight, and gives it back once things are calm. A step up that fails right away makes the next try wait longer.
+   */
+  private adapt(fps: number) {
+    const s = this.sharp, was = this.pixelRatio;
+    s.since += 0.5;
+    if (fps < 54) { s.good = 0; s.bad++; } else { s.bad = 0; s.good += 0.5; }
+    if (s.bad >= 2 && was > s.min) {
+      if (s.raised && s.since < 5) s.wait = Math.min(120, s.wait * 2);
+      this.pixelRatio = Math.max(s.min, was - 0.25); s.raised = false;
+    } else if (s.good >= s.wait && was < s.max) { this.pixelRatio = Math.min(s.max, was + 0.25); s.raised = true; }
+    if (this.pixelRatio === was) return;
+    s.bad = s.good = s.since = 0;
+    this.resize();
   }
 
   get frameRate() { return this.fps.value; }
