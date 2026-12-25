@@ -1,0 +1,40 @@
+import type { Ctx, ItemDef, ItemId, ItemStack } from '../../core/contract';
+import { el } from '../dom';
+import { elementColor } from '../icons';
+
+const KIND: Record<ItemDef['kind'], string> = { weapon: 'Weapon', tool: 'Tool', block: 'Block', consumable: 'Consumable', material: 'Material', charm: 'Charm', key: 'Key' };
+const CLASS = { katana: 'Katana', greatsword: 'Greatsword', twin: 'Twin blades', spear: 'Spear', scythe: 'Scythe', hammer: 'Hammer', rapier: 'Rapier' };
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+export const roman = (n: number) => ROMAN[n] ?? String(n);
+
+export const nameOf = (ctx: Ctx, s: ItemStack) => `${ctx.rpg.items.get(s.id)?.name ?? s.id}${s.level ? ` +${s.level}` : ''}`;
+
+/** Full description of an item. Give the slot it is in to show what tempering has done to it. */
+export function itemCard(ctx: Ctx, s: ItemStack, slot = -1): HTMLElement {
+  const def = ctx.rpg.items.get(s.id), box = el('div', { class: 'item-card', data: { rarity: def?.rarity ?? 'common' } });
+  if (!def) return box;
+  box.append(el('div', 'top', el('img', { attr: { src: ctx.rpg.icon(s.id), alt: '' } }), el('div', {}, el('small', {}, `${def.rarity === 'common' ? '' : `${def.rarity} `}${def.weapon ? CLASS[def.weapon.class] : KIND[def.kind]}`), el('h3', {}, nameOf(ctx, s)))));
+  if (def.weapon) {
+    const w = def.weapon, damage = (slot >= 0 && ctx.rpg.weaponDamage(slot)) || w.damage, stat = (name: string, v: number, max: number, text: string) => { const f = el('i'); f.style.transform = `scaleX(${Math.min(1, v / max)})`; return el('div', 'stat', el('span', {}, name), el('div', 'line', f), el('b', {}, text)); };
+    box.append(stat('Damage', damage, 80, String(Math.round(damage))), stat('Speed', w.speed, 1.8, w.speed.toFixed(1)), stat('Stagger', w.poise, 60, String(Math.round(w.poise))));
+    if (w.element !== 'steel') box.append(tag(w.element[0].toUpperCase() + w.element.slice(1), elementColor(w.element)));
+  }
+  for (const e of s.enchants ?? []) {
+    const d = ctx.rpg.enchants.find((x) => x.id === e.id);
+    if (d) box.append(el('div', 'enchant', tag(`${d.name} ${roman(e.level)}`, elementColor(d.element)), el('p', {}, d.description)));
+  }
+  if (def.description) box.append(el('p', 'flavour', def.description));
+  return box;
+}
+function tag(text: string, color: string) { const t = el('span', 'tag', text); t.style.setProperty('--accent', color); return t; }
+
+/** What something costs, with what you own. */
+export function costRow(ctx: Ctx, needs: { id: ItemId; count: number }[], ash = 0): HTMLElement {
+  const row = el('div', 'cost');
+  if (ash) row.append(el('span', ctx.rpg.ash >= ash ? '' : 'short', `${ash} ash`));
+  for (const n of needs) {
+    const own = ctx.rpg.count(n.id);
+    row.append(el('span', { class: own >= n.count ? '' : 'short' }, el('img', { attr: { src: ctx.rpg.icon(n.id), alt: '' } }), `${ctx.rpg.items.get(n.id)?.name ?? n.id} ${Math.min(own, 999)}/${n.count}`));
+  }
+  return row;
+}
