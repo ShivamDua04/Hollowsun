@@ -101,7 +101,7 @@ void main() {
   float dist = length(rel);
   float size = kind < 0.5 ? 0.125 : kind < 1.5 ? 0.026 : kind < 2.5 ? 0.034 : kind < 3.5 ? 0.045 : 0.13;
   size *= 0.6 + 0.8 * aSeed.y;
-  vFade = smoothstep(${SPAN / 2}.0, ${SPAN / 2 - 7}.0, dist) * smoothstep(0.7, 2.4, dist) * step(rank, much);
+  vFade = smoothstep(${SPAN / 2}.0, ${SPAN / 2 - 7}.0, dist) * smoothstep(1.2, 3.6, dist) * step(rank, much);
   float flicker = 0.55 + 0.45 * sin(t * (3.0 + 5.0 * aSeed.y) + own * 3.0);
   float back = pow(max(dot(normalize(rel), uSunDir), 0.0), 3.0);
   vCover = kind < 0.5 ? 0.95 : kind < 1.5 ? 0.0 : kind < 2.5 ? 0.6 : kind < 3.5 ? 0.75 : 0.0;

@@ -202,7 +202,7 @@ export const ground: Record<string, (b: Brush) => void> = {
   ice: (b) => {
     b.fill([58, 72, 112]);
     b.wash(0.22, 3, 3, 0.02);
-    for (let k = 0; k < 5; k++) for (const s of b.crack(b.rand(0, TS), b.rand(0, TS), b.rand(0, TAU), 36, 3)) { b.stroke(s, 3.6, [96, 124, 172], 0.4); b.stroke(s, 1.3, [214, 232, 250], 0.9); }
+    for (let k = 0; k < 4; k++) for (const s of b.crack(b.rand(0, TS), b.rand(0, TS), b.rand(0, TAU), 44, 2)) { b.stroke(s, 4.5, [78, 98, 144], 0.35); b.stroke(s, 1.2, [150, 172, 212], 0.55); }
   },
   coal_ore: (b) => vein(b, [22, 18, 26], [70, 62, 84], 0, 8),
   iron_ore: (b) => vein(b, [128, 74, 62], [214, 160, 134]),
