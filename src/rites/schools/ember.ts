@@ -1,5 +1,6 @@
 import * as B from '../../blocks';
 import type { Handle } from '../../fx/batch';
+import { NUKE_BLAST } from '../../audio/sfx/powers';
 import { over } from '../../fx/timeline';
 import { INK, lerp, middle, rand, UP, vec, type Cast, type Rite, type V3 } from '../kit';
 
@@ -222,7 +223,7 @@ export const smallsun: Rite = {
 
 function blast(k: Cast, at: V3, charge: number) {
   const { fx, ctx, color } = k, R = lerp(10, 14, charge);
-  k.sfx('nuke'); k.sfx('explosion', at, { pitch: 0.5 });
+  k.sfx('nuke'); // silent at first: its blast lands NUKE_BLAST seconds after the flash, with the pressure wave below
   ctx.post.flash(0xffffff, 1, 1.1); ctx.post.impact(1); ctx.cam.punch(18); ctx.hitstop(0.22);
   k.shake(1.6, 4);
   fx.veil(0xfff2dc, { strength: 1, seconds: 0.16, attack: 0.001, release: 0.35 });
@@ -245,8 +246,9 @@ function blast(k: Cast, at: V3, charge: number) {
 
 function* aftermath(k: Cast, at: V3) {
   const { fx, ctx, color } = k;
-  yield 0.55;
-  // The pressure wave reaches the caster.
+  yield NUKE_BLAST;
+  // The pressure wave reaches the caster, together with the sound.
+  k.shake(1.2, 2);
   const push = vec(k.feet.x - at.x, 0, k.feet.z - at.z).normalize();
   ctx.player.impulse(push.clone().multiplyScalar(9).setY(3), 0.4);
   fx.smoke(k.feet.clone().addScaledVector(push, -5), { color: 0x4a3a34, count: 16, size: 2.2, spread: 10, seconds: 2.4, vel: push.clone().multiplyScalar(14) });

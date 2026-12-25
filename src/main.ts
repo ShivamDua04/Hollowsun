@@ -215,6 +215,7 @@ class Game {
   private place0() {
     const c = this.ctx, p = c.player;
     p.pos.y = c.world.topSolid(Math.floor(p.pos.x), Math.floor(p.pos.z)) + 1;
+    p.yaw = 0; p.pitch = 0; // out of the grave, towards the lantern tree
     this.spawnPoint.copy(p.pos);
     this.spawned = true;
   }
