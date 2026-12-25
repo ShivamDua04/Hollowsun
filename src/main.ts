@@ -287,7 +287,7 @@ class Game {
       case 'KeyE': this.nearest()?.use(); break;
       case 'KeyV': c.cam.first = !c.cam.first; break;
       case 'KeyT': c.combat.toggleLock(); break;
-      case 'KeyZ': this.useHeld(); break;
+      case 'KeyZ': if (this.fighting) c.rpg.quickFlask(); else this.useHeld(); break;
       case 'Backquote': case 'F3': this.debugOn = !this.debugOn; if (!this.debugOn) c.ui.debug(null); break;
       case 'ShiftLeft': this.shiftAt = this.realTime; break;
       case 'Space':

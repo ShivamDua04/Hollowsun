@@ -23,7 +23,7 @@ export class Hits {
   readonly enchants: Enchants;
 
   constructor(private ctx: Ctx, private combat: Combat) {
-    this.enchants = new Enchants(ctx, (s, fn) => combat.after(s, fn), (n) => combat.heal(n));
+    this.enchants = new Enchants(ctx, (s, fn) => combat.after(s, fn));
   }
 
   /** What the held weapon does before moves and stats. */
