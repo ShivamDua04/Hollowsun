@@ -3,10 +3,15 @@ import { SOVEREIGNS } from '../../core/contract';
 import { chunkKey } from '../../world';
 import { registerActor } from '../system';
 import { Duel } from './duel';
+import { Goroth } from './goroth';
 import { Echo, Kagerou } from './kagerou';
+import { Raijuna, Rod } from './raijuna';
 
 registerActor('kagerou', (ctx, at) => new Kagerou(ctx, at));
 registerActor('kagerou-echo', (ctx, at) => new Echo(ctx, at));
+registerActor('raijuna', (ctx, at) => new Raijuna(ctx, at));
+registerActor('raijuna-rod', (ctx, at) => new Rod(ctx, at));
+registerActor('goroth', (ctx, at) => new Goroth(ctx, at));
 
 const FIVE: SovereignId[] = ['kagerou', 'raijuna', 'goroth', 'shiora', 'nihil'];
 
