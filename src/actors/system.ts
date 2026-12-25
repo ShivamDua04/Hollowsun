@@ -107,7 +107,10 @@ export class Actors implements ActorsApi {
 
   private updateShots(dt: number) {
     const want = new THREE.Vector3();
-    this.shots = this.shots.filter((s) => {
+    // Hit callbacks may shoot again, so new shots collect in a fresh list while this batch is processed.
+    const batch = this.shots;
+    this.shots = [];
+    const flying = batch.filter((s) => {
       s.life -= dt;
       if (s.homing?.target.alive) {
         const t = s.homing.target, sp = s.vel.length();
@@ -134,6 +137,7 @@ export class Actors implements ActorsApi {
       if (done) { if (s.life > 0) s.onHit?.(s, struck); s.mesh?.removeFromParent(); }
       return !done;
     });
+    this.shots.push(...flying);
   }
 }
 
