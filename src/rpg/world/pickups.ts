@@ -78,6 +78,8 @@ export class Pickups {
       this.sprites.set(id, (mat = new THREE.SpriteMaterial({ map, alphaTest: 0.05 })));
     }
     const s = new THREE.Sprite(mat);
+    // Over its own halo, so the light frames the picture instead of washing it out.
+    s.renderOrder = 5;
     s.scale.setScalar(ITEMS.get(id)!.kind === 'weapon' ? 1 : 0.62);
     return s;
   }

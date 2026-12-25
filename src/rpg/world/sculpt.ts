@@ -78,8 +78,10 @@ export function propMaterial(): THREE.ShaderMaterial {
         // Two clear steps of light, like cel shading, softened at the edge.
         float d = dot(n, normalize(vec3(0.45, 0.8, 0.35)));
         float shade = mix(0.34, 0.68, smoothstep(-0.35, -0.2, d)) + 0.42 * smoothstep(0.3, 0.42, d);
-        float rim = pow(1.0 - max(dot(n, e), 0.0), 3.0);
-        vec3 c = vColor * uLight * shade + uRim * rim * (0.25 + dot(uLight, vec3(0.2)));
+        float rim = pow(1.0 - max(dot(n, e), 0.0), 4.0) * 0.6;
+        // Lamps and embers that are out should look out.
+        vec3 base = vColor * mix(1.0, 0.28, vGlow * (1.0 - min(1.0, uGlow)));
+        vec3 c = base * uLight * shade + uRim * rim * (0.25 + dot(uLight, vec3(0.2)));
         c = mix(c, vColor * uGlow * 2.6, vGlow * min(1.0, uGlow));
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>

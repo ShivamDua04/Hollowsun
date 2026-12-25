@@ -12,11 +12,11 @@ const round5 = (n: number) => Math.round(n / 5) * 5;
 
 export const xpForLevel = (level: number) => round5(70 + 52 * (level - 1) + 4.6 * (level - 1) ** 2);
 
-/** Attack multiplier from forging. Late levels give more, so a +10 weapon feels like an event. */
-export const weaponPower = (level: number) => 1 + level * 0.08 + Math.max(0, level - 6) * 0.03;
+/** Damage multiplier from forging. The combat system applies it from the stack's level; here it is only for previews and tests. */
+export const weaponPower = (level: number) => 1 + level * 0.15;
 
 export const UPGRADE_DISCOUNT = 0.5;
-export const upgradeAsh = (level: number) => round5(55 * (level + 1) ** 1.62);
+export const upgradeAsh = (level: number) => round5(72 * (level + 1) ** 1.62);
 export function upgradeNeeds(level: number): { id: ItemId; count: number }[] {
   const needs = [{ id: 'hollow-iron', count: 1 + Math.ceil(level * 0.8) }];
   if (level >= 3) needs.push({ id: 'bone-shard', count: level });

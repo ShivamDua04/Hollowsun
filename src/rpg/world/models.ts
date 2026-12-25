@@ -67,8 +67,9 @@ export const chestSeals = (t: ChestType) => once(`seals-${t}`, () => {
   const s = new Sculpt();
   for (const [x, lean, h] of t === 'common' ? [[0.24, 0.1, 0.3]] : [[-0.27, -0.12, 0.36], [0.27, 0.14, 0.34]]) {
     s.box(0.13, h, 0.012, PAPER, { at: [x, 0.52, -0.415], turn: [0.06, 0, lean] });
-    s.box(0.035, h * 0.62, 0.014, SEAL, { at: [x, 0.52, -0.419], turn: [0.06, 0, lean] });
-    s.box(0.09, 0.025, 0.014, SEAL, { at: [x, 0.58, -0.418], turn: [0.06, 0, lean] });
+    // An eye over a falling stroke.
+    s.gem(0.038, SEAL, { at: [x, 0.6, -0.424], turn: [0, 0, lean] }, 0.6);
+    for (const [dy, r] of [[0.52, 0.5], [0.47, -0.5], [0.42, 0.5]]) s.box(0.075, 0.02, 0.014, SEAL, { at: [x - (dy - 0.52) * lean, dy, -0.42], turn: [0.06, 0, lean + r] });
   }
   return s;
 });

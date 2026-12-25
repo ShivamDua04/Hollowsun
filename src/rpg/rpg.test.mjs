@@ -25,7 +25,7 @@ try {
       player: { pos: new THREE.Vector3(0, 60, 0), vel: new THREE.Vector3(), yaw: 0, airJumps: 1, onGround: true },
       world: { loaded: () => [], isSolid: () => false, gen: { structures: { markersIn: () => [] } } },
       actors: { list: [], hostiles: () => [], damageArea: () => [], kinds: () => [], spawn: () => null },
-      ui: { ...{}, toast: (t) => toasts.push(t), subtitle() {}, banner() {}, open() {} },
+      ui: { toast: (t) => toasts.push(t), subtitle() {}, banner() {}, open() {} },
       audio: silent(), fx: silent(), cam: silent(), hero: silent(), post: silent(),
       sites: () => [], save() {}, respawnAt() {}, hitstop() {}, slowmo() {},
     };
@@ -113,11 +113,12 @@ try {
     check('locked recipes stay locked', !rpg.canCraft(rpg.recipes.find((r) => r.id === 'thousandth-petal')) && !rpg.craft('thousandth-petal') && !rpg.craft('nope'));
     check('enchant needs payment', !rpg.enchant(slot, 'keen'));
     rpg.ash = 1e6; for (const id of ['hollow-iron', 'bone-shard', 'blood-amber', 'sun-splinter', 'spirit-thread', 'ember-core']) rpg.give(id, 99); rpg.give('sun-shard');
-    const attack = rpg.stats.attack;
+    const attack = rpg.stats.attack, damage = rpg.weaponDamage(slot);
     check('enchant', rpg.enchant(slot, 'keen') && rpg.slots[0].enchants[0].level === 1 && rpg.stats.critChance > 0.08);
     check('slot limit by rarity', !rpg.enchant(slot, 'echo') && rpg.enchant(slot, 'keen') && rpg.slots[0].enchants[0].level === 2);
     for (let i = 0; i < 12; i++) rpg.upgradeWeapon(slot);
-    check('forge to +10 and no further', rpg.slots[0].level === 10 && !rpg.upgradeWeapon(slot) && rpg.stats.attack > attack * 1.8, rpg.stats.attack.toFixed(2));
+    check('forge to +10 and no further', rpg.slots[0].level === 10 && !rpg.upgradeWeapon(slot) && rpg.weaponDamage(slot) === damage * 2.5, `${damage} to ${rpg.weaponDamage(slot)} damage`);
+    check('forge levels are not counted twice', rpg.stats.attack === attack);
     check('+5 opens a slot', rpg.enchant(slot, 'echo'));
     check('blocks cannot be forged', !rpg.upgradeWeapon(3) && !rpg.enchant(3, 'keen') && rpg.enchantCost(3, 'keen') === 0);
     rpg.give('twinfangs'); const t = rpg.slots.findIndex((s) => s?.id === 'twinfangs');
@@ -169,7 +170,9 @@ try {
   check('level after three hours', mean((r) => r.level) > 20 && mean((r) => r.level) < 36, mean((r) => r.level).toFixed(1));
   check('main weapon after three hours', mean((r) => r.weapon) >= 7 && mean((r) => r.weapon) <= 10, `+${mean((r) => r.weapon).toFixed(1)}`);
   check('ash is spent, not hoarded', mean((r) => r.left) < mean((r) => r.earned) * 0.3, `${mean((r) => r.earned).toFixed(0)} earned, ${mean((r) => r.left).toFixed(0)} left`);
-  check('charms found or made', mean((r) => r.charms) >= 9 && mean((r) => r.charms) <= 18.5, mean((r) => r.charms).toFixed(1));
+  // This player crafts every charm the moment it is affordable, so it marks the fastest a collection can fill up.
+  const half = (r) => r.charmAt.filter((m) => m <= 60).length;
+  check('charms are spread over the run', mean(half) >= 5 && mean(half) <= 15 && Math.min(...runs.map((r) => r.charmAt.at(-1))) > 130, `${mean(half).toFixed(1)} after an hour, ${mean((r) => r.charmAt.length).toFixed(1)} after three, last one at ${mean((r) => r.charmAt.at(-1)).toFixed(0)} min`);
   console.log('      at minute     ' + [15, 30, 60, 90, 120, 150, 180].map((m) => String(m).padStart(6)).join(''));
   for (const k of ['level', 'weapon', 'attack', 'income']) console.log(`      ${k.padEnd(13)} ` + [15, 30, 60, 90, 120, 150, 180].map((m) => mean((r) => r.log[m][k]).toFixed(k === 'attack' ? 2 : 0).padStart(6)).join(''));
 } catch (e) { check('run completed', false, e.stack); }
@@ -180,12 +183,12 @@ process.exit(failed ? 1 : 0);
 function simulate(w, kill, E) {
   const { rpg, events } = w, sovereigns = { 28: 'kagerou', 62: 'raijuna', 98: 'goroth', 134: 'shiora', 168: 'nihil' };
   const mobs = [['husk', 'husk', 'mawling', 'wailer'], ['husk', 'mawling', 'wailer', 'stalker', 'mournwolf'], ['husk', 'stalker', 'wailer', 'paperwitch', 'mournwolf'], ['stalker', 'paperwitch', 'wailer', 'mawling', 'boneknight'], ['stalker', 'paperwitch', 'boneknight', 'gravewarden', 'mawling']];
-  const news = [], log = {};
-  let earned = 0, last = 0, minute = 0, spent = 0;
+  const news = [], charmAt = [], log = {};
+  let earned = 0, last = 0, minute = 0;
   const fresh = (what) => { news.push([minute, what]); if (process.argv.includes('--verbose')) console.log(`      ${String(minute).padStart(3)} min  ${what}`); };
   events.on('levelUp', (e) => { fresh(`level ${e.level}`); });
   const owned = new Set();
-  const look = () => { for (const s of [...rpg.slots, ...rpg.charms]) { const k = s && rpg.items.get(s.id).kind; if ((k === 'weapon' || k === 'charm' || k === 'consumable') && !owned.has(s.id)) { owned.add(s.id); if (minute) fresh(rpg.items.get(s.id).name); } } };
+  const look = () => { for (const s of [...rpg.slots, ...rpg.charms]) { const k = s && rpg.items.get(s.id).kind; if ((k === 'weapon' || k === 'charm' || k === 'consumable') && !owned.has(s.id)) { owned.add(s.id); if (k === 'charm') charmAt.push(minute); if (minute) fresh(rpg.items.get(s.id).name); } } };
   look();
   const order = [...rpg.skills].sort(() => Math.random() - 0.5);
   for (minute = 1; minute <= 180; minute++) {
@@ -204,7 +207,8 @@ function simulate(w, kill, E) {
     // Back at the sanctuary every few minutes: skills, forge, altar, workbench.
     for (const s of order) while (rpg.skillPoints >= s.cost(0) && rpg.rank(s.id) < s.max && (!s.needs || rpg.rank(s.needs))) rpg.learnSkill(s.id);
     if (minute % 6 === 0) {
-      const best = () => { let b = 0; rpg.slots.forEach((s, i) => { const d = s && rpg.items.get(s.id); if (d?.weapon && d.weapon.damage * d.weapon.speed * (1 + (s.level ?? 0) * 0.08) > (rpg.slots[b] && rpg.items.get(rpg.slots[b].id).weapon ? rpg.items.get(rpg.slots[b].id).weapon.damage * rpg.items.get(rpg.slots[b].id).weapon.speed * (1 + (rpg.slots[b].level ?? 0) * 0.08) : 0)) b = i; }); return b; };
+      const worth = (i) => { const s = rpg.slots[i], d = s && rpg.items.get(s.id).weapon; return d ? d.damage * Math.sqrt(d.speed) * E.weaponPower(s.level ?? 0) : 0; };
+      const best = () => rpg.slots.reduce((b, _s, i) => (worth(i) > worth(b) ? i : b), 0);
       const main = best(); if (main) { rpg.move(main, 0); fresh(`now wielding ${rpg.items.get(rpg.slots[0].id).name}`); }
       rpg.selected = 0;
       const pays = (ash, needs) => rpg.ash >= ash && needs.every((n) => rpg.count(n.id) >= n.count);
@@ -218,9 +222,8 @@ function simulate(w, kill, E) {
       for (let i = 9; i < 36 && spare() < 8; i++) { const s = rpg.slots[i], d = s && rpg.items.get(s.id); if (d?.kind === 'charm' || d?.id === 'headstone-chip') rpg.salvage(i); }
       rpg.sort();
     }
-    if ([15, 30, 60, 90, 120, 150, 180].includes(minute)) { log[minute] = { level: rpg.level, weapon: rpg.slots[0].level ?? 0, attack: rpg.stats.attack, income: earned - last }; last = earned; }
+    if ([15, 30, 60, 90, 120, 150, 180].includes(minute)) { log[minute] = { level: rpg.level, weapon: rpg.slots[0].level ?? 0, attack: rpg.stats.attack * E.weaponPower(rpg.slots[0].level ?? 0), income: earned - last }; last = earned; }
   }
   const at = [0, ...news.map((n) => n[0]), 180];
-  void spent; void E;
-  return { gap: Math.max(...at.slice(1).map((t, i) => t - at[i])), level: rpg.level, weapon: rpg.slots[0].level ?? 0, earned, left: rpg.ash, charms: [...owned].filter((id) => rpg.items.get(id).kind === 'charm').length, log };
+  return { gap: Math.max(...at.slice(1).map((t, i) => t - at[i])), level: rpg.level, weapon: rpg.slots[0].level ?? 0, earned, left: rpg.ash, charmAt, log };
 }
