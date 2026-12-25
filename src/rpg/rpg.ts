@@ -5,7 +5,7 @@ import { blockId } from '../blocks';
 import { CHARM_BY_ID, type Condition } from './charms';
 import { FLASK } from './consumables';
 import { DUNGEON_BOSSES, FOES, Luck, SOVEREIGN_DROPS, foeAsh, foeXp, hasFinds, newCharm, rollBlock, rollChest, rollFoe, type ChestType, type Drop } from './drops';
-import { BASE_FLASKS, DEATH_TOLL, DUPLICATE_ASH, MAX_LEVEL, MAX_WEAPON_LEVEL, SOVEREIGN_REWARD, UPGRADE_DISCOUNT, enchantAsh, enchantReagents, ashScale, enchantSlots, salvageAsh, tierScale, upgradeAsh, upgradeNeeds, xpForLevel } from './economy';
+import { BASE_FLASKS, DEATH_TOLL, DUPLICATE_ASH, MAX_LEVEL, MAX_WEAPON_LEVEL, SOVEREIGN_REWARD, UPGRADE_DISCOUNT, enchantAsh, enchantReagents, ashScale, enchantSlots, salvageAsh, tierScale, upgradeAsh, upgradeNeeds, weaponPower, xpForLevel } from './economy';
 import { ENCHANTS, ENCHANT_BY_ID } from './enchants';
 import type { RpgHost } from './host';
 import { itemIcon } from './icons';
@@ -293,6 +293,11 @@ export class Rpg implements RpgHost, StatSource {
     if (level < this.forged) return { ash: Math.round(upgradeAsh(level) * UPGRADE_DISCOUNT), needs: upgradeNeeds(level).slice(0, 1) };
     return { ash: upgradeAsh(level), needs: upgradeNeeds(level) };
   }
+  /** Damage before stats at the weapon's own level, or at another one for an upgrade preview. */
+  weaponDamage(slot: number, level?: number) {
+    const w = this.weaponAt(slot);
+    return w ? Math.round(w.d.weapon!.damage * weaponPower(level ?? w.s.level ?? 0) * 10) / 10 : 0;
+  }
   upgradeWeapon(slot: number): boolean {
     const w = this.weaponAt(slot);
     if (!w) return false;
@@ -349,7 +354,8 @@ export class Rpg implements RpgHost, StatSource {
     ctx.combat.heal(Math.round(this.stats.maxHp * 0.35));
     ctx.audio.sfx('levelUp');
     ctx.fx.ring(at, { color: 0xffc46a, radius: 4, seconds: 0.7 });
-    ctx.fx.beam(at.clone(), at.clone().setY(at.y + 9), { color: 0xffc46a, width: 0.5, seconds: 0.7 });
+    // From inside your own head a pillar of light is just a blindfold.
+    if (!ctx.cam.first) ctx.fx.beam(at.clone(), at.clone().setY(at.y + 9), { color: 0xffc46a, width: 0.5, seconds: 0.7 });
     ctx.fx.burst(at.clone().setY(at.y + 1), { color: 0xffd9a0, count: 40, speed: 4, size: 0.08, seconds: 1, gravity: -2 });
     ctx.ui.toast(`Level ${this.level}. ${this.skillPoints} skill point${this.skillPoints === 1 ? '' : 's'} to spend.`);
   }

@@ -163,7 +163,7 @@ class Chest extends Prop {
     } else { const k = Math.min(1, (t - 0.4) / 0.55); this.lid.rotation.x = 1.9 * (1 - Math.pow(1 - k, 3) * Math.cos(k * 5)); }
     const light = smooth((t - 0.35) / 0.3) * (1 - smooth((t - 2.4) / 1.8));
     this.glow = Math.max(0, t < 0.4 ? 1 : light * 1.6);
-    glow.beam(x, y + 0.5, z, 1.5, 5.5, look.light, light * (this.type === 'common' ? 0.55 : 1), this.seed);
+    glow.beam(x, y + 0.5, z, 1.5, 5.5, look.light, light * (this.type === 'common' ? 0.5 : 0.8), this.seed);
     glow.orb(x, y + 0.75, z, 3.4, look.light, light * 0.6);
     if (!this.paid && t > 0.62) {
       this.paid = true;
@@ -249,7 +249,7 @@ class Forge extends Prop {
   protected tick(dt: number, glow: Glow, distance: number) {
     const time = this.ctx.time + this.seed, breath = 0.82 + Math.sin(time * 1.7) * 0.16;
     this.glow = breath;
-    const m = this.world([0, 0.42, -0.62]).clone();
+    const m = this.world([0, 0.42, -0.62]);
     glow.orb(m.x, m.y + 0.15, m.z, 2.6, 0xff6a1a, 0.55 * breath);
     for (let i = 0; i < 4; i++) { const f = this.world([-0.24 + i * 0.16, 0.36, -0.53]); glow.flame(f.x, f.y, f.z, 0.24, 0.42 + (i % 2) * 0.12, 0xff6a1a, 0.95 * breath, i * 5.1); }
     const top = this.world([0, 2.62, 0.5]);

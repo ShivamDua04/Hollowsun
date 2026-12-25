@@ -1,6 +1,5 @@
 import type { ItemStack, PlayerStats, WeaponId } from '../core/contract';
 import { CHARM_BY_ID, type Condition } from './charms';
-import { weaponPower } from './economy';
 import { ENCHANT_BY_ID } from './enchants';
 import { WEAPONS } from './items';
 import { addMods, clearMods, noMods, type Mods, type PartialMods } from './mods';
@@ -33,17 +32,18 @@ export function computeStats(s: StatSource, out: PlayerStats, mods: Mods = scrat
   }
   for (const b of s.buffs.values()) addMods(mods, b.mods, b.stacks);
   const weapon = s.held && WEAPONS[s.held.id as WeaponId];
-  let forged = 1;
+  let bond = 1;
   if (weapon) {
     if (weapon.mods) addMods(mods, weapon.mods);
     if (s.held!.enchants) for (const e of s.held!.enchants) { const d = ENCHANT_BY_ID.get(e.id); if (d?.mods) addMods(mods, d.mods, e.level); }
-    forged = weaponPower(s.held!.level ?? 0) * (s.held!.id === 'gravebrand' ? 1 + s.slain * 0.07 : 1);
+    // Forge levels are left out on purpose: the combat system reads those from the stack itself.
+    if (s.held!.id === 'gravebrand') bond = 1 + s.slain * 0.07;
   }
   const grown = s.level - 1;
   out.maxHp = Math.max(1, Math.round((100 + grown * 5 + mods.maxHp) * Math.max(0.2, 1 + mods.maxHpPct)));
   out.maxDread = Math.round(100 + mods.maxDread);
   out.maxStamina = Math.round(100 + Math.min(40, grown) + mods.maxStamina);
-  out.attack = (1 + grown * 0.02 + mods.attack) * forged;
+  out.attack = (1 + grown * 0.015 + mods.attack) * bond;
   out.rite = 1 + grown * 0.035 + mods.rite;
   out.defense = Math.max(0.3, 1 + grown * 0.012 + mods.defense);
   out.speed = Math.min(1.6, 1 + mods.speed);
