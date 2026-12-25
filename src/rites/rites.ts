@@ -144,7 +144,7 @@ export class Rites implements RitesApi, DomainHost {
     this.charging = null;
     for (const p of cast.props.values()) if (p && typeof (p as { kill?: unknown }).kill === 'function') (p as { kill(): void }).kill();
     cast.fx.smoke(cast.hand(), { color: 0x2a2530, count: 5, size: 0.4 });
-    this.ctx.sky.setMood(null);
+    this.ctx.sky.setCastMood(null);
     this.ctx.hero.stop();
   }
 

@@ -29,7 +29,7 @@ export class UI implements UiApi {
   private panel: { id: PanelId; view: { update?(): void } } | null = null;
   private waiting: { lines: Line[]; done?: (c: number) => void; opts?: SceneOptions }[] = [];
   /** Seconds the camera has been away from the player. */
-  private away = 0; private morning = live($('daybreak')); private frame = live(document.body);
+  private away = 0; private frame = live(document.body);
   /** Finds the speaker in the world, set by the story. */
   look: SceneOptions['look'];
 
@@ -136,8 +136,6 @@ export class UI implements UiApi {
   toast(text: string) { this.toasts.add(text); }
   notice(n: Notice) { this.notices.push(n); }
   teach(keys: string[] | null, text?: string) { this.hud.teach(keys, text); }
-  /** Morning, laid over the world. */
-  daybreak(on: boolean) { this.morning.toggle('on', on); }
   /** Cuts to black and opens again slowly. */
   curtain() { live($('void')).kick('curtain'); }
   /** Black bars at once. Without this they wait, so that a quick finishing blow does not blink the interface. */
