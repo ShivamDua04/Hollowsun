@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Bone, Rig } from '../kit/rig';
 import { Sculpt } from '../kit/sculpt';
-import { hand, skull } from '../kit/figure';
+import { features, hand, skull, torso } from '../kit/figure';
 
 const INK = 0x15121a, INK2 = 0x0a080d, BONE = 0xe9e2d2, WRAP = 0xcfc4ae, RED = 0xff2e3c, CORD = 0x9c1426, STEEL = 0xb9bcc8, SKIN = 0xc9b8ae;
 
@@ -35,16 +35,16 @@ export function sculptKagerou(rig: Rig, wear: (parent: THREE.Object3D, g: THREE.
     put(`foot${s}`, new Sculpt().box(0.085, 0.05, 0.2, { c: WRAP, at: [0, 0.0, -0.05], taper: [0.8, 0.7] }).box(0.1, 0.025, 0.24, { c: 0x3a2418, at: [0, -0.03, -0.05] })
       .tube([[-0.04, 0.02, 0], [0, 0.035, -0.08], [0.04, 0.02, 0]], 0.01, 0.01, { c: CORD, sides: 4 }));
   }
-  const wraps = new Sculpt().box(0.23, b.spine + 0.06, 0.15, { c: WRAP, c2: 0xa99d88, at: [0, b.spine / 2, 0], taper: [1.12, 1.1] });
-  for (let i = 0; i < 4; i++) wraps.box(0.255, 0.012, 0.172, { c: 0x8d8270, at: [0, 0.01 + i * 0.055, 0], rot: [0, 0, (i % 2 ? 1 : -1) * 0.1] });
+  const wraps = new Sculpt().cone(0.112, 0.127, b.spine + 0.08, { c: WRAP, c2: 0xa99d88, at: [0, b.spine / 2, 0], scale: [1, 1, 0.68], sides: 16, smooth: true });
+  for (let i = 0; i < 4; i++) wraps.ring(0.118 + i * 0.003, 0.007, { c: 0x8d8270, at: [0, 0.01 + i * 0.055, 0], rot: [Math.PI / 2, (i % 2 ? 1 : -1) * 0.1, 0], scale: [1, 0.69, 1.4] });
   put('spine', wraps);
 
-  const chest = new Sculpt()
-    .box(0.27, b.chest * 0.82, 0.18, { c: SKIN, c2: WRAP, at: [0, b.chest * 0.4, 0], taper: [1.32, 1.0] })
-    .box(0.12, 0.09, 0.12, { c: SKIN, at: [0, b.chest * 0.86, 0.01] })
+  const chest = new Sculpt();
+  torso(chest, b.chest, 0.168, 0.1, SKIN, WRAP);
+  chest
     // Prayer cord across the chest, one bead for every name he can still remember.
     .tube([[0.17, b.chest * 0.8, -0.06], [0.05, 0.16, -0.115], [-0.13, 0.02, -0.085]], 0.012, 0.012, { c: CORD });
-  for (let i = 0; i < 5; i++) chest.box(0.32 - i * 0.012, 0.011, 0.195, { c: 0x9d917d, at: [0, 0.03 + i * 0.045, 0], rot: [0, 0, (i % 2 ? 1 : -1) * 0.14] });
+  for (let i = 0; i < 5; i++) chest.ring(0.147 + i * 0.006, 0.007, { c: 0x9d917d, at: [0, 0.02 + i * 0.045, 0], rot: [Math.PI / 2, (i % 2 ? 1 : -1) * 0.14, 0], scale: [1, 0.62, 1.4] });
   // Haori collar: heavy crimson bands, one slipping from the shoulder.
   chest.tube([[-0.18, b.chest * 0.9, 0.05], [-0.15, b.chest * 0.82, -0.1], [-0.1, 0.12, -0.125], [-0.13, -0.08, -0.12]], 0.03, 0.026, { c: CORD, c2: 0x570a16, flat: 0.5, sides: 6 })
     .tube([[0.24, b.chest * 0.62, 0.05], [0.24, b.chest * 0.5, -0.09], [0.17, 0.06, -0.115], [0.15, -0.08, -0.12]], 0.03, 0.026, { c: CORD, c2: 0x570a16, flat: 0.5, sides: 6 });
@@ -52,7 +52,10 @@ export function sculptKagerou(rig: Rig, wear: (parent: THREE.Object3D, g: THREE.
   put('neck', new Sculpt().cone(0.05, 0.045, 0.14, { c: SKIN, at: [0, 0.03, 0.01], sides: 8, smooth: true }).cone(0.056, 0.054, 0.035, { c: WRAP, at: [0, 0.02, 0.01], sides: 8 }));
 
   const head = new Sculpt();
-  skull(head, 1.12, 0x2a2024);
+  skull(head, 1.12, 0xcdb5aa);
+  // Under the mask: a tired young face, and a burn where the mask was welded on.
+  features(head, 1.12, { brow: 0x1b161f, lash: 0x120d14, white: 0x1a0a10, iris: 0xff1524, irisGlow: 0.9, mouth: 0x6a2430 });
+  head.tube([[0.02, 0.24, -0.115], [0.048, 0.18, -0.12], [0.036, 0.13, -0.124], [0.062, 0.08, -0.108], [0.05, 0.02, -0.092]], 0.006, 0.003, { c: 0x7a1020, glow: 0.4, sides: 4, flat: 0.5 });
   // A wild black mane swept back, with one white lock.
   const R = (i: number, k: number) => ((Math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1 + 1) % 1;
   for (let i = 0; i < 40; i++) {

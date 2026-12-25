@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Build, Rig } from '../kit/rig';
 import { Sculpt } from '../kit/sculpt';
 
-const INK = 0x1a0e13, INK2 = 0x030103, BONE = 0xe6dcc8, BONE2 = 0x8a7466, RED = 0xe0062c, DEEP = 0x5c0010, HOLE = 0x060002;
+const INK = 0x1c0e16, INK2 = 0x050204, BONE = 0xe6dcc8, BONE2 = 0x8a7466, RED = 0xe0062c, DEEP = 0x5c0010, HOLE = 0x060002;
 type V3 = [number, number, number];
 type Wear = (parent: THREE.Object3D, g: THREE.BufferGeometry) => THREE.Mesh;
 
@@ -47,6 +47,8 @@ export function sculptVey(rig: Rig, wear: Wear, stage: THREE.Object3D): VeyLook 
     return wear(bone.head, h.build());
   }) as [THREE.Mesh, THREE.Mesh];
 
+  bone.head.scale.setScalar(1.45);
+
   wear(bone.hips, new Sculpt().cone(0.1, 0.17, 0.3, { c: INK, c2: INK2, at: [0, 0, 0], scale: [1, 1, 0.75], sides: 10 }).build());
   const claw = new THREE.Object3D(), wrist = new THREE.Object3D();
   for (const [n, s] of [['L', -1], ['R', 1]] as const) {
@@ -65,8 +67,8 @@ export function sculptVey(rig: Rig, wear: Wear, stage: THREE.Object3D): VeyLook 
   bone.handR.add(claw, wrist); claw.position.set(0, -0.55, -0.05);
 
   // The eclipse, worn like a saint's halo, with one bite missing.
-  const halo = new THREE.Group(), crown = new Sculpt().ring(0.78, 0.03, { c: RED, glow: 1.1, sides: 48, arc: Math.PI * 1.72, rot: [0, 0, 1.1] }).ring(0.7, 0.05, { c: HOLE, sides: 48, arc: Math.PI * 1.72, rot: [0, 0, 1.1] });
-  for (let i = 0; i < 26; i++) { const a = -1.1 - (i / 25) * Math.PI * 1.72 + Math.PI / 2, l = i % 3 === 0 ? 0.62 : i % 3 === 1 ? 0.24 : 0.36; crown.cone(0.035, 0, l, { c: RED, c2: 0xff5a30, glow: 1, at: [Math.sin(a) * (0.82 + l / 2), Math.cos(a) * (0.82 + l / 2), 0], rot: [0, 0, -a], sides: 4 }); }
+  const halo = new THREE.Group(), crown = new Sculpt().ring(0.78, 0.03, { c: RED, glow: 0.9, sides: 48, arc: Math.PI * 1.72, rot: [0, 0, 1.1] }).ring(0.7, 0.05, { c: HOLE, sides: 48, arc: Math.PI * 1.72, rot: [0, 0, 1.1] });
+  for (let i = 0; i < 26; i++) { const a = -1.1 - (i / 25) * Math.PI * 1.72 + Math.PI / 2, l = i % 3 === 0 ? 0.62 : i % 3 === 1 ? 0.24 : 0.36; crown.cone(0.035, 0, l, { c: RED, c2: 0xff3a20, glow: 0.8, at: [Math.sin(a) * (0.82 + l / 2), Math.cos(a) * (0.82 + l / 2), 0], rot: [0, 0, -a], sides: 4 }); }
   wear(halo, crown.build()); stage.add(halo);
   return { lips, jaws, halo, claw, wrist };
 }
@@ -74,7 +76,7 @@ export function sculptVey(rig: Rig, wear: Wear, stage: THREE.Object3D): VeyLook 
 /** One of the five eaten kings: a mouth in the air, its colour behind the teeth. Speaks along -Z. */
 export function sculptMouth(wear: Wear, color: number): { root: THREE.Group; upper: THREE.Mesh; lower: THREE.Mesh } {
   const root = new THREE.Group(), edge = (s: number): V3[] => Array.from({ length: 9 }, (_, i) => { const t = i / 8; return [(t - 0.5) * 0.8, s * 0.13 * Math.sin(Math.PI * t), -0.06 * Math.sin(Math.PI * t)]; });
-  wear(root, new Sculpt().ball(1, { c: color, glow: 0.9, at: [0, 0, 0.03], scale: [0.32, 0.17, 0.05], detail: 2 }).build());
+  wear(root, new Sculpt().ball(1, { c: color, glow: 0.3, at: [0, 0, 0.03], scale: [0.32, 0.17, 0.05], detail: 2 }).build());
   const [upper, lower] = [1, -1].map((s) => {
     const l = new Sculpt().tube(edge(s), 0.045, 0.045, { c: INK, c2: 0x3a0a14, sides: 6, steps: 16 });
     for (let i = 1; i < 9; i++) { const t = i / 9, h = 0.06 + 0.07 * Math.sin(Math.PI * t) * (i % 2 ? 1 : 0.7); l.cone(0.028, 0, h, { c: BONE, c2: BONE2, at: [(t - 0.5) * 0.74, s * (0.12 * Math.sin(Math.PI * t) - h * 0.45), -0.07 * Math.sin(Math.PI * t)], rot: [s > 0 ? Math.PI : 0, 0, 0], sides: 5 }); }

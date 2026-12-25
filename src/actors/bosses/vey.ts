@@ -93,15 +93,14 @@ export class Vey extends Boss {
     const { ctx } = this;
     if (phase === 2) { this.aura.strength = 0.65; this.double.setWeapon(this.weapon, 'blood'); this.double.play('castRaise', { speed: 0.6 }); } else if (phase === 3) {
       this.aura.strength = 0.85; this.double.play('castSign', { speed: 0.5 });
-      ctx.post.domain(0x9a0024, 1.4); ctx.audio.sfx('domain', { at: this.pos });
+      ctx.post.flash(BLOOD, 0.8, 0.8); ctx.audio.sfx('domain', { at: this.pos });
       this.mouths.forEach((m) => { m.root.visible = true; m.open = 1.4; m.root.position.copy(this.centre()); });
     } else {
       // The face comes off.
       ctx.fx.explosion(this.centre(), { color: BLOOD, radius: 5, seconds: 0.8 }); ctx.audio.sfx('blood', { at: this.pos }); ctx.audio.sfx('nuke', { at: this.pos, volume: 0.6, pitch: 1.2 });
-      ctx.post.domain(0x5c0014, 0.8);
       this.double.root.visible = false; this.rig.root.visible = true; this.look.halo.visible = true;
       this.height = 3.5; this.radius = 0.55; this.stats.speed = 6; this.stats.damage = 28; this.range = 6;
-      this.skin.u.uGlow.value = 2.4; this.skin.u.uRimPower.value = 1.2; this.aura.strength = 1;
+      this.skin.u.uGlow.value = 2.4; this.skin.u.uRimPower.value = 1.5; this.skin.u.uRim.value.set(0xff5a5a); this.aura.strength = 1;
       const { bone } = this.rig, bodies = [{ at: bone.hips, r: 0.2 }, { at: bone.chest, r: 0.32, y: 0.2 }, { at: bone.legL, r: 0.12, y: -0.4 }, { at: bone.legR, r: 0.12, y: -0.4 }];
       const cape = arc(0.38, 0.5, -1.35, 1.35, 13, 0.7), skirt = arc(0.19, -0.04, -2.3, 2.3, 15, 0.8);
       this.drape({ anchor: bone.chest, top: cape, hang: flare(cape, 0.5, 2.3), rows: 13, material: this.skin.cloth({ top: 0x14080c, hem: 0x4a000e, trim: BLOOD, trimGlow: 0.7, tatter: 0.45 }), bodies, behind: 0.05, gravity: 6, wind: 1.1 });
@@ -424,8 +423,8 @@ export class Vey extends Boss {
       this.hover = 0; this.flying = false; this.maw = 0; this.pos.y = arena.floor(c.x, c.z) + 0.2; sun.visible = false; this.rig.pose(SWORD.highCut, 0.08);
       ctx.post.impact(1); ctx.post.flash(0xffffff, 0.9, 0.4); ctx.cam.shake(1); ctx.audio.sfx('nuke', { at: c }); ctx.fx.explosion(v3(c.x, c.y + 1.5, c.z), { color: BLOOD, radius: 12, seconds: 1 });
       this.blast(v3(c.x, c.y + 1, c.z), 12, 1.7, { lift: 9, push: 14 }); this.hazard(this.wave(c, { radius: arena.radius, speed: 14, k: 0.9 }));
-      yield 0.3; this.steady = false; this.rig.pose(this.staggerPose, 0.6); ctx.post.domain(0x5c0014, 0.8); yield* this.hold(3);
-    } finally { sun.removeFromParent(); for (const t of rings) t.dispose(); this.flying = false; this.hover = 0; this.maw = 0; }
+      yield 0.3; this.steady = false; this.rig.pose(this.staggerPose, 0.6); ctx.post.domain(null); yield* this.hold(3);
+    } finally { ctx.post.domain(null); sun.removeFromParent(); for (const t of rings) t.dispose(); this.flying = false; this.hover = 0; this.maw = 0; }
   }
   private *closing(t: Teeth, at: number, gap: number, speed: number): Script {
     const { arena, target } = this, c = arena.centre; let r = arena.radius - 0.5, passed = false;

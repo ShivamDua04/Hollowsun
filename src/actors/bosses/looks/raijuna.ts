@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Bone, Rig } from '../kit/rig';
 import { Sculpt } from '../kit/sculpt';
-import { hand, skull } from '../kit/figure';
+import { features, hand, skull, torso } from '../kit/figure';
 
 const SILK = 0xe6ecf6, SILK2 = 0x8fa3cc, NIGHT = 0x1a2350, NIGHT2 = 0x0b0f28, GOLD = 0xc9a04a, SKIN = 0xdfe4f2, BOLT = 0x4aa4ff, HAIR = 0x10142c, LACQUER = 0x1c1220;
 type V3 = [number, number, number];
@@ -37,22 +37,23 @@ export function sculptRaijuna(rig: Rig, wear: (parent: THREE.Object3D, g: THREE.
   obi.both((s) => obi.plate([[0, 0.02], [0.2, 0.17], [0.34, 0.12], [0.31, -0.1], [0.16, -0.14], [0, -0.03]], 0.05, { c: NIGHT, c2: NIGHT2, at: [0, 0.16, 0.16], rot: [0.1, s * -0.35, 0], scale: [s, 1, 1], bevel: 0.012 })
     .plate([[0, 0], [0.09, -0.04], [0.17, -0.46], [0.05, -0.42]], 0.03, { c: NIGHT, c2: 0x3d56b8, at: [0, 0.14, 0.17], rot: [0.12, 0, s * 0.1], scale: [s, 1, 1] })).ball(0.055, { c: NIGHT, at: [0, 0.16, 0.18], detail: 1 });
   put('spine', obi);
-  const chest = new Sculpt().box(0.24, b.chest * 0.86, 0.16, { c: SILK, c2: SILK2, at: [0, b.chest * 0.42, 0], taper: [1.18, 0.92] }).ball(0.1, { c: SILK, at: [0, b.chest * 0.52, -0.05], scale: [1.25, 0.8, 0.7], smooth: true });
+  const chest = new Sculpt(); torso(chest, b.chest, 0.14, 0.088, SILK, SILK2, 0.066);
   // Layered collars crossing at the breast, darker towards the skin.
   for (const [i, c] of [SILK, 0x6d86d8, NIGHT].entries()) chest.both((s) => chest.tube([[s * (0.115 - i * 0.02), b.chest * 0.98, 0.05], [s * (0.1 - i * 0.018), b.chest * 0.86, -0.07 - i * 0.002], [s * -0.025, 0.09 + i * 0.03, -0.128 + i * 0.006]], 0.03, 0.022, { c, flat: 0.45, sides: 6 }));
   put('chest', chest);
   put('neck', new Sculpt().cone(0.038, 0.034, 0.14, { c: SKIN, at: [0, 0.03, 0.01], sides: 10, smooth: true }));
 
   const head = new Sculpt(); skull(head, 1.1, SKIN);
-  head.plate([[-0.016, 0], [0, -0.007], [0.016, 0], [0, 0.005]], 0.004, { c: 0xa0304a, at: [0, 0.052, -0.113] });
+  features(head, 1.1, { brow: HAIR, lash: HAIR, white: 0xf6f8ff, iris: BOLT, irisGlow: 1, mouth: 0xa0304a, slant: 0.1 });
   head.ball(0.118, { c: HAIR, at: [0, 0.165, 0.022], scale: [1, 0.96, 1.02] });
   head.both((s) => head.tube([[s * 0.05, 0.235, -0.08], [s * 0.1, 0.17, -0.1], [s * 0.098, 0.0, -0.085], [s * 0.08, -0.2, -0.1]], 0.024, 0.012, { c: HAIR, flat: 0.4, sides: 5 }));
   put('head', head);
-  // The bridal hood: a wide white crescent, too heavy for one head.
+  // The bridal hood: a deep white cowl that hides everything but the veil.
+  const open = 0.78, cowl = { sides: 22, from: Math.PI + open, arc: Math.PI * 2 - open * 2 };
   const hood = wear(rig.bone.head, new Sculpt()
-    .ball(0.205, { c: SILK, c2: SILK2, at: [0, 0.2, 0.05], scale: [1.08, 0.98, 1.05], detail: 2 })
-    .tube([[-0.25, 0.03, 0.0], [-0.24, 0.2, -0.09], [0, 0.375, -0.13], [0.24, 0.2, -0.09], [0.25, 0.03, 0.0]], 0.035, 0.035, { c: SILK, c2: SILK2, sides: 6, steps: 18 })
-    .tube([[-0.21, 0.06, -0.045], [-0.2, 0.19, -0.12], [0, 0.29, -0.165], [0.2, 0.19, -0.12], [0.21, 0.06, -0.045]], 0.008, 0.008, { c: GOLD, sides: 4, steps: 16 }).build());
+    .lathe([[0.004, 0.395], [0.09, 0.375], [0.165, 0.31], [0.205, 0.2], [0.212, 0.08], [0.225, -0.04], [0.275, -0.17]], { c: SILK, c2: SILK2, scale: [0.96, 1, 1.08], at: [0, 0, 0.02], ...cowl })
+    .lathe([[0.27, -0.16], [0.288, -0.185], [0.272, -0.19]], { c: GOLD, scale: [0.96, 1, 1.08], at: [0, 0, 0.02], ...cowl })
+    .tube([[-0.2, -0.17, -0.19], [-0.165, 0.0, -0.165], [-0.15, 0.2, -0.16], [-0.075, 0.345, -0.12], [0, 0.4, -0.05], [0.075, 0.345, -0.12], [0.15, 0.2, -0.16], [0.165, 0.0, -0.165], [0.2, -0.17, -0.19]], 0.024, 0.024, { c: SILK, c2: SILK2, sides: 6, steps: 30, flat: 0.7 }).build());
   const horns = wear(rig.bone.head, new Sculpt().tube([[-0.07, 0.25, -0.06], [-0.15, 0.4, -0.1], [-0.12, 0.6, -0.02]], 0.03, 0.003, { c: BOLT, c2: 0x27408c, glow: 0.7, sides: 5 }).tube([[0.07, 0.25, -0.06], [0.15, 0.4, -0.1], [0.12, 0.6, -0.02]], 0.03, 0.003, { c: BOLT, c2: 0x27408c, glow: 0.7, sides: 5 }).build());
   horns.visible = false;
   const eyes = wear(rig.bone.head, new Sculpt().ball(0.016, { c: 0x5ab0ff, glow: 1.5, at: [-0.044, 0.125, -0.2], scale: [1.5, 0.5, 0.5], rot: [0, 0, -0.18], detail: 1 }).ball(0.016, { c: 0x5ab0ff, glow: 1.5, at: [0.044, 0.125, -0.2], scale: [1.5, 0.5, 0.5], rot: [0, 0, 0.18], detail: 1 }).build());
