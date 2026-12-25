@@ -77,7 +77,7 @@ export class Trail {
 /** Darkens or tints everything except the effects drawn after it, so powers are the only light left. */
 export class Veil {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
-  private from = 0; private to = 0; private now = 0; private attack = 0; private left = 0; private release = 0.4;
+  private from = 0; private to = 0; private now = 0; private peak = 0; private attack = 0; private left = 0; private release = 0.4;
   constructor() {
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)), new THREE.ShaderMaterial({
       ...PREMULTIPLIED, depthTest: false, depthWrite: false,
@@ -91,14 +91,14 @@ export class Veil {
   /** Strength 0..1 is reached after `attack` seconds, held, and released over `release`. */
   set(color: THREE.Color, strength: number, seconds: number, attack: number, release: number) {
     (this.mesh.material.uniforms.uColor.value as THREE.Color).copy(color);
-    this.from = this.now; this.to = strength; this.attack = attack; this.left = seconds; this.release = release; this.clock = 0;
+    this.from = this.now; this.to = strength; this.peak = Math.max(this.from, strength); this.attack = attack; this.left = seconds; this.release = release; this.clock = 0;
   }
   private clock = 0;
   update(dt: number, warm: boolean) {
     this.clock += dt;
     if (this.clock < this.attack) this.now = this.from + (this.to - this.from) * (this.clock / this.attack);
     else if (this.clock < this.left) this.now = this.to;
-    else this.now = Math.max(0, this.now - (dt / this.release) * this.to);
+    else this.now = Math.max(0, this.now - (dt / this.release) * this.peak);
     this.mesh.material.uniforms.uAmount.value = this.now;
     this.mesh.visible = warm || this.now > 0.002;
   }
