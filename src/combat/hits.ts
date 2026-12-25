@@ -53,20 +53,22 @@ export class Hits {
   }
 
   /** Hits every victim and plays one shared reaction. Returns how many were really hurt. */
-  strike(victims: Actor[], s: Strike, z: Zone): number {
+  strike(victims: Actor[], s: Strike, z: Zone, focus: Actor | null = victims[0] ?? null): number {
     const { ctx, combat } = this, { rpg, fx, audio } = ctx, stats = rpg.stats, weapon = this.weapon, imbues = this.imbues;
     const element: Element = imbues[0]?.element ?? 'steel', combo = 1 + Math.min(25, combat.combo) * 0.01;
     let landed = 0, crits = 0, blocked = 0, killed = false;
     for (const a of victims) {
       const crit = !!s.crit || Math.random() < stats.critChance + (s.critBonus ?? 0) + (a.hasStatus('stagger') ? 0.12 : 0);
-      const amount = weapon.damage * s.damage * stats.attack * combo * (crit ? stats.critDamage : 1) * (0.95 + Math.random() * 0.1);
+      // Wide swings reach a crowd, but bite deepest into the one they were meant for.
+      const spread = z.shape === 'arc' && a !== focus ? 0.7 : 1;
+      const amount = spread * weapon.damage * s.damage * stats.attack * combo * (crit ? stats.critDamage : 1) * (0.95 + Math.random() * 0.1);
       const away = z.shape === 'spin' || z.shape === 'slam' || z.shape === 'pass' ? _d.set(a.pos.x - z.from.x, 0, a.pos.z - z.from.z).normalize() : _d.copy(z.dir);
       const point = new THREE.Vector3(a.pos.x - z.dir.x * a.radius * 0.7, THREE.MathUtils.clamp(z.from.y, a.pos.y + a.height * 0.3, a.pos.y + a.height * 0.85), a.pos.z - z.dir.z * a.radius * 0.7);
       // Never drag anyone through the player.
       const push = s.push < 0 && a.pos.distanceTo(ctx.player.pos) < 1.8 ? 0 : s.push;
       if (s.juggle && !a.isBoss) { a.vel.y = Math.max(a.vel.y, 3.4); a.applyStatus('stagger', 0.55); }
       const knockback = away.clone().multiplyScalar(push).setY(s.lift);
-      const dealt = a.takeDamage({ amount, element, source: combat.actor, kind: 'melee', crit, poise: weapon.poise * s.poise, knockback, point });
+      const dealt = a.takeDamage({ amount, element, source: combat.actor, kind: 'melee', crit, poise: weapon.poise * s.poise * spread, knockback, point });
       if (dealt <= 0) { if (a.alive) { blocked++; fx.burst(point, { color: 0xffe9b0, count: 12, speed: 7, size: 0.06, seconds: 0.25, dir: z.dir.clone().negate(), spread: 0.8 }); } continue; }
       if (s.lift > 9 && !a.isBoss) a.applyStatus('stagger', 1);
       landed++; if (crit) crits++; if (!a.alive) killed = true;
@@ -82,7 +84,7 @@ export class Hits {
     }
     if (landed) this.feel(Math.min(1, s.weight + (crits ? 0.2 : 0) + (killed ? 0.15 : 0)), crits > 0, victims[0].pos);
     else if (blocked) { audio.sfx('guard', { at: victims[0].pos }); ctx.hitstop(0.05); ctx.cam.shake(0.22); }
-    if (landed) combat.gainDread((3 + 7 * s.weight) * (1 + 0.25 * (landed - 1)));
+    if (landed) combat.gainDread((2 + 5 * s.weight) * (1 + 0.2 * (landed - 1)));
     if (landed || blocked) combat.engage();
     return landed;
   }

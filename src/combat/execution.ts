@@ -43,7 +43,8 @@ export class Execution {
 
   tryStart(): boolean {
     const a = this.candidate();
-    if (!a || !this.ctx.player.onGround) return false;
+    if (!a || !this.ctx.player.onGround || !this.combat.canAct || this.running) return false;
+    this.combat.melee.cancel();
     this.start(a);
     return true;
   }
@@ -103,6 +104,7 @@ export class Execution {
   update(dt: number) {
     const { ctx } = this;
     if (this.running && (this.running.left -= dt) <= 0) this.running = null;
+    // Rebuilt from the live list, so despawned enemies drop out as well.
     this.staggered.clear();
     for (const a of ctx.actors.list) if (a.alive && a.hasStatus('stagger')) this.staggered.add(a);
     for (const [a, until] of this.open) if (!a.alive || until < ctx.time || !this.staggered.has(a)) this.open.delete(a);

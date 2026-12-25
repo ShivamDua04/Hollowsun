@@ -56,7 +56,8 @@ export class LockOn {
     this.rest = Math.max(0, this.rest - dt);
     const t = this.target;
     if (!t) return;
-    if (!t.alive) { this.target = null; this.set(this.nearest(16)); return; }
+    // Despawned enemies never die, so being gone from the list counts too.
+    if (!t.alive || !this.ctx.actors.list.includes(t)) { this.target = null; this.set(this.nearest(16)); return; }
     const p = this.ctx.player;
     if (t.pos.distanceTo(p.pos) > (t.isBoss ? 75 : 38)) { this.target = null; return; }
     this.hidden = this.visible(t) ? 0 : this.hidden + dt;
