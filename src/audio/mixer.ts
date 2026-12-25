@@ -40,7 +40,7 @@ export class Mixer {
     // The shaper's input range is -1..1, so scale the ±4 it covers down and back.
     const clip = ctx.createWaveShaper(); clip.curve = ceiling(); clip.connect(this.out);
     const limiter = this.squash(-4, 20, 0.001, 0.12, 2); limiter.connect(gain(0.25, clip));
-    const glue = this.squash(-20, 2, 0.02, 0.25, 12); glue.connect(gain(0.62, limiter));
+    const glue = this.squash(-20, 2, 0.02, 0.25, 12); glue.connect(gain(0.8, limiter));
     this.gate = gain(1, glue);
     this.front = gain(0, glue);
     const rnd = random(99);

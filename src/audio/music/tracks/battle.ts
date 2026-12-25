@@ -11,7 +11,13 @@ export function engine(b: Bar, root: number, drive: number) {
   b.play('sub', 0, r, b.beats * 0.95, 0.3);
   b.drum('odaiko', b.pick(['X..x..X...x.X...', 'X.....X...X.x...', 'X..X..x...X...x.']), 0.72);
   b.drum('taiko', drive > 0.6 ? 'o.xoX.o.oxo.X.xx' : '....X..o....X...', 0.5);
-  b.drum('shime', drive > 0.35 ? 'xoxoXoxoxoxoXoxx' : 'x.o.X.o.x.o.X.o.', 0.4);
+  if (drive > 0.2) b.drum('shime', drive > 0.45 ? 'xoxoXoxoxoxoXoxx' : 'x.o.X.o.x.o.X.o.', 0.4);
+}
+/** The last layer: high strings shaking, rims rattling, nobody holding back. */
+export function frenzy(b: Bar, c: readonly number[], amount: number) {
+  const top = [c[0], c[1], c[2], c[1]].map((s) => (s > 11 ? s + 24 : s + 36));
+  b.riff('strings', top, 0.25, 0.22, 0.4 * amount, [0, 4, 8, 12, 16], { attack: 0.008, release: 0.05 });
+  b.drum('ka', 'xoxxoxxo'.repeat(Math.ceil(b.beats / 2)).slice(0, Math.round(b.beats * 4)), 0.42 * amount);
 }
 /** Racing broken chords in short strings. */
 export function race(b: Bar, c: readonly number[], fast: boolean, volume: number) {
@@ -25,7 +31,7 @@ const FORMS: ChordName[][] = [
 ];
 
 export const combat: Track = {
-  tempo: 148, meter: 4, tonic: D, lift: (n) => [0, 0, -2, 1][Math.floor(n / 32) % 4], trim: 0, space: 'open', enter: 0, leave: 2.4, resume: 8,
+  tempo: 148, meter: 4, tonic: D, lift: (n) => [0, 0, -2, 1][Math.floor(n / 32) % 4], trim: 4.5, battle: true, space: 'open', enter: 0, leave: 2.4, resume: 8,
   band: ['bass', 'sub', 'odaiko', 'taiko', 'shime', 'ka', 'spic', 'ah', 'horn', 'strings', 'boom', 'crash', 'rise', 'biwa'],
   write(b) {
     const k = b.n % 8, form = Math.floor(b.n / 8) % 4, chord = CHORD[FORMS[form][k]], h = b.heat, rest = form === 3;
@@ -41,7 +47,7 @@ export const combat: Track = {
     if (form === 2) { b.sing('horn', THEME, k, 12, 0.62, { cut: [900, 3200] }); if (h > 0.4) b.sing('ah', THEME, k, 24, 0.55, { attack: 0.06 }); }
     if (form === 1 && k % 2 === 0) { b.chord('ah', 0, chord.map((s) => s + 12), 0.7, 0.6, { attack: 0.02, release: 0.35 }); b.chord('horn', 0, [under(chord[0]) + 12, under(chord[0]) + 19], 0.7, 0.6, { attack: 0.02 }); }
     if (form === 0 && k % 4 === 3) b.riff('biwa', [12, null, 13, 12, null, 10, 12, null], 0.5, 0.5, 0.6, [0, 3, 6]);
-    if (h > 0.6 && !rest) b.chord('strings', 0, [chord[0] + 24, chord[1] + 24], 4, 0.4, { attack: 0.05, release: 0.2 });
+    if (h > 0.7 && !rest) frenzy(b, chord, h);
     if (k === 7) { b.riseTo(0.55); b.drum('taiko', '........xxxxXXXX', 0.55); }
   },
 };

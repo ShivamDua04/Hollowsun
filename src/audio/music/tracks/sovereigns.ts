@@ -1,6 +1,6 @@
 import type { Bar, Track } from '../score';
 import { CHORD, line, type ChordName, type Line } from '../theme';
-import { under } from './battle';
+import { frenzy, under } from './battle';
 
 /**
  * One theme per Sovereign. Each is the HOLLOWSUN theme told by somebody else, and each has a signature
@@ -22,16 +22,16 @@ const FLURRY = line(4, [[12, 0.5], [19, 0.25], [20, 0.25], [19, 0.5], [17, 0.25]
 const KAGEROU_ROOTS = [0, 1, 0, 5, 8, 7, 1, 0];
 
 const kagerou: Track = {
-  tempo: 176, meter: 4, tonic: 40, lift: (n) => (Math.floor(n / 48) % 2 ? 2 : 0), trim: 0, space: 'open', enter: 0, leave: 1.8, resume: 0,
+  tempo: 176, meter: 4, tonic: 40, lift: (n) => (Math.floor(n / 48) % 2 ? 2 : 0), trim: 4.5, battle: true, space: 'open', enter: 0, leave: 1.8, resume: 0,
   band: ['spic', 'biwa', 'shaku', 'odaiko', 'taiko', 'shime', 'ka', 'bass', 'sub', 'strings', 'horn', 'boom', 'crash', 'rise', 'koto', 'ah'],
   write(b) {
     const k = b.n % 16, part = Math.floor(b.n / 16) % 3, h = b.heat, root = KAGEROU_ROOTS[part === 1 ? k >> 1 : k % 8], r = under(root);
     // The draw: once a phrase everything stops, one string sounds, and then the blade is already back in its sheath.
     if (k === 15) { b.play('biwa', 0, 0, 0, 0.9); b.play('biwa', 0, 12, 0, 0.7); b.drum('shime', '..........ooxxXX', 0.5); b.strike('rise', 0, 0.35, 12); return; }
     if (k % 8 === 0) { b.strike('boom', 0, 0.75); b.strike('crash', 0, 0.45, 3); }
-    b.drum('shime', h > 0.5 ? 'XoxoXoxoXoxoXoxx' : 'X.x.X.xoX.x.X.xo', 0.45);
+    b.drum('shime', h > 0.5 ? 'XoxoXoxoXoxoXoxx' : h > 0.2 ? 'X.x.X.xoX.x.X.xo' : 'X...X...X...X.x.', 0.45);
     b.drum('odaiko', k % 4 === 3 ? 'X..X..X..X..X.X.' : 'X..x....X..x....', 0.75);
-    b.drum('taiko', k % 2 ? '....X..x..x.X.xx' : '....X.......X...', 0.5);
+    if (h > 0.2) b.drum('taiko', k % 2 ? '....X..x..x.X.xx' : '....X.......X...', 0.5);
     if (h > 0.3) b.drum('ka', '..x..x..x..x.x.x', 0.38);
     blades(b, root, part === 1 ? 0.36 : 0.52);
     b.riff('bass', [r, null, null, r, null, null, r, null], 0.5, 0.45, 0.62, [0, 3, 6], { cut: [1600, 500] }); b.play('sub', 0, r, 3.8, 0.28);
@@ -42,7 +42,7 @@ const kagerou: Track = {
       b.chord('ah', 0, [root + 12, root + 19 > 24 ? root + 7 : root + 19], 4, 0.3);
     }
     if (part === 2) { b.sing('strings', KAGEROU, k % 8, 36, 0.62, { attack: 0.03, release: 0.12 }); b.sing('horn', KAGEROU, k % 8, 12, 0.6, { cut: [1000, 3400] }); if (h > 0.5) b.sing('ah', KAGEROU, k % 8, 24, 0.5, { attack: 0.05 }); }
-    if (h > 0.7) b.riff('spic', [24, 25, 24, 20, 19, 20, 24, 25], 0.25, 0.16, 0.3, [0, 4, 8, 12]);
+    if (h > 0.7) frenzy(b, [0, 1, 7], h);
     if (k === 14) b.drum('taiko', 'x.x.x.x.xxxxXXXX', 0.6);
   },
 };
@@ -61,8 +61,8 @@ export function peal(b: Bar, c: readonly number[], volume: number) {
   fall.forEach((s, i) => b.play('chime', (i * b.beats) / 3, s, 0, volume * (i ? 0.65 : 1)));
 }
 const raijuna: Track = {
-  tempo: 172, meter: 3, tonic: 43, lift: (n) => (Math.floor(n / 64) % 2 ? 1 : 0), trim: 0, space: 'open', enter: 0, leave: 2, resume: 0,
-  band: ['chime', 'spic', 'strings', 'ah', 'oo', 'odaiko', 'taiko', 'boom', 'crash', 'bass', 'sub', 'horn', 'shime', 'rise', 'bonsho'],
+  tempo: 172, meter: 3, tonic: 43, lift: (n) => (Math.floor(n / 64) % 2 ? 1 : 0), trim: 6, battle: true, space: 'open', enter: 0, leave: 2, resume: 0,
+  band: ['chime', 'spic', 'strings', 'ah', 'oo', 'odaiko', 'taiko', 'boom', 'crash', 'bass', 'sub', 'horn', 'shime', 'rise', 'bonsho', 'ka'],
   write(b) {
     const k = b.n % 16, part = Math.floor(b.n / 16) % 4, h = b.heat, c = CHORD[RAIJUNA_CHORDS[k]], low = c[0] - 12, calm = part === 3 && h < 0.8;
     if (k === 0) { b.strike('boom', 0, 0.8); b.strike('crash', 0, 0.5); b.strike('bonsho', 0, 0.5, 43 - 60); }
@@ -71,11 +71,12 @@ const raijuna: Track = {
     for (const beat of [1, 2]) b.chord('spic', beat, c.map((s) => (s > 11 ? s : s + 12)), 0.4, 0.62);
     if (part !== 1 || k % 2 === 0) peal(b, c, calm ? 0.55 : 0.42);
     b.sing(calm ? 'oo' : 'ah', RAIJUNA, k, 12, part === 0 ? 0.62 : 0.55, { attack: 0.07, release: 0.3 });
+    if (h > 0.7) frenzy(b, c, h);
     if (part >= 1 && !calm) b.sing('strings', RAIJUNA, k, 24, 0.55, { attack: 0.06, release: 0.2 });
     if (part === 2) b.sing('horn', RAIJUNA, k, 0, 0.62, { cut: [800, 3000] });
     if (!calm) {
       // Two bars of three heard as three bars of two: the drums fight the dance.
-      b.drum('odaiko', k % 2 ? '..X...' : 'X...X.', 0.75); b.drum('shime', h > 0.45 ? 'XxxxxxXxxxxx' : 'X.x.x.', 0.36);
+      b.drum('odaiko', k % 2 ? '..X...' : 'X...X.', 0.75); if (h > 0.2) b.drum('shime', h > 0.45 ? 'XxxxxxXxxxxx' : 'X.x.x.', 0.36);
       if (k % 4 === 3) b.drum('taiko', 'ooxxxxXXXXXX', 0.6);
       if (k % 8 === 7) b.riseTo(0.5);
     } else if (k === 15) b.drum('taiko', 'ooxxxxXXXXXX', 0.6);
@@ -101,7 +102,7 @@ export function stomp(b: Bar, root: number, volume: number) {
   b.play('sub', 0, r + 12, 3.8, 0.45 * volume);
 }
 const goroth: Track = {
-  tempo: 66, meter: 4, tonic: 36, lift: (n) => (Math.floor(n / 24) % 2 ? 1 : 0), trim: 0, space: 'stone', enter: 0, leave: 2, resume: 0,
+  tempo: 66, meter: 4, tonic: 36, lift: (n) => (Math.floor(n / 24) % 2 ? 1 : 0), trim: 3.5, battle: true, space: 'stone', enter: 0, leave: 2, resume: 0,
   band: ['boom', 'odaiko', 'anvil', 'bass', 'sub', 'ah', 'horn', 'taiko', 'crash', 'strings', 'groan', 'drone', 'rise', 'shime', 'spic'],
   write(b) {
     const k = b.n % 8, part = Math.floor(b.n / 8) % 3, h = b.heat, c = CHORD[GOROTH_CHORDS[k]];
@@ -109,12 +110,13 @@ const goroth: Track = {
     stomp(b, c[0], 1);
     // Monks in the furnace. They sing low, and they do not breathe.
     b.sing('ah', GOROTH, k, 12, 0.85, { attack: 0.12, release: 0.5 }); b.sing('ah', GOROTH, k, 0, 0.6, { attack: 0.12, release: 0.5 });
-    b.chord('ah', 0, c.map((s) => s + 12), 4, part ? 0.5 : 0.32, { attack: 0.3 });
+    if (h > 0.2) b.chord('ah', 0, c.map((s) => s + 12), 4, part ? 0.5 : 0.32, { attack: 0.3 });
     if (part >= 1) b.sing('horn', GOROTH, k, 12, 0.72, { cut: [500, 2600], attack: 0.14 });
     if (part === 2) { b.sing('strings', GOROTH, k, 24, 0.55, { attack: 0.1 }); b.sing('ah', GOROTH, k, 24, 0.5, { attack: 0.1 }); }
     // Triplets against the hammer, as if the machine had started to run.
     if (h > 0.4) b.drum('taiko', k % 2 ? 'X.xx.xX.xXXX' : 'X.xx.xX.xx.x', 0.55);
     if (h > 0.65) { b.riff('spic', [c[0] + 12, c[0] + 12, c[2] + 12], 1 / 3, 0.25, 0.5, [0, 3, 6, 9]); b.drum('shime', 'x.xX.xx.xX.x', 0.34); }
+    if (h > 0.8) b.riff('strings', [c[0] + 24, c[1] + 24, c[2] + 24].map((s) => (s > 32 ? s - 12 : s)), 1 / 6, 0.15, 0.34, [0, 6, 12, 18], { attack: 0.01, release: 0.05 });
     if (k % 4 === 0) b.strike('crash', 0, 0.55, -5);
     if (k % 2 === 1 && b.chance(0.5)) b.strike('groan', 1, 0.6, 36 - 60);
     if (k === 7) b.riseTo(0.5);
@@ -135,7 +137,7 @@ export function clockwork(b: Bar, c: readonly number[], volume: number) {
   box.forEach((s, i) => b.play('box', i / 2, s > 33 ? s - 12 : s, 0, volume * ([0, 2, 4].includes(i) ? 1 : 0.6)));
 }
 const shiora: Track = {
-  tempo: 152, meter: 3.5, tonic: 47, lift: (n) => (Math.floor(n / 32) % 3) * -2, trim: 0, space: 'hall', enter: 0, leave: 2.2, resume: 0,
+  tempo: 152, meter: 3.5, tonic: 47, lift: (n) => (Math.floor(n / 32) % 3) * -2, trim: 5.5, battle: true, space: 'hall', enter: 0, leave: 2.2, resume: 0,
   band: ['box', 'oo', 'ah', 'glass', 'strings', 'spic', 'odaiko', 'taiko', 'boom', 'crash', 'sub', 'bass', 'chime', 'rise', 'ka', 'horn'],
   write(b) {
     const k = b.n % 8, part = Math.floor(b.n / 8) % 4, h = b.heat, c = CHORD[SHIORA_CHORDS[k]], low = c[0] - 12;
@@ -147,12 +149,12 @@ const shiora: Track = {
     // The conductor beats time: strict, small, merciless.
     b.drum('odaiko', 'X.x.X..', 0.62); b.drum('ka', h > 0.5 ? 'xoxoxox' : 'x.x.x..', 0.4);
     b.riff('spic', [c[0], c[2], c[1] + 12, c[2], c[0] + 12, c[1] + 12, c[2]].map((s) => (s > 14 ? s : s + 12)), 0.5, 0.3, 0.5, [0, 2, 4]);
-    b.riff('bass', [low, null, low, null, low, null, low + 12], 0.5, 0.42, 0.5, [0, 2, 4], { cut: [1300, 450] });
+    if (h > 0.2) b.riff('bass', [low, null, low, null, low, null, low + 12], 0.5, 0.42, 0.5, [0, 2, 4], { cut: [1300, 450] });
     b.chord('oo', 0, c.map((s) => s + 12), 3.5, 0.42, { attack: 0.2, release: 0.5 });
     if (part >= 2) b.sing('strings', SHIORA, k, 24, 0.55, { attack: 0.05, release: 0.2 });
     if (part === 3) { b.sing('chime', SHIORA, k, 12, 0.42, { hold: 0 }); b.sing('horn', SHIORA, k, 0, 0.5, { cut: [900, 2600] }); }
     if (h > 0.45) b.drum('taiko', k % 2 ? 'X..x..x.x.XxXx' : 'X..x..x.x...x.', 0.5);
-    if (h > 0.7) b.riff('strings', [c[0] + 24, c[1] + 24, c[2] + 24, c[1] + 24, c[0] + 24, c[1] + 24, c[2] + 24], 0.25, 0.2, 0.42, [0, 4, 8], { attack: 0.01, release: 0.05 });
+    if (h > 0.7) frenzy(b, c.map((s) => s - 12), h);
     if (k === 0) { b.strike('crash', 0, 0.5, 7); b.strike('boom', 0, 0.55); }
     if (k === 7) b.riseTo(0.4);
   },
@@ -180,8 +182,8 @@ export function gravity(b: Bar, root: number, volume: number) {
   b.chord('ah', 0, SIXTH.map((s) => s + root + 12), b.beats, 0.66 * volume, { attack: 0.5, release: 0.5, bend });
 }
 const nihil: Track = {
-  tempo: (n) => 84 * (1 + 0.09 * Math.sin(n * 0.7)), meter: 5, tonic: 38, trim: 0, space: 'hall', enter: 0, leave: 2.4, resume: 0,
-  band: ['sub', 'bass', 'koto', 'ah', 'oo', 'glass', 'strings', 'odaiko', 'taiko', 'boom', 'horn', 'shaku', 'groan', 'bonsho', 'crash', 'shime', 'rise'],
+  tempo: (n) => 84 * (1 + 0.09 * Math.sin(n * 0.7)), meter: 5, tonic: 38, trim: 5, battle: true, space: 'hall', enter: 0, leave: 2.4, resume: 0,
+  band: ['sub', 'bass', 'koto', 'ah', 'oo', 'glass', 'strings', 'odaiko', 'taiko', 'boom', 'horn', 'shaku', 'groan', 'bonsho', 'crash', 'shime', 'spic', 'ka'],
   write(b) {
     const k = b.n % 8, part = Math.floor(b.n / 8) % 3, h = b.heat, root = NIHIL_ROOTS[k], bend = tide(b.n);
     gravity(b, root, 1);
@@ -192,7 +194,7 @@ const nihil: Track = {
     b.drum('odaiko', k % 2 ? 'X.....X...' : 'X.....X..x', 0.8);
     if (h > 0.3) b.drum('taiko', k % 2 ? '..x..x..XX' : '..x..x..x.', 0.5);
     if (h > 0.55) { b.riff('spic', [0, 6, 10, 4, 6].map((s) => s + root + 24), 0.5, 0.3, 0.52, [0, 3, 6, 8], { bend: [0, -60] }); b.drum('shime', 'x.xxx.xxx.xxx.xxx.xx', 0.3); }
-    if (h > 0.75) b.play('strings', 0, root + 34, 5, 0.42, { swell: 0.9, bend: [0, 200] });
+    if (h > 0.75) { frenzy(b, [root, root + 4, root + 6], h); b.play('strings', 0, root + 34, 5, 0.42, { swell: 0.9, bend: [0, 200] }); }
     if (b.chance(0.4)) b.strike('groan', b.pick([0, 2]), 0.6, 38 - 60 + root);
     if (b.chance(0.4)) b.play('shaku', b.pick([1, 3]), 24 + root + b.pick([0, 6, 10]), 2, 0.4, { bend: [0, -500] });
     if (k % 4 === 3) { b.play('bonsho', 0, 0, 0, 0.45, { reverse: true }); b.strike('crash', 0, 0.4, 0, { reverse: true }); }
