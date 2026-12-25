@@ -116,7 +116,7 @@ export class Skin {
     const u = this.u, sun = ctx.sky.light;
     // Kept between two limits, so nobody drowns in a dark arena or burns out in a bright one.
     const fit = (v: number, low: number) => Math.min(1.1, Math.max(low, v * 1.5));
-    u.uLight.value.setRGB(fit(light.r, 0.46), fit(light.g, 0.43), fit(light.b, 0.48));
+    u.uLight.value.setRGB(fit(light.r, 0.62), fit(light.g, 0.58), fit(light.b, 0.64));
     u.uKey.value.copy(sun.position).sub(sun.target.position).normalize();
     u.uFlash.value = flash; u.uTime.value = ctx.time; u.uFloor.value = feet.y; u.uTall.value = tall;
   }

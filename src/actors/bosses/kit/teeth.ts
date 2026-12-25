@@ -22,7 +22,7 @@ export class Teeth {
       _d.set(Math.sin(a), 0, Math.cos(a));
       _q.setFromAxisAngle(_p.crossVectors(UP, _d).normalize(), -lean);
       _p.copy(c).addScaledVector(_d, radius); _p.y -= h * (1 - up) + 0.05;
-      const w = h ? Math.min(height * 0.42, ((radius * Math.PI * 2) / this.count) * 1.15) : 0;
+      const w = h ? Math.min(height * 0.34, ((radius * Math.PI * 2) / this.count) * 0.8) : 0;
       this.mesh.setMatrixAt(i, _m.compose(_p, _q, _s.set(w, h, w)));
     }
     this.mesh.instanceMatrix.needsUpdate = true;

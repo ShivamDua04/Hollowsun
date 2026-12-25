@@ -48,7 +48,7 @@ export class Shiora extends Boss {
   private hem: Cloth;
 
   constructor(ctx: Ctx, at: THREE.Vector3) {
-    super(ctx, 'shiora', at, { hp: 4700, radius: 0.4, height: 2.2, speed: 4, damage: 23, poise: 190 }, { width: 3, height: 3.6 });
+    super(ctx, 'shiora', at, { hp: 7400, radius: 0.4, height: 2.2, speed: 4, damage: 23, poise: 260 }, { width: 3, height: 3.6 });
     this.range = 5.5;
     this.makeRig(slender(2.2, { shoulders: 0.165, hips: 0.075 }));
     const { rig } = this;
@@ -430,9 +430,10 @@ export class Understudy extends Minion {
     if (this.sings && (this.hum -= dt) <= 0) {
       this.hum = 0.55; const at = v3(this.pos.x, this.pos.y + 1.95, this.pos.z);
       this.ctx.audio.sfx('bell', { at, pitch: 1 + Math.random() * 0.6 });
-      this.ctx.fx.burst(at, { color: ICE, count: 5, speed: 1.6, size: 0.09, gravity: -1.5, seconds: 1.1 });
+      this.ctx.fx.burst(at, { color: ICE, count: 9, speed: 1.6, size: 0.13, gravity: -1.5, seconds: 1.1 });
+      this.ctx.fx.ring(v3(this.pos.x, this.pos.y + 0.1, this.pos.z), { color: ICE, radius: 1.7, seconds: 0.5 });
     }
   }
   protected onDeath() { this.ctx.fx.burst(this.centre(), { color: 0xffffff, count: 26, speed: 6, size: 0.1, gravity: 8, seconds: 0.7 }); this.struck(this); }
 }
-const auraGeometry = new THREE.IcosahedronGeometry(0.05, 1), auraMaterial = new THREE.MeshBasicMaterial({ color: new THREE.Color(DEEP).multiplyScalar(3) });
+const auraGeometry = new THREE.IcosahedronGeometry(0.065, 1), auraMaterial = new THREE.MeshBasicMaterial({ color: new THREE.Color(DEEP).multiplyScalar(3) });

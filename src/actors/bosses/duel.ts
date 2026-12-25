@@ -105,6 +105,8 @@ export class Duel {
     boss.shot({ a: 1.3, d: boss.height * 1.6, h: 0.3 }, { a: 0.8, d: boss.height * 1.4, h: 0.35 }, 0.34, 40, 0.55);
     boss.play(boss.farewell());
     yield 0.33;
+    ctx.combat.freeze(7.5);
+    boss.place(1.15, Math.max(4, boss.height * 1.25));
     // The scene is written for six seconds, however many lines it has.
     boss.shot({ a: 0.55, d: boss.height * 1.35, h: 0.4 }, { a: 0.1, d: boss.height * 1.05, h: 0.5 }, 3.4, 44, 0.5);
     for (const [i, line] of lines.entries()) {
@@ -131,6 +133,7 @@ export class Duel {
 
   update(dt: number) {
     const { ctx, boss } = this;
+    if (!ctx.actors.list.includes(boss)) { this.end(); return; }
     if (this.state !== 'running') return;
     this.flow.tick(dt); this.wall.tick(dt);
     if (!this.barrier) return;

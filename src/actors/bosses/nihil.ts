@@ -63,7 +63,7 @@ export class Nihil extends Boss {
   private wide = 1; private crownLift = 0; private blink = 0; private lids: number[];
 
   constructor(ctx: Ctx, at: THREE.Vector3) {
-    super(ctx, 'nihil', at, { hp: 5700, radius: 0.55, height: 3.3, speed: 3.2, damage: 26, poise: 210 }, { width: 5, height: 6 });
+    super(ctx, 'nihil', at, { hp: 8800, radius: 0.55, height: 3.3, speed: 3.2, damage: 26, poise: 290 }, { width: 5, height: 6 });
     this.flying = true; this.hover = 0.35; this.range = 8;
     this.makeRig(NIHIL_BUILD); this.rig.breath = 0.35;
     const { rig } = this;
@@ -299,7 +299,7 @@ export class Nihil extends Boss {
   /** Down is taken away. Everyone rises; the floor goes dark except for a few islands; then down comes back. */
   private *flip(): Script {
     const p = this.ctx.player, c = this.target.pos.clone(), turn = Math.random() * TAU; this.steady = true;
-    this.rig.pose(LOFT, 0.5); this.ctx.audio.sfx('charge', { at: this.pos, pitch: 0.6 }); this.ctx.post.domain(0x5a20c0, 0.5);
+    this.rig.pose(LOFT, 0.5); this.glint(false); this.ctx.audio.sfx('charge', { at: this.pos, pitch: 0.6 }); this.ctx.post.domain(0x5a20c0, 0.5);
     const isles = [0, 1, 2].map((i) => { const at = v3(c.x + Math.sin(turn + i * 2.1) * (4 + i), 0, c.z + Math.cos(turn + i * 2.1) * (4 + i)); this.arena.clamp(at, 3.5); return this.zone(this.arena.ground(at), 2.8, 'safe', 0xe9dcff); });
     const dark = this.zone(this.arena.centre, this.arena.radius, 'void');
     try {
@@ -343,22 +343,22 @@ export class Nihil extends Boss {
   protected *ultimate(): Script {
     const { ctx, arena } = this, c = arena.centre, n = 6, name = this.title; this.warp(c.clone()); this.hover = 6;
     this.rig.pose(LOFT, 0.6); ctx.post.domain(0x3a0a90, 0.8); ctx.audio.sfx('domain', { at: this.pos }); this.title = { name: '', title: 'WHO AM I' };
-    const eyes = Array.from({ length: n }, (_, i) => { const g = new THREE.Group(), white = new THREE.Mesh(eyeGeometry, eyeWhite), iris = new THREE.Mesh(eyeGeometry, eyeIris), pupil = new THREE.Mesh(eyeGeometry, eyePupil); iris.scale.setScalar(0.46); iris.position.z = 0.28; pupil.scale.set(0.13, 0.3, 0.2); pupil.position.z = 0.46; g.add(white, iris, pupil); const a = (i / n) * TAU; g.position.set(c.x + Math.sin(a) * (arena.radius + 0.5), c.y + 4.4, c.z + Math.cos(a) * (arena.radius + 0.5)); g.lookAt(c.x, c.y + 1.2, c.z); this.stage.add(g); return { g, open: 0, want: 1, a }; });
+    const eyes = Array.from({ length: n }, (_, i) => { const g = new THREE.Group(), white = new THREE.Mesh(eyeGeometry, eyeWhite), iris = new THREE.Mesh(eyeGeometry, eyeIris), pupil = new THREE.Mesh(eyeGeometry, eyePupil); iris.scale.setScalar(0.46); iris.position.z = 0.6; pupil.scale.set(0.14, 0.32, 0.2); pupil.position.z = 0.93; g.add(white, iris, pupil); const a = (i / n) * TAU; g.position.set(c.x + Math.sin(a) * (arena.radius + 0.5), c.y + 4.4, c.z + Math.cos(a) * (arena.radius + 0.5)); g.lookAt(c.x, c.y + 1.2, c.z); this.stage.add(g); return { g, open: 0, want: 1, a }; });
     const wedge = new THREE.Mesh(new THREE.CircleGeometry(arena.radius, 72).rotateX(-Math.PI / 2), wedgeMaterial); wedge.position.set(c.x, c.y + 0.09, c.z); wedge.renderOrder = 1; this.stage.add(wedge);
     const lit = wedgeMaterial.uniforms, tick = (dt: number) => { this.halt(dt); lit.uTime.value = ctx.time; eyes.forEach((e, i) => { e.open += (e.want - e.open) * (1 - Math.exp(-9 * dt)); e.g.scale.set(3.4, Math.max(0.04, 2 * e.open), 1.6); lit.uOpen.value[i] = e.open; }); };
     try {
-      lit.uPower.value = 0; yield* over(1.2, (k, dt) => { lit.uPower.value = 0.3 * k; tick(dt); });
+      lit.uPower.value = 0; yield* over(1.2, (k, dt) => { lit.uPower.value = 0.5 * k; tick(dt); });
       let safe = Math.floor(Math.random() * n);
       const rounds = 5;
       for (let r = 0; r < rounds; r++) {
         // The next shut eye is never more than two slices away.
         safe = (safe + [1, n - 1, 2, n - 2][Math.floor(Math.random() * 4)]) % n;
         const time = 2.1 - r * 0.16; eyes.forEach((e, i) => { e.want = i === safe ? 0 : 1; }); ctx.audio.sfx('telegraph', { at: eyes[safe].g.position, pitch: 0.6 }); ctx.audio.sfx('whisper', { at: eyes[safe].g.position });
-        yield* over(time, (k, dt) => { lit.uPower.value = 0.3 + 0.5 * k * k; tick(dt); });
+        yield* over(time, (k, dt) => { lit.uPower.value = 0.5 + 0.6 * k * k; tick(dt); });
         const a = Math.atan2(this.target.pos.x - c.x, this.target.pos.z - c.z), slice = ((Math.round((a / TAU) * n) % n) + n) % n;
         lit.uPower.value = 2.4; ctx.audio.sfx('void', { at: c }); ctx.post.flash(VIOLET, 0.6, 0.25); ctx.cam.shake(0.6);
         if (slice !== safe) { this.target.takeDamage({ ...this.blow(1.35, { parry: false, push: 0, lift: 4 }, v3()), kind: 'rite' }); ctx.fx.explosion(v3(this.target.pos.x, this.target.pos.y + 1, this.target.pos.z), { color: VIOLET, radius: 2, seconds: 0.35 }); }
-        yield* over(0.4, (k, dt) => { lit.uPower.value = 2.4 - 2.1 * k; tick(dt); });
+        yield* over(0.4, (k, dt) => { lit.uPower.value = 2.4 - 1.9 * k; tick(dt); });
       }
       for (const e of eyes) e.want = 0;
       // Every hand he has.
