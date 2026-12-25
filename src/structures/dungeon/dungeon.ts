@@ -1,5 +1,4 @@
 import * as B from '../../blocks';
-import { hash3 } from '../../noise';
 import type { Brush, Turned } from '../brush';
 import { type Feature, MarkerList } from '../feature';
 import { SCORCH, STORM, TUNDRA, WASTE, BONES, SCAR } from '../grid';
@@ -104,7 +103,7 @@ function stairwell(b: Brush, plan: Plan, t: Theme) {
   T.fill(-3, bottom - 3, -3, 3, bottom - 3, 3, t.pit);
   T.fill(-3, bottom - 2, -3, 3, bottom - 1, 3, (x, y, z) => (Math.abs(x) + Math.abs(z) > 4 ? t.trim : y === bottom - 2 && t.id === 'foundry' ? B.EMBER_ROCK : pool));
   T.fill(-4, bottom - 4, -4, 4, bottom - 4, 4, t.floor);
-  for (let i = 0; i < 4; i++) { const [lx, , lz] = T.at(i & 1 ? 4 : -4, 0, i & 2 ? 4 : -4); if (hash3(lx, 1, lz) < 2) stoneLantern(b, lx, bottom, lz, t.lamp); }
+  for (let i = 0; i < 4; i++) { const [lx, , lz] = T.at(i & 1 ? 4 : -4, 0, i & 2 ? 4 : -4); stoneLantern(b, lx, bottom, lz, t.lamp); }
   // A great chain of lamps down the middle draws the eye into the dark.
   for (let y = top + 6; y > bottom + 9; y--) T.set(0, y, 0, (top - y) % 6 === 3 ? t.lamp : B.CHAIN);
 }
