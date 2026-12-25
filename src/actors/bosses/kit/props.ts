@@ -31,6 +31,47 @@ export class Threads {
 }
 const _c = new THREE.Color();
 
+/** Crystals that burst out of the ground, stand for a moment and sink back. One draw call for all of them. */
+export class Crystals {
+  readonly mesh: THREE.InstancedMesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  private live: { x: number; y: number; z: number; h: number; q: THREE.Quaternion; t: number; life: number }[] = [];
+  constructor(private count: number, color: number, core: number) {
+    this.mesh = new THREE.InstancedMesh(new THREE.ConeGeometry(0.24, 1, 5, 1).toNonIndexed().translate(0, 0.42, 0), new THREE.ShaderMaterial({
+      uniforms: { uColor: { value: new THREE.Color(color) }, uCore: { value: new THREE.Color(core) } },
+      vertexShader: 'varying vec3 vW; varying float vH; void main() { vH = position.y; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: /* glsl */ `
+        uniform vec3 uColor, uCore; varying vec3 vW; varying float vH;
+        void main() {
+          vec3 n = normalize(cross(dFdx(vW), dFdy(vW))), v = normalize(cameraPosition - vW);
+          float f = 1.0 - abs(dot(n, v)), side = 0.45 + 0.55 * clamp(n.y * 0.5 + n.x * 0.4 + 0.5, 0.0, 1.0);
+          gl_FragColor = vec4(uCore * side * (0.25 + 0.5 * vH) + uColor * (0.12 + f * f * 0.9 + smoothstep(0.55, 0.95, vH) * 0.5), 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+    }), count);
+    this.mesh.frustumCulled = false; this.mesh.castShadow = true; this.mesh.count = 0;
+  }
+  spawn(at: THREE.Vector3, height: number, seconds: number, lean = 0.35) {
+    if (this.live.length >= this.count) this.live.shift();
+    this.live.push({ x: at.x, y: at.y - 0.1, z: at.z, h: height, q: new THREE.Quaternion().setFromEuler(new THREE.Euler((Math.random() - 0.5) * lean * 2, Math.random() * 6, (Math.random() - 0.5) * lean * 2)), t: 0, life: seconds });
+  }
+  /** A clump of different sizes. */
+  clump(at: THREE.Vector3, radius: number, n: number, height: number, seconds: number) {
+    for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * radius; this.spawn(_p2.set(at.x + Math.sin(a) * r, at.y, at.z + Math.cos(a) * r), height * (1.15 - (r / Math.max(0.1, radius)) * 0.6) * (0.7 + Math.random() * 0.5), seconds); }
+  }
+  update(dt: number) {
+    this.live = this.live.filter((c) => (c.t += dt) < c.life);
+    this.live.forEach((c, i) => {
+      const up = Math.min(1, c.t / 0.08), down = Math.min(1, (c.life - c.t) / 0.25), k = up * (1 + 0.25 * Math.max(0, 1 - c.t / 0.2)) * down;
+      this.mesh.setMatrixAt(i, _m.compose(_p.set(c.x, c.y, c.z), c.q, _s.set(c.h * 0.55 * Math.min(1, k + 0.2), c.h * k, c.h * 0.55 * Math.min(1, k + 0.2))));
+    });
+    this.mesh.count = this.live.length; this.mesh.instanceMatrix.needsUpdate = true;
+  }
+  clear() { this.live.length = 0; this.mesh.count = 0; }
+  dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.mesh.dispose(); }
+}
+const _p2 = new THREE.Vector3();
+
 const NOISE = /* glsl */ `
 float h2(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
