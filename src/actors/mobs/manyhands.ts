@@ -12,7 +12,7 @@ type Limb = `w${Walk}` | `g${Side}` | `p${Side}`;
 type Bone = 'core' | 'bust' | 'neck' | 'head' | 'eye' | 'crown0' | 'crown1' | 'crown2' | 'crown3' | 'crown4' | 'crown5' | `${Limb}up` | `${Limb}low` | `${Limb}palm` | `${Limb}fin` | 'lidL' | 'lidR';
 const FLESH = 0x3a3040, INK = 0x15101c, PALE = 0xc9b8b4, EYE = 0xff3f8e;
 const WALK = [0, 1, 2, 3, 4, 5] as const;
-const UP = 1.35, LOW = 1.6, GUP = 1.45, GLOW = 1.5, PUP = 0.5, PLOW = 0.52;
+const UP = 1.6, LOW = 2.15, GUP = 1.45, GLOW = 1.5, PUP = 0.5, PLOW = 0.52;
 
 /** One hand: palm on `palm`, four jointed fingers on `fin`, thumb and an eye in the middle. */
 function hand(s: Sculpt<Bone>, limb: Limb, size: number, o: { eye?: boolean; mirror?: boolean; c?: number }) {
@@ -238,10 +238,10 @@ export class Manyhands extends DungeonBoss {
     for (const i of WALK) {
       const f = this.feet.feet[i].at, a = ((i + 0.5) / 6) * Math.PI * 2, x = Math.sin(a), z = Math.cos(a), lift = this.feet.feet[i].t < 1 ? 1 : 0;
       this.hand.copy(f); this.hand.y += (0.2 + lift * 0.15) * k;
-      this.pole.set(cos * x + sin * z, 1.5, -sin * x + cos * z);
+      this.pole.set(cos * x + sin * z, 2.2, -sin * x + cos * z);
       reach(m.b[`w${i}up`], m.b[`w${i}low`], UP, LOW, this.hand, this.pole);
       // Palms flat, fingers splayed outwards.
-      settle(m.b[`w${i}palm`], m.mesh, -Math.PI / 2 + 0.25 + lift * -0.7, a + Math.PI, 0); m.turn(`w${i}fin`, 0.12 + lift * 0.5, 0, 0);
+      settle(m.b[`w${i}palm`], m.mesh, -Math.PI / 2 + 0.25 + lift * 0.6, a, 0); m.turn(`w${i}fin`, 0.12 + lift * 0.5, 0, 0);
     }
     for (const [i, s] of (['L', 'R'] as const).entries()) {
       const g = this.grab[i], x = i ? 1 : -1;

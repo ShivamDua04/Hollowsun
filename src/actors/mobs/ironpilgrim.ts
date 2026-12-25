@@ -39,11 +39,11 @@ const print = () => blueprint('ironpilgrim', () => {
   s.pair('chest', 'chest', shell([0.42, 0.36, 0.42], [-0.6, 3.6], [-0.35, 1.3], 0.16, [6, 3]), { c: IRON, c2: RUST, at: [0.68, 0.86, 0] });
   s.pair('chest', 'chest', shell([0.36, 0.34, 0.36], [-0.4, 3.4], [-0.75, -0.2], 0.16, [6, 1]), { c: DARK, c2: IRON, at: [0.74, 0.8, 0] });
   for (const [x, l, z] of [[0.62, 0.42, 0.12], [0.82, 0.34, -0.06], [0.95, 0.26, 0.1]] as const) s.pair('chest', 'chest', taper(l, 0.045, 0.004, { sides: 4 }), { c: IRON, c2: BONE, at: [x, 1.12 - (x - 0.62) * 0.4, z], rot: [0.1, 0, -(x - 0.45) * 0.9] });
-  // Tall penitent's helm, welded shut, one thin cross of light.
+  // Tall penitent's helm, welded shut, one slit of light and three tears under it.
   s.add('neck', taper(0.3, 0.16, 0.13, { sides: 7 }), { c: DARK, at: [0, -0.1, 0] });
   s.add('head', loft([{ y: -0.16, rx: 0.17, rz: 0.2, z: -0.05 }, { y: 0.02, rx: 0.23, rz: 0.25, z: -0.02 }, { y: 0.3, rx: 0.22, rz: 0.24 }, { y: 0.72, rx: 0.145, rz: 0.16, z: 0.07 }, { y: 1.12, rx: 0.06, rz: 0.07, z: 0.2 }, { y: 1.34, rx: 0.004, z: 0.31 }], 8), { c: IRON, c2: DARK });
   s.add('head', taper(0.72, 0.03, 0.02, { sides: 4 }), { c: RUST, at: [0, -0.1, -0.265], rot: [0.19, 0, 0] });
-  s.add('head', box(0.34, 0.032, 0.05), { c: GHOST, glow: 2, at: [0, 0.16, -0.225] }); s.add('head', box(0.024, 0.3, 0.05), { c: GHOST, glow: 1.5, at: [0, 0.05, -0.252] });
+  s.add('head', box(0.34, 0.032, 0.05), { c: GHOST, glow: 2, at: [0, 0.16, -0.225] }); for (const [x, l] of [[-0.09, 0.13], [0, 0.2], [0.09, 0.13]] as const) s.add('head', taper(-l, 0.013, 0.003, { sides: 4 }), { c: GHOST, glow: 1.4, at: [x, 0.12, -0.262 + Math.abs(x) * 0.25] });
   for (let i = 0; i < 5; i++) s.pair('head', 'head', blob(0.022, 0.022, 0.022, { detail: 0 }), { c: BONE, at: [0.17 - i * 0.012, 0.3 + i * 0.14, -0.16 + i * 0.045] });
   s.add('head', tube([[-0.2, -0.06, -0.12], [0, -0.13, -0.27], [0.2, -0.06, -0.12]], 0.03, 4), { c: RUST });
   // Wheel of swords.
@@ -68,7 +68,7 @@ const print = () => blueprint('ironpilgrim', () => {
   s.pair('shinL', 'shinR', loft([{ y: -0.12, rx: 0.1 }, { y: 0.05, rx: 0.13 }, { y: 0.24, rx: 0.02, z: -0.05 }], 5), { c: IRON, c2: BONE, at: [0, 0.02, -0.14] });
   s.pair('footL', 'footR', loft([{ y: -0.12, rx: 0.17, rz: 0.3, z: -0.12 }, { y: 0.02, rx: 0.14, rz: 0.2, z: -0.05 }, { y: 0.12, rx: 0.1 }], 7), { c: DARK, c2: IRON });
   s.soft(['cape1', 'cape2', 'cape3'], sheet(1.0, 1.7, 2.75, { cols: 6, rows: 8, torn: 0.16, curve: 0.3, seed: 6 }), { c: 0x2b1519, c2: 0x0a070a });
-  s.add('tab', sheet(0.44, 0.36, 1.35, { cols: 3, rows: 5, torn: 0.2, seed: 4 }), { c: 0x3a171c, c2: 0x12090c }); s.add('tab', box(0.03, 0.44, 0.02), { c: GHOST, glow: 0.7, at: [0, -0.6, -0.03] }); s.add('tab', box(0.2, 0.03, 0.02), { c: GHOST, glow: 0.7, at: [0, -0.52, -0.03] });
+  s.add('tab', sheet(0.44, 0.36, 1.35, { cols: 3, rows: 5, torn: 0.2, seed: 4 }), { c: 0x3a171c, c2: 0x12090c }); s.add('tab', tube(Array.from({ length: 10 }, (_, i): V3 => [Math.sin((i / 10) * 6.6) * 0.11, -0.55 + Math.cos((i / 10) * 6.6) * 0.11, -0.03]), [0.022, 0.018, 0.012, 0.004, 0.004, 0.012, 0.018, 0.022], 4), { c: GHOST, glow: 0.8 });
   // Pilgrim's staff grown into a glaive, a votive lamp hung below the blade.
   s.add('staff', taper(4.1, 0.05, 0.05, { sides: 6 }), { c: RUST, c2: DARK, at: [0, -1.7, 0] });
   s.add('staff', tube([[0, 2.3, 0], [0, 2.75, -0.1], [0, 3.2, -0.06], [0, 3.75, 0.26]], [0.05, 0.22, 0.17, 0.004], 4, 0.16), { c: IRON, c2: 0xb9c2c8 });
