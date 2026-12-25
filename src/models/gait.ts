@@ -81,7 +81,8 @@ export class Gait {
       const c = this.crouch;
       out[P.hips + 1] -= 0.25 * c; out[P.hips + 2] += 0.05 * c; out[P.hipRot] += 0.24 * c; out[P.chest] += 0.42 * c; out[P.head] += 0.06 * c;
       out[P.footL + 2] -= 0.12 * c * calm; out[P.footR + 2] += 0.12 * c * calm; out[P.footR + 3] += 0.5 * c * calm;
-      out[P.handL] += 0.03 * c; out[P.handL + 1] += 0.2 * c; out[P.handL + 2] -= 0.22 * c;
+      const loose = c * (1 - this.alert);
+      out[P.handL] += 0.03 * loose; out[P.handL + 1] += 0.16 * loose; out[P.handL + 2] -= 0.16 * loose;
     }
     if (this.squash > 0.001 || this.squash < -0.001) {
       const s = Math.max(-0.04, Math.min(0.42, this.squash));

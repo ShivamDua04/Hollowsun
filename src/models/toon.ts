@@ -98,7 +98,7 @@ void main() {
   float shine = smoothstep(0.9, 0.96, dot(n, normalize(key + eye)));
   c += (base * 0.8 + 0.2) * uLight * shine * vFx.z;
   c += base * uLight * vFx.z * 0.55 * smoothstep(0.35, 0.95, abs(sin(dot(reflect(-eye, n), vec3(2.1, 5.3, 1.7)))));
-  float rim = smoothstep(0.6, 0.78, 1.0 - ndv) * (0.35 + 0.65 * up) * mix(0.25, 1.0, vColor.a);
+  float rim = smoothstep(0.7, 0.85, 1.0 - ndv) * (0.35 + 0.65 * up) * mix(0.25, 1.0, vColor.a) * (0.3 + 0.7 * smoothstep(-0.2, 0.6, dot(n, uSunDir)));
   c += uRim * rim * (0.1 + 0.42 * min(power, 1.4));
 
   c = mix(c, base * (1.6 + 1.2 * glow), glow);
