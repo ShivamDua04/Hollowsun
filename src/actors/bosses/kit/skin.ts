@@ -115,7 +115,7 @@ export class Skin {
   update(ctx: Ctx, light: THREE.Color, flash: number, feet: THREE.Vector3, tall: number) {
     const u = this.u, sun = ctx.sky.light;
     // A floor on the light keeps silhouettes readable in the darkest arena.
-    u.uLight.value.setRGB(Math.max(0.3, light.r * 1.5), Math.max(0.28, light.g * 1.5), Math.max(0.32, light.b * 1.5));
+    u.uLight.value.setRGB(Math.max(0.46, light.r * 1.5), Math.max(0.43, light.g * 1.5), Math.max(0.48, light.b * 1.5));
     u.uKey.value.copy(sun.position).sub(sun.target.position).normalize();
     u.uFlash.value = flash; u.uTime.value = ctx.time; u.uFloor.value = feet.y; u.uTall.value = tall;
   }
