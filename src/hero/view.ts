@@ -122,7 +122,7 @@ export class FirstPersonView {
   /** Clips are drawn to look good from behind. Here the hand is kept in front of the eye and the blade leans into the picture. */
   private frameUp(p: Pose, hand: number, quat: number) {
     p[hand] = THREE.MathUtils.clamp(p[hand] * 0.85, -0.4, 0.4);
-    p[hand + 1] = p[hand + 1] < -0.24 ? -0.24 + (p[hand + 1] + 0.24) * 0.3 : Math.min(0.04, p[hand + 1]);
+    p[hand + 1] = p[hand + 1] < -0.24 ? -0.24 + (p[hand + 1] + 0.24) * 0.16 : Math.min(0.04, p[hand + 1]);
     p[hand + 2] = p[hand + 2] > -0.46 ? -0.46 + (p[hand + 2] + 0.46) * 0.14 : p[hand + 2];
     _q.fromArray(p, quat);
     _v.set(0, 1, 0).applyQuaternion(_q);
