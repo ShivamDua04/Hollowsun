@@ -17,9 +17,9 @@ export function makeSanctuary(a: Anchor): Feature {
   m.add('npc', 'maren', -13, Y, 15, lookYaw(-13, 15, -4, 8));
   m.add('altar', undefined, -17, Y + 2, -14, 0);
   m.add('npc', 'brother-ash', -12, Y, -12, lookYaw(-12, -12, -4, -6));
-  m.add('shrine', undefined, 17, Y + 1, -12, Math.PI);
-  m.add('npc', 'iori', 21, Y, -9, lookYaw(21, -9, 0, 0));
-  m.add('npc', 'tomo', 18, Y, 18, lookYaw(18, 18, 8, 8));
+  m.add('shrine', undefined, 17, Y + 1, -15, 0);
+  m.add('npc', 'iori', 12, Y, -10, lookYaw(12, -10, 0, 0));
+  m.add('npc', 'tomo', 16, Y, 19, lookYaw(16, 19, 4, 12));
   m.add('lore', 'own-grave', GRAVE.x - 2, Y, GRAVE.z, Math.PI / 2);
   m.add('lore', 'lantern-tree', 0, Y, 9, 0);
   m.add('lore', 'the-ninety-nine', 9, Y, 54, Math.PI / 2);
@@ -71,9 +71,13 @@ function gates(b: Brush, Y: number) {
       // Gatehouse towers.
       T.fill(s * 5, -2, 32, s * 8, 9, 36, (x, y, z) => { const e = (Math.abs(x) === 5 || Math.abs(x) === 8) && (z === 32 || z === 36); return e ? B.CRIMSON_LOG : y < 3 ? B.BLACKSTONE_BRICKS : y === 6 ? B.PAPER_SCREEN : B.DARK_PLANKS; });
     }
-    T.fill(-4, 8, 33, 4, 9, 35, B.CRIMSON_LOG); T.fill(-1, 7, 34, 1, 7, 34, B.GILDED_BRICK);
-    roof(b.turned(...T.at(0, 0, 34), rot), 11, 5, 10);
-    for (const s of [-3, 3]) hangLantern(b, ...T.at(s, 8, 34), 2);
+    // The main gate stays open to the sky, so the tree is the first thing seen from the grave.
+    if (main) for (const s of [-1, 1]) roof(b.turned(...T.at(s * 7, 0, 34), 0), 3, 4, 10);
+    else {
+      T.fill(-4, 8, 33, 4, 9, 35, B.CRIMSON_LOG); T.fill(-1, 7, 34, 1, 7, 34, B.GILDED_BRICK);
+      roof(b.turned(...T.at(0, 0, 34), rot), 11, 5, 10);
+      for (const s of [-3, 3]) hangLantern(b, ...T.at(s, 8, 34), 2);
+    }
     torii(b.turned(...T.at(0, 0, 42), rot), main ? 7 : 5, main ? 14 : 10, main ? 1 : 0, { rope: true });
     for (const s of [-6, 6]) stoneLantern(b, ...T.at(s, 0, 38));
   }
