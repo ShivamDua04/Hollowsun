@@ -352,7 +352,7 @@ export interface PlayerStats {
   attack: number; rite: number; defense: number; speed: number;
   critChance: number; critDamage: number; dreadGain: number; lifesteal: number;
 }
-export interface SkillDef { id: string; name: string; description: string; max: number; cost: (rank: number) => number; needs?: string }
+export interface SkillDef { id: string; name: string; description: string; max: number; cost: (rank: number) => number; needs?: string; branch?: string; tier?: number }
 
 export interface RpgApi {
   readonly items: ReadonlyMap<ItemId, ItemDef>;
@@ -384,6 +384,19 @@ export interface RpgApi {
   /** Adds or upgrades an enchantment on a weapon slot. */
   enchant(slot: number, enchantId: string): boolean;
   enchantCost(slot: number, enchantId: string): number;
+  /** Materials for the next level of an enchantment. */
+  enchantNeeds(slot: number, enchantId: string): { id: ItemId; count: number }[];
+  /** How many different enchantments the weapon in a slot can hold. */
+  enchantSlots(slot: number): number;
+  /** Damage of the weapon in a slot, at its own level or another one for previews. */
+  weaponDamage(slot: number, level?: number): number;
+  /** Turns the stack in a slot into ash. */
+  salvage(slot: number): boolean;
+  salvageValue(slot: number): number;
+  /** Tidies the bag. */
+  sort(): void;
+  /** Drinks the best flask at hand. */
+  quickFlask(): boolean;
   upgradeWeapon(slot: number): boolean;
   upgradeCost(slot: number): { ash: number; needs: { id: ItemId; count: number }[] };
   rank(skill: string): number;

@@ -215,6 +215,7 @@ class Game {
   private place0() {
     const c = this.ctx, p = c.player;
     p.pos.y = c.world.topSolid(Math.floor(p.pos.x), Math.floor(p.pos.z)) + 1;
+    p.yaw = 0; p.pitch = 0; // out of the grave, towards the lantern tree
     this.spawnPoint.copy(p.pos);
     this.spawned = true;
   }
@@ -287,7 +288,7 @@ class Game {
       case 'KeyE': this.nearest()?.use(); break;
       case 'KeyV': c.cam.first = !c.cam.first; break;
       case 'KeyT': c.combat.toggleLock(); break;
-      case 'KeyZ': this.useHeld(); break;
+      case 'KeyZ': if (this.fighting) c.rpg.quickFlask(); else this.useHeld(); break;
       case 'Backquote': case 'F3': this.debugOn = !this.debugOn; if (!this.debugOn) c.ui.debug(null); break;
       case 'ShiftLeft': this.shiftAt = this.realTime; break;
       case 'Space':
