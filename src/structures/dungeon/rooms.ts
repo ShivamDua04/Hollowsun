@@ -18,7 +18,7 @@ export function populate(room: Room, t: Theme, m: MarkerList, r: R) {
   const deep = (far: number, side: number): [number, number] => [-fx * far + fz * side, -fz * far + fx * side];
   const lore = (lx: number, lz: number) => m.add('lore', `${t.id}-${1 + Math.floor(r() * 4)}`, x + lx, y, z + lz, face(x + lx, z + lz));
   switch (room.kind) {
-    case 'well': lore(...deep(6, 5)); return;
+    case 'well': lore(...deep(4, 0)); return;
     case 'combat': for (const [d, s] of [[2, -3], [2, 3], [6, 0], [-2, 0]]) enemy(any(), ...deep(d, s)); if (m.tier > 2) enemy(t.ranged, ...deep(7, 5)); return;
     case 'trap': for (const [d, s] of [[6, -6], [-6, 6]]) enemy('mawling', ...deep(d, s), -6); enemy(t.ranged, ...deep(0, 0)); return;
     case 'screens': enemy('stalker', -7, -7); enemy('stalker', 7, 7); enemy(any(), 7, -7); m.add('chest', 'cursed', x, y + 1, z, face(x, z)); return;
