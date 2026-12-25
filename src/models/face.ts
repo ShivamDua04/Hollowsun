@@ -96,7 +96,8 @@ function drawMask(look: HumanoidLook): Draw | null {
     case 'blank': return (x, glow) => {
       slits(x, glow, look, [[26, 122], [50, 110, 74, 118], [50, 130, 26, 122]]);
       if (glow) return;
-      shape(x, ink, [[150, 20], [142, 58], [154, 84], [146, 110], [160, 140], [152, 172]], 3.4);
+      shape(x, ink, [[150, 20], [142, 58], [154, 84], [146, 128], [162, 152], [150, 184], [160, 226]], 4.4);
+      shape(x, ink, [[162, 152], [186, 160], [200, 150]], 3); shape(x, ink, [[150, 184], [130, 194]], 3);
       shape(x, ink, [[154, 84], [178, 92], [190, 84]], 2.6); shape(x, ink, [[146, 110], [128, 124]], 2.2);
       shape(x, red, [[74, 134], [72, 160], [78, 190]], 7);
     };
@@ -118,6 +119,14 @@ function drawMask(look: HumanoidLook): Draw | null {
       shape(x, css(shade(look.primary, 0.7)), [[0, 140], [70, 154, 128, 136], [186, 154, 256, 140], [256, 246], [0, 246]]);
       shape(x, red, [[0, 140], [70, 154, 128, 136], [186, 154, 256, 140]], 4);
       for (let i = -3; i <= 3; i++) shape(x, 'rgba(0,0,0,0.65)', [[128 + i * 15, 178], [128 + i * 12, 206]], 5);
+    };
+    case 'veil': return (x, glow) => {
+      // Only the eyes show through the cloth, and a mark like a closed gate.
+      slits(x, glow, look, [[24, 122], [44, 104, 80, 108], [66, 132, 24, 122]]);
+      if (glow) return;
+      for (const [y, w] of [[34, 10], [54, 22], [74, 14]]) shape(x, red, [[128 - w, y], [128, y + 7, 128 + w, y]], 4);
+      shape(x, red, [[128, 20], [128, 92]], 3);
+      both(x, () => shape(x, red, [[52, 142], [54, 176, 44, 206]], 3));
     };
     default: return null;
   }

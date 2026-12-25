@@ -61,8 +61,21 @@ export function hair(t: Tailor) {
     const d = V(x * Math.cos(e), Math.sin(e), z * Math.cos(e)).multiplyScalar(len);
     lock(deg, y, [d.x * 0.55, d.y * 0.55 - c * len * 0.22, d.z * 0.55], [d.x, d.y + c * len, d.z], w, o);
   };
-  const cap = (nape: number, front = 0.158, open = 64) => {
-    s.loft(SKULL.filter((r) => r[0] >= 0.15).map((r) => skullRing(r, 0.011)).concat([{ ...skullRing(SKULL[3], 0.011), y: front }]).sort((a, b) => b.y - a.y), { p: t.hair, n: 18, cap: 'top' });
+  /** A lock over the forehead, given by where it passes the brow and ends, in face coordinates. */
+  const fringe = (deg: number, x0: number, x1: number, y1: number, w: number, p?: Paint) => {
+    const r = scalp(deg, 0.206).multiplyScalar(0.93), side = 1 - 0.32 * (x1 / 0.09) ** 2;
+    lock(deg, 0.206, [x0 - r.x, 0.03, -0.142 * side - r.z], [x1 - r.x, y1 - 0.206, -0.118 * side - r.z], w, { t: 0.014, seg: 6, belly: 0.5, p });
+  };
+  /** Fills the head with jittered rows of locks, swept back, so no two points agree. Rows are height, count, first angle, lift, length, width and strand. */
+  const rows = (list: [number, number, number, number, number, number, Chain][], tone: (y: number, a: number) => Paint | undefined = () => undefined, sweep = 46) => {
+    const j = (k: number) => (t.rand() - 0.5) * k;
+    for (const [y, n, from, up, len, w, c] of list) for (let i = 0; i < n; i++) {
+      const a = from + ((i + 0.5) / n) * (360 - from * 2) + j(16), away = a > 180 ? 1 : -1, back = 0.5 - 0.5 * Math.cos((a * Math.PI) / 180);
+      burst(a, y + j(0.008), up + j(20) - back * 6, len * (0.8 + back * 0.4 + j(0.36)), w, { c, turn: -away * (1 - back) * sweep + j(30), curl: up < -40 ? 0.1 : -0.3 + j(0.24), seg: 5, belly: 0.55, t: w * 0.6, p: tone(y, a) });
+    }
+  };
+  const cap = (nape: number, open = 64) => {
+    s.loft([...SKULL.filter((r) => r[0] > 0.18), [0.176, 0.085, -0.086, 0.094] as [number, number, number, number]].map((r) => skullRing(r, 0.01)), { p: t.hair, n: 18, cap: 'top' });
     const rings = SKULL.filter((r) => r[0] <= 0.15 && r[0] > nape).map((r) => skullRing(r, 0.011));
     rings.push({ ...rings[rings.length - 1], y: nape, rx: rings[rings.length - 1].rx * 0.86, rz: rings[rings.length - 1].rz * 0.9 });
     s.wrap(rings, { a0: open, a1: 360 - open, nu: 16, out: t.hair, inn: t.hair, thick: 0.02 });
@@ -72,50 +85,43 @@ export function hair(t: Tailor) {
     if (style === 'spiky') {
       cap(-0.01);
       const back = strand(180, 0.07, [0, -0.5, 1], 0.17, 2, 0.4), top = strand(170, 0.21, [0, 0.8, 0.6], 0.18, 2, 0.12, 260), left = strand(-60, 0.17, [-0.7, -0.7, -0.2], 0.17, 2, 0.35), right = strand(60, 0.17, [0.7, -0.7, -0.2], 0.17, 2, 0.35);
-      // Fringe: uneven points between and beside the eyes.
       const white = paint(0xe9e4ea), streak = !!look.chosen;
-      lock(-34, 0.196, [-0.02, 0.018, -0.05], [-0.022, -0.105, -0.034], 0.05, { t: 0.02 });
-      lock(-12, 0.202, [-0.012, 0.022, -0.055], [0.012, -0.122, -0.044], 0.046, { t: 0.02, p: streak ? white : undefined });
-      lock(8, 0.204, [0.01, 0.026, -0.055], [0.03, -0.088, -0.05], 0.05, { t: 0.02 });
-      lock(30, 0.198, [0.02, 0.02, -0.05], [0.03, -0.118, -0.03], 0.052, { t: 0.02 });
-      lock(-3, 0.21, [-0.03, 0.03, -0.045], [-0.05, -0.066, -0.05], 0.042, { t: 0.018, p: streak ? white : undefined });
-      lock(-56, 0.176, [-0.034, 0.0, -0.036], [-0.02, -0.158, -0.026], 0.05, { c: left, t: 0.024 });
-      lock(56, 0.176, [0.034, 0.0, -0.036], [0.022, -0.15, -0.028], 0.05, { c: right, t: 0.024 });
-      lock(-78, 0.15, [-0.03, -0.02, -0.01], [-0.016, -0.17, -0.012], 0.05, { c: left, t: 0.026 }); lock(78, 0.15, [0.03, -0.02, -0.01], [0.018, -0.165, -0.012], 0.05, { c: right, t: 0.026 });
-      // Crown: big swept points that make the silhouette.
-      for (const [a, y, u, l, w, turn] of [[-40, 0.205, 52, 0.15, 0.075, -20], [24, 0.21, 62, 0.14, 0.07, 30], [100, 0.2, 38, 0.17, 0.08, 18], [-104, 0.2, 40, 0.18, 0.082, -14], [160, 0.214, 50, 0.2, 0.085, 10], [-155, 0.212, 44, 0.21, 0.085, -8], [-80, 0.21, 66, 0.15, 0.07, -40], [70, 0.21, 58, 0.16, 0.07, 45]]) burst(a, y, u, l, w, { c: top, curl: -0.12, turn, p: streak && a === -40 ? white : undefined });
-      for (const [a, y, u, l] of [[95, 0.14, 6, 0.13], [-95, 0.14, 4, 0.14], [125, 0.13, 8, 0.17], [-125, 0.135, 10, 0.18], [150, 0.15, 14, 0.2], [-150, 0.15, 12, 0.2], [180, 0.16, 18, 0.22]]) burst(a, y, u, l, 0.08, { c: back, curl: -0.4 });
-      for (const [a, y, u, l] of [[110, 0.07, -34, 0.12], [-110, 0.07, -32, 0.12], [140, 0.05, -40, 0.15], [-140, 0.05, -38, 0.15], [165, 0.06, -34, 0.17], [-165, 0.06, -34, 0.16]]) burst(a, y, u, l, 0.07, { c: back, curl: -0.28 });
+      // Fringe: uneven points between and beside the eyes, thrown from a parting on the left.
+      for (const [a, x0, x1, y1, w] of [[-46, -0.082, -0.078, 0.07, 0.034], [-32, -0.062, -0.05, 0.098, 0.036], [-18, -0.042, -0.02, 0.062, 0.036], [-6, -0.012, 0.008, 0.1, 0.03], [8, 0.02, 0.034, 0.118, 0.032], [22, 0.05, 0.058, 0.078, 0.036], [36, 0.074, 0.076, 0.1, 0.034], [48, 0.09, 0.088, 0.05, 0.034]])
+        fringe(a, x0, x1, y1, w, streak && (a === -18 || a === -32) ? white : undefined);
+      for (const e of [1, -1]) for (const [a, y, l, o] of [[60, 0.176, -0.175, 0.03], [72, 0.16, -0.14, 0.036], [84, 0.15, -0.18, 0.022]]) lock(a * e, y, [o * 1.3 * e, 0.01, -0.03], [o * 0.7 * e, l, -0.026], 0.038, { c: e > 0 ? right : left, t: 0.022, seg: 5 });
+      rows([[0.222, 5, 0, 62, 0.12, 0.062, top], [0.206, 9, 0, 36, 0.15, 0.064, top], [0.182, 10, 56, 14, 0.155, 0.064, top], [0.146, 10, 70, -6, 0.15, 0.062, back], [0.1, 9, 84, -30, 0.15, 0.06, back], [0.05, 8, 96, -52, 0.15, 0.056, back]],
+        (y, a) => (streak && y > 0.2 && a > 318 && a < 352 ? white : undefined));
     } else if (style === 'wild') {
       cap(-0.02);
       const crest = strand(180, 0.2, [0, 0.35, 1], 0.36, 3, 0.35, 120), l = strand(-110, 0.1, [-0.7, -0.35, 0.6], 0.32, 3, 0.45, 100), r = strand(110, 0.1, [0.7, -0.35, 0.6], 0.32, 3, 0.45, 100), mane = strand(180, 0.05, [0, -0.8, 0.6], 0.42, 3, 0.55, 90);
-      for (const [a, x, len, w] of [[-38, -0.04, -0.1, 0.05], [-14, 0.02, -0.075, 0.044], [12, -0.024, -0.1, 0.046], [36, 0.036, -0.09, 0.05]]) lock(a, 0.2, [x * 0.6, 0.035, -0.06], [x, len, -0.05], w, { t: 0.02 });
+      for (const [a, x0, x1, y1, w] of [[-44, -0.08, -0.07, 0.06, 0.042], [-26, -0.05, -0.022, 0.08, 0.044], [-6, -0.004, 0.006, 0.05, 0.04], [16, 0.036, 0.034, 0.09, 0.044], [38, 0.072, 0.074, 0.056, 0.042]]) fringe(a, x0, x1, y1, w);
       for (const e of [1, -1]) { lock(64 * e, 0.17, [0.05 * e, 0, -0.03], [0.045 * e, -0.21, -0.02], 0.055, { t: 0.026, c: e > 0 ? r : l }); lock(84 * e, 0.14, [0.06 * e, -0.02, 0], [0.06 * e, -0.25, 0.01], 0.06, { t: 0.028, c: e > 0 ? r : l }); }
-      for (const [a, y, u, len] of [[-30, 0.21, 60, 0.2], [30, 0.21, 54, 0.22], [0, 0.215, 72, 0.21], [-75, 0.205, 46, 0.26], [75, 0.205, 44, 0.27], [-125, 0.21, 40, 0.34], [125, 0.21, 42, 0.33], [180, 0.215, 46, 0.36]]) burst(a, y, u, len, 0.1, { c: crest, curl: -0.18, turn: a === 0 ? 160 : 0, seg: 5 });
-      for (const e of [1, -1]) for (const [a, y, u, len] of [[92, 0.15, 10, 0.26], [118, 0.13, 2, 0.33], [108, 0.08, -26, 0.28], [140, 0.15, 16, 0.38]]) burst(a * e, y, u, len, 0.1, { c: e > 0 ? r : l, curl: -0.3, seg: 5 });
-      for (const [a, y, len] of [[180, 0.13, 0.46], [152, 0.08, 0.44], [-152, 0.08, 0.43], [172, 0.03, 0.5], [-165, 0.04, 0.42], [130, 0.03, 0.34], [-130, 0.03, 0.35]]) burst(a, y, -42, len, 0.1, { c: mane, curl: -0.12, seg: 6 });
+      rows([[0.222, 6, 0, 58, 0.19, 0.076, crest], [0.206, 10, 0, 34, 0.24, 0.08, crest], [0.18, 11, 54, 14, 0.27, 0.08, crest]]);
+      for (const e of [1, -1]) for (const [a, y, u, len] of [[84, 0.15, -10, 0.24], [100, 0.12, -24, 0.27], [116, 0.15, -4, 0.33], [104, 0.07, -46, 0.27], [126, 0.1, -20, 0.36], [138, 0.15, 4, 0.36]]) burst((a + e * 4) * e, y, u, len + e * 0.03, 0.08, { c: e > 0 ? r : l, curl: -0.22, seg: 6, belly: 0.45 });
+      for (const [a, y, len, u] of [[180, 0.14, 0.48, -30], [156, 0.11, 0.46, -36], [-158, 0.11, 0.42, -34], [172, 0.05, 0.52, -52], [-168, 0.06, 0.45, -50], [142, 0.05, 0.42, -52], [-140, 0.04, 0.44, -54], [122, 0.03, 0.34, -58], [-122, 0.03, 0.36, -58], [186, 0.02, 0.4, -62]]) burst(a, y, u, len, 0.088, { c: mane, curl: -0.1, seg: 6, belly: 0.45 });
     } else if (style === 'long') {
       cap(-0.03);
       const L = strand(-140, 0.05, [-0.12, -1, 0.08], 0.62, 4, 0.8, 80), M = strand(180, 0.05, [0, -1, 0.1], 0.66, 4, 0.8, 80), R = strand(140, 0.05, [0.12, -1, 0.08], 0.62, 4, 0.8, 80);
       const sl = strand(-72, 0.13, [-0.06, -1, -0.02], 0.4, 3, 0.7, 100), sr = strand(72, 0.13, [0.06, -1, -0.02], 0.4, 3, 0.7, 100);
-      for (let i = 0; i < 7; i++) { const a = -39 + i * 13; lock(a, 0.2, [a * 0.0006, 0.018, -0.052], [a * 0.0004, -0.09 - (i % 2) * 0.014, -0.038], 0.042, { t: 0.016 }); }
+      for (let i = 0; i < 8; i++) { const x = -0.077 + i * 0.022; fringe(x * 520, x, x * 1.02, 0.108 - (i % 2) * 0.012, 0.036); }
       for (const e of [1, -1]) { lock(62 * e, 0.17, [0.03 * e, -0.08, -0.04], [0.034 * e, -0.46, -0.03], 0.056, { c: e > 0 ? sr : sl, t: 0.026, seg: 7, start: 0.12, belly: 0.1 }); lock(80 * e, 0.16, [0.04 * e, -0.1, 0], [0.05 * e, -0.5, 0.01], 0.06, { c: e > 0 ? sr : sl, t: 0.03, seg: 7, start: 0.12, belly: 0.1 }); }
       for (const [a, len, c] of [[104, 0.66, R], [124, 0.74, R], [146, 0.78, R], [168, 0.82, M], [-168, 0.8, M], [-146, 0.78, L], [-124, 0.74, L], [-104, 0.67, L]] as [number, number, Chain][]) { const x = Math.sin(a * Math.PI / 180); lock(a, 0.15, [x * 0.05, -0.1, 0.05], [x * 0.075, -len, 0.06], 0.092, { c, t: 0.05, seg: 9, start: 0.16, belly: 0.05 }); }
     } else if (style === 'ponytail') {
       cap(-0.03);
       const tail = strand(180, 0.19, [0, -0.35, 1], 0.6, 5, 0.75, 90);
-      for (const [a, x, y] of [[-30, -0.032, -0.1], [-8, -0.03, -0.075], [14, 0.036, -0.095], [34, 0.03, -0.12]]) lock(a, 0.2, [x * 0.7, 0.026, -0.055], [x, y, -0.04], 0.048, { t: 0.018 });
+      for (const [a, x0, x1, y1] of [[-40, -0.074, -0.084, 0.07], [-22, -0.046, -0.058, 0.1], [-8, -0.022, -0.034, 0.12], [12, 0.034, 0.05, 0.106], [30, 0.066, 0.076, 0.084], [44, 0.084, 0.09, 0.056]]) fringe(a, x0, x1, y1, 0.04);
       for (const e of [1, -1]) lock(66 * e, 0.17, [0.032 * e, -0.02, -0.04], [0.022 * e, -0.21, -0.035], 0.044, { t: 0.02 });
       s.at([0, 0.2, 0.1], [-62, 0, 0], () => s.torus(0.026, 0.011, t.trim, { n: 10 }));
       for (const [x, up, len, w] of [[0, 0.09, 0.62, 0.09], [0.04, 0.07, 0.54, 0.075], [-0.04, 0.075, 0.56, 0.075], [0.02, 0.12, 0.46, 0.07], [-0.022, 0.03, 0.5, 0.07]]) lock(180, 0.195, [x, up, 0.13], [x * 2.2, -0.12 - len * 0.35, len * 0.86], w, { c: tail, t: w * 0.6, seg: 8, start: 0.08, belly: 0.5 });
-      for (const [a, u] of [[150, 30], [-150, 26], [120, 48], [-120, 46]]) burst(a, 0.2, u, 0.09, 0.05, {});
+      for (const [a, u] of [[166, 8], [-160, 4], [140, -6]]) burst(a, 0.19, u, 0.1, 0.045, {});
     } else if (style === 'bob') {
       cap(-0.045);
       const l = strand(-90, 0.1, [-0.2, -1, 0], 0.16, 2, 0.5), r = strand(90, 0.1, [0.2, -1, 0], 0.16, 2, 0.5), b = strand(180, 0.08, [0, -1, 0.15], 0.16, 2, 0.5);
-      for (let i = 0; i < 8; i++) { const a = -42 + i * 12; lock(a, 0.202, [a * 0.0004, 0.016, -0.05], [a * 0.0003, -0.084, -0.034], 0.042, { t: 0.016, belly: 0.6 }); }
+      for (let i = 0; i < 8; i++) { const x = -0.077 + i * 0.022; fringe(x * 520, x, x * 1.02, 0.112 - (i % 3 === 1 ? 0.008 : 0), 0.038); }
       for (let i = 0; i < 13; i++) { const a = 60 + i * 20, c = a < 130 ? r : a > 230 ? l : b, x = Math.sin(a * Math.PI / 180), z = -Math.cos(a * Math.PI / 180); lock(a, 0.16, [x * 0.055, -0.06, z * 0.055], [x * 0.012, -0.235 + (a < 75 || a > 285 ? -0.03 : 0), z * 0.012 - 0.006], 0.07, { c, t: 0.035, seg: 6, belly: 0.75 }); }
     } else if (style === 'hood') {
-      for (const [a, x] of [[-26, -0.03], [-4, 0.014], [20, 0.034]]) lock(a, 0.19, [x, 0.01, -0.03], [x, -0.1, -0.02], 0.045, { t: 0.018 });
+      for (const [a, x0, x1, y1] of [[-34, -0.06, -0.06, 0.08], [-12, -0.026, -0.012, 0.1], [14, 0.03, 0.042, 0.07], [36, 0.07, 0.076, 0.1]]) fringe(a, x0, x1, y1, 0.04);
     }
   });
   if (style === 'hood') hood(t);
@@ -125,16 +131,16 @@ function hood(t: Tailor) {
   const cloth: Paint = t.main, dark: Paint = { ...t.mainDark, ao: 0.35 };
   t.s.on(B.head, () => {
     const rings: Ring[] = [
-      { y: 0.262, rx: 0.03, rz: 0.04, z: 0.055, tilt: 24 }, { y: 0.25, rx: 0.085, rz: 0.115, z: 0.012, tilt: 16 }, { y: 0.19, rx: 0.12, rz: 0.142, z: 0.006, tilt: 8 },
+      { y: 0.272, rx: 0.012, rz: 0.03, z: 0.07, tilt: 14 }, { y: 0.262, rx: 0.062, rz: 0.112, z: 0.01, tilt: 10 }, { y: 0.222, rx: 0.105, rz: 0.15, z: -0.006, tilt: 6 }, { y: 0.17, rx: 0.125, rz: 0.158, z: -0.004, tilt: 3 },
       { y: 0.1, rx: 0.132, rz: 0.15, z: 0.012 }, { y: 0.0, rx: 0.125, rz: 0.135, z: 0.02 }, { y: -0.07, rx: 0.115, rz: 0.11, z: 0.016 }, { y: -0.12, rx: 0.15, rz: 0.12, z: 0.012 },
     ];
-    t.s.wrap(rings, { a0: 33, a1: 327, nu: 22, out: cloth, inn: dark, thick: 0.014, trim: t.trim, w: (_a, v) => (v > 4 ? [[B.head, 0.35], [B.chest, 0.65]] : v > 3 ? [[B.head, 0.8], [B.chest, 0.2]] : [[B.head, 1]]) });
-    // The peak that shadows the brow.
-    t.s.spike([0, 0.262, 0.02], [0, 0.288, -0.09], [0, 0.205, -0.172], { w: 0.19, t: 0.03, p: cloth, seg: 4, blunt: 0.12 });
+    t.s.wrap(rings, { a0: 33, a1: 327, nu: 22, out: cloth, inn: dark, thick: 0.014, trim: t.trim, w: (_a, v) => (v > 5 ? [[B.head, 0.35], [B.chest, 0.65]] : v > 4 ? [[B.head, 0.8], [B.chest, 0.2]] : [[B.head, 1]]) });
   });
 }
 function headband(t: Tailor) {
-  t.s.on(B.head, () => t.s.wrap([{ ...skullRing(SKULL[3], 0.004), y: 0.128 }, { ...skullRing(SKULL[4], 0.006), y: 0.076 }], { a0: 0, a1: 360, nu: 25, out: paint(shade(t.look.accent, 0.8)), inn: t.trimDark }));
+  // Eyes without a glow are blind and bound.
+  const y = t.look.eyeGlow ? 0.17 : 0.112;
+  t.s.on(B.head, () => t.s.wrap([{ ...skullRing(SKULL[4], y > 0.15 ? 0 : 0.006), y }, { ...skullRing(SKULL[4], 0.006), y: y - 0.042 }], { a0: 0, a1: 360, nu: 25, out: paint(shade(t.look.accent, 0.8)), inn: t.trimDark }));
 }
 
 export function mask(t: Tailor) {

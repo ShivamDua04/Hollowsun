@@ -1,5 +1,5 @@
 import { BONE as B, DIM as D } from './skeleton';
-import { paint, type Ring } from './sculpt';
+import { paint, type Paint, type Ring } from './sculpt';
 import { shade } from './face';
 import { V, type Tailor } from './parts';
 
@@ -39,9 +39,9 @@ const skirtRings = (t: Tailor, o: SkirtShape): Ring[] => [0, 0.33, 0.66, 1].map(
 
 export function coat(t: Tailor) {
   const { s, look } = t, hero = !!look.chosen, k = t.bulk;
-  t.torso(hero ? t.skin : t.second);
-  if (hero) ribcage(t);
   const trousers = paint(shade(look.secondary, 0.8));
+  t.torso(hero ? t.skin : t.second, trousers);
+  if (hero) ribcage(t);
   t.legs(trousers, 1.06);
   for (const e of [1, -1]) { t.boot(e, t.leather, { strap: paint(0x3d2b2a) }); }
   const open = hero ? 27 : 20;
@@ -75,7 +75,7 @@ export function coat(t: Tailor) {
         t.tube([[0.985, 0.066 * k], [0.98, 0.073 * k], [0.93, 0.078 * k], [0.925, 0.068 * k]], x, t.trim);
         t.tube([[1.2, 0.058 * k], [1.185, 0.059 * k]], x, t.leather, { n: 12 });
       });
-      t.arm(e, t.skin, [[0.95, 0.036], [0.87, 0.028], [0.85, 0.022]]);
+      t.arm(e, t.leather, [[0.95, 0.034], [0.87, 0.03], [0.85, 0.026]]);
       t.hand(e, t.leather, { knuckles: t.iron });
     }
     t.shoulder(e, (x) => {
@@ -84,6 +84,17 @@ export function coat(t: Tailor) {
     });
   }
   if (hero) {
+    // The eaten sun, burnt into the back: the first thing you see in third person.
+    s.ink = 0.35;
+    s.on(B.chest, () => s.at([0, 0.085, 0.1285], [0, 0, 0], () => {
+      const mark = paint(0xd11226, { glow: 0.55 });
+      s.torus(0.082, 0.0075, mark, { from: 118, to: 430, n: 26, m: 4, flatten: 0.6 });
+      for (const [a, l, w] of [[20, 0.05, 0.016], [48, 0.03, 0.012], [75, 0.066, 0.018], [150, 0.04, 0.014], [182, 0.06, 0.017], [212, 0.034, 0.012], [246, 0.075, 0.019], [276, 0.036, 0.013], [312, 0.055, 0.016], [344, 0.03, 0.012]]) {
+        const r = (a * Math.PI) / 180, x = Math.cos(r), y = Math.sin(r);
+        s.spike([x * 0.084, y * 0.084, 0], [x * (0.084 + l * 0.5), y * (0.084 + l * 0.5), 0.002], [x * (0.084 + l), y * (0.084 + l), -Math.abs(x) * 0.012], { w, t: 0.006, p: mark, seg: 3, side: [y, -x, 0], belly: 0 });
+      }
+    }));
+    s.ink = 1;
     // Baldric across the chest.
     s.skin(t.torsoW, () => s.loft([{ y: 1.262, rx: 0.178, rz: 0.126 }, { y: 1.256, rx: 0.18, rz: 0.128 }, { y: 1.232, rx: 0.18, rz: 0.128 }, { y: 1.226, rx: 0.178, rz: 0.126 }].map((r) => ({ ...r, rx: r.rx * 1.02, sq: 2.5, x: 0, tilt: 0 })), { p: t.leather, n: 22, cap: 'none' }));
   }
@@ -96,10 +107,13 @@ function ribcage(t: Tailor) {
     const z = -0.108;
     s.at([0, 0.09, z + 0.004], [0, 0, 0], () => s.ball([0, 0, 0], 0.036, 0.052, 0.012, black, 10, 6));
     // Broken edges and cracks running out from the wound.
-    for (const [a, l] of [[20, 0.06], [70, 0.045], [118, 0.06], [165, 0.04], [205, 0.06], [250, 0.05], [300, 0.055], [340, 0.04]]) {
-      const r = (a * Math.PI) / 180, x = Math.sin(r), y = Math.cos(r), bend = (a % 3 - 1) * 0.012, curve = (d: number) => z + 0.0005 + d * d * 2.2;
-      s.spike([x * 0.03, 0.09 + y * 0.046, curve(0.03 * x) - 0.003], [x * (0.03 + l * 0.5) + bend, 0.09 + y * (0.046 + l * 0.5), curve((0.03 + l * 0.5) * x) - 0.003], [x * (0.03 + l), 0.09 + y * (0.046 + l), curve((0.03 + l) * x) - 0.001], { w: 0.011, t: 0.006, p: ember, seg: 3, side: [y, -x, 0] });
+    s.ink = 0;
+    for (let i = 0; i < 11; i++) { const r = i * 0.5712 + 0.3, l = [0.03, 0.016, 0.024][i % 3]; s.spike([Math.sin(r) * 0.026, 0.09 + Math.cos(r) * 0.04, z - 0.004], [Math.sin(r) * 0.036, 0.09 + Math.cos(r) * 0.056, z - 0.003], [Math.sin(r) * (0.036 + l * 0.6), 0.09 + Math.cos(r) * (0.052 + l), z + 0.002], { w: 0.022, t: 0.006, p: black, seg: 3, side: [Math.cos(r), -Math.sin(r), 0], belly: 0 }); }
+    for (const [a, l] of [[12, 0.085], [58, 0.05], [104, 0.075], [150, 0.045], [196, 0.09], [236, 0.055], [283, 0.07], [322, 0.05]]) {
+      const r = (a * Math.PI) / 180, x = Math.sin(r), y = Math.cos(r), bend = ((a % 5) - 2) * 0.009, curve = (d: number) => z + 0.0005 + d * d * 2.2;
+      s.spike([x * 0.03, 0.09 + y * 0.046, curve(0.03 * x) - 0.003], [x * (0.03 + l * 0.5) + bend, 0.09 + y * (0.046 + l * 0.5), curve((0.03 + l * 0.5) * x) - 0.003], [x * (0.03 + l), 0.09 + y * (0.046 + l), curve((0.03 + l) * x) - 0.001], { w: 0.0065, t: 0.004, p: ember, seg: 3, side: [y, -x, 0] });
     }
+    s.ink = 1;
   });
   t.s.skin(t.torsoW, () => { for (let i = 0; i < 6; i++) t.s.loft([{ y: 1.165 - i * 0.022, rx: 0.121 - i * 0.0015, rz: 0.089 - i * 0.001, tilt: (i % 3 - 1) * 5, sq: 2.4 }, { y: 1.139 - i * 0.022, rx: 0.123 - i * 0.0015, rz: 0.091 - i * 0.001, tilt: (i % 3 - 1) * 5, sq: 2.4 }], { p: i % 3 === 1 ? paint(0x968a7a) : t.wrapping, n: 16 }); });
 }
@@ -110,7 +124,7 @@ function crossed(t: Tailor, p = t.trim, under = paint(0xd9d0c6)) {
   t.s.skin(t.torsoW, () => {
     for (const [e, q, off] of [[1, under, 0.0], [-1, under, 0.002], [1, p, 0.006], [-1, p, 0.011]] as const) {
       const shift = q === under ? 0.014 : 0, w = 0.032;
-      const rows = [[1.488, 0.056, 0.03], [1.468, 0.06, -0.042], [1.42, 0.054, -0.086], [1.34, 0.028, -0.108 - bust], [1.24, -0.018, -0.112 - bust], [1.12, -0.062, -0.09]].map(([y, x, z]) => {
+      const rows = [[1.488, 0.056, 0.03], [1.468, 0.06, -0.042], [1.42, 0.054, -0.086], [1.34, 0.028, -0.108 - bust], [1.24, -0.018, -0.112 - bust], [1.12, -0.062, -0.09]].slice(0, e > 0 ? 4 : 6).map(([y, x, z]) => {
         const a = V((x - shift - w * 0.4) * k * e, y, (z - off - 0.004) * k), b = V((x - shift + w * 0.7) * k * e, y - 0.004, (z - off + 0.002) * k);
         return e > 0 ? [a, b] : [b, a];
       });
@@ -127,7 +141,7 @@ function wideSleeves(t: Tailor, o: { drop: number; hands?: 'skin' | 'wrap' }) {
     t.hand(e, o.hands === 'wrap' ? t.wrapping : t.skin);
   }
 }
-function closedSkirt(t: Tailor, o: SkirtShape & { pleats?: boolean; torn?: number; a0?: number; soft?: number; under?: boolean }) {
+function closedSkirt(t: Tailor, o: SkirtShape & { pleats?: boolean; torn?: number; a0?: number; soft?: number; under?: Paint }) {
   const rings = skirtRings(t, o), a0 = o.a0 ?? 0, base = [24, 68, 112, 156], angles = [...base, ...base.map((a) => 360 - a).reverse()], nu = 33;
   const st = t.strands(B.hips, angles, rings, { soft: o.soft ?? 0.55, k: 90, drag: 0.6, skirt: true }), n = angles.length;
   const hang = (a: number, v: number) => {
@@ -137,12 +151,13 @@ function closedSkirt(t: Tailor, o: SkirtShape & { pleats?: boolean; torn?: numbe
     return t.hang({ angles: [0, 1], chains: [st.chains[n - 1], st.chains[0]] }, Math.min(0.999, f), v);
   };
   t.s.skin(t.torsoW, () => t.s.wrap(rings, { a0, a1: 360 - a0, nu, out: t.main, inn: t.trimDark, trim: o.torn ? undefined : t.trim, thick: 0.01, hem: o.torn ? t.torn(nu, o.torn) : undefined, w: hang }));
+  if (o.under) t.s.skin(t.torsoW, () => t.s.wrap(rings.map((r, i) => ({ ...r, y: r.y - i * 0.022, rx: r.rx - 0.012 - i * 0.004, rz: r.rz - 0.012 - i * 0.004 })), { a0: 0, a1: 360, nu, out: o.under!, inn: t.trimDark, trim: paint(0xe6e0e4), thick: 0.006, w: hang }));
   if (o.pleats) t.s.skin(t.torsoW, () => { for (let a = 12; a < 360; a += 24) t.s.wrap(rings.map((r) => ({ ...r, rx: r.rx + 0.004, rz: r.rz + 0.004 })), { a0: a - 2.4, a1: a + 2.4, nu: 2, out: t.mainDark, inn: t.mainDark, thick: 0.004, w: hang }); });
 }
 
 export function robe(t: Tailor) {
   const { s } = t;
-  t.torso(t.main); t.legs(t.secondDark);
+  t.torso(t.main); t.legs(t.secondDark, 1, 0.6);
   for (const e of [1, -1]) t.foot(e, t.leather, paint(0x140e10));
   crossed(t, t.trim);
   wideSleeves(t, { drop: 0.3 });
@@ -157,7 +172,7 @@ export function robe(t: Tailor) {
 
 export function kimono(t: Tailor) {
   const { s } = t;
-  t.torso(t.main); t.legs(t.second, 1.1);
+  t.torso(t.main); t.legs(t.second, 1, 0.6);
   crossed(t);
   wideSleeves(t, { drop: 0.36, hands: 'wrap' });
   for (const e of [1, -1]) {
@@ -206,7 +221,7 @@ export function armor(t: Tailor) {
   t.torso(under); t.legs(under, 1.04);
   s.skin(t.torsoW, () => {
     // Faceted breastplate with a keel, then waist lames.
-    s.loft([{ y: 1.475, rx: 0.1, rz: 0.078 }, { y: 1.44, rx: 0.168, rz: 0.116 }, { y: 1.36, rx: 0.184, rz: 0.138 }, { y: 1.27, rx: 0.17, rz: 0.14 }, { y: 1.18, rx: 0.14, rz: 0.115 }].map((r) => ({ ...r, rx: r.rx * k, rz: r.rz * k, sq: 2.1 })), { p: plate, n: 12, flat: true });
+    s.loft([{ y: 1.475, rx: 0.1, rz: 0.078 }, { y: 1.44, rx: 0.168, rz: 0.116 }, { y: 1.36, rx: 0.184, rz: 0.138 }, { y: 1.27, rx: 0.17, rz: 0.14 }, { y: 1.18, rx: 0.14, rz: 0.115 }].map((r) => ({ ...r, rx: r.rx * k, rz: r.rz * k, sq: 2.3 })), { p: plate, n: 18 });
     s.spike([0, 1.45, -0.118 * k], [0, 1.32, -0.18 * k], [0, 1.17, -0.118 * k], { w: 0.045, t: 0.05, p: gold, seg: 5, blunt: 0.3, belly: 0 });
     for (let i = 0; i < 3; i++) s.loft([{ y: 1.18 - i * 0.045, rx: 0.136 - i * -0.004, rz: 0.108 }, { y: 1.135 - i * 0.045, rx: 0.146 + i * 0.004, rz: 0.116 }].map((r) => ({ ...r, rx: r.rx * k, rz: r.rz * k })), { p: i % 2 ? plate : t.mainDark, n: 12, flat: true });
     s.wrap([{ y: 1.565, rx: 0.098, rz: 0.098, z: 0.01 }, { y: 1.5, rx: 0.084, rz: 0.08, z: 0.012 }, { y: 1.46, rx: 0.12, rz: 0.1, z: 0.01 }], { a0: 22, a1: 338, nu: 13, out: plate, inn: dark, trim: gold, thick: 0.012 });
@@ -242,7 +257,7 @@ export function armor(t: Tailor) {
 
 export function dress(t: Tailor) {
   const { s, look } = t, k = t.bulk, lace = paint(0xe6e0e4), gold = paint(look.accent, { metal: 0.7 });
-  t.torso(t.main); t.legs(paint(shade(look.secondary, 0.5)), 0.98);
+  t.torso(t.main); t.legs(paint(0x1d1820), 0.98, 0.75);
   for (const e of [1, -1]) { t.boot(e, paint(0x17121a), { top: 0.5, heel: 0.06, strap: gold }); }
   // Tight bodice, lace front, high collar.
   s.skin(t.torsoW, () => {
@@ -259,18 +274,16 @@ export function dress(t: Tailor) {
     t.hand(e, paint(0x17121a));
   }
   t.belt(1.03, 0.028, gold, { r: 0.126 });
-  closedSkirt(t, { top: 1.02, hem: 0.16, flare: 0.3, rx: 0.13, rz: 0.108, a0: 26, soft: 0.5 });
-  const inner = skirtRings(t, { top: 1.0, hem: 0.26, flare: 0.22, rx: 0.12, rz: 0.1 });
-  s.skin(t.legW(1), () => s.wrap(inner, { a0: -40, a1: 40, nu: 11, out: t.second, inn: t.secondDark, trim: lace, w: (a, v) => (v === 0 ? [[B.hips, 1]] : [[B.hips, 1 - v * 0.18], [a > 0 ? B.legR : B.legL, v * 0.18]]) }));
+  closedSkirt(t, { top: 1.02, hem: 0.16, flare: 0.3, rx: 0.142, rz: 0.115, a0: 26, soft: 0.5, under: t.second });
   // Swallow tails behind.
   for (const e of [1, -1]) t.ribbon(B.hips, [0.075 * e, 1.0, 0.125], [0.12 * e, -1, 0.42], 0.95, 0.14, t.main, t.trim, { seg: 5, taper: -0.5, soft: 0.6 });
 }
 
 export function cape(t: Tailor) {
-  const rings: Ring[] = [[1.47, 0.17, 0.115], [1.2, 0.215, 0.165], [0.9, 0.25, 0.21], [0.58, 0.29, 0.26], [0.22, 0.33, 0.31]].map(([y, rx, rz]) => ({ y, rx: rx * t.bulk, rz: rz * t.bulk, z: 0.01 }));
+  const rings: Ring[] = [[1.47, 0.17, 0.115], [1.2, 0.215, 0.165], [0.9, 0.25, 0.21], [0.58, 0.29, 0.26], [0.22, 0.33, 0.31]].map(([y, rx, rz]) => ({ y, rx: rx * t.bulk, rz: rz * t.bulk + (t.look.outfit === 'armor' ? 0.035 : 0), z: 0.01 }));
   const st = t.strands(B.chest, [108, 144, 180, 216, 252], rings, { soft: 0.72, k: 70, drag: 0.8 });
   for (const c of st.chains) c.skirt = V(0, 0, 1);
-  t.s.skin(t.torsoW, () => t.s.wrap(rings, { a0: 100, a1: 260, nu: 23, out: t.main, inn: t.trim, hem: t.torn(23, 0.45), thick: 0.012, w: (a, v) => (v === 0 ? [[B.chest, 1]] : t.hang(st, a, v)) }));
+  t.s.skin(t.torsoW, () => t.s.wrap(rings, { a0: 100, a1: 260, nu: 23, out: { ...t.main, metal: 0 }, inn: t.trim, hem: t.torn(23, 0.45), thick: 0.012, w: (a, v) => (v === 0 ? [[B.chest, 1]] : t.hang(st, a, v)) }));
   for (const e of [1, -1]) t.s.on(B.chest, () => t.s.at([0.135 * e, 0.228, -0.07], [0, 0, 0], () => { t.s.ball([0, 0, 0], 0.024, 0.024, 0.016, { ...t.trim, metal: 0.8 }, 8, 5); }));
 }
 export function scarf(t: Tailor) {
