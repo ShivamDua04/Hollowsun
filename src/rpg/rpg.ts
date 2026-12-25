@@ -1,3 +1,4 @@
+import { type ArmId, weaponIcon } from '../models/weapons';
 import * as THREE from 'three';
 import type { Actor, Ctx, ItemDef, ItemId, ItemStack, Marker, PlayerStats, Rarity, Recipe, SovereignId } from '../core/contract';
 import { SOVEREIGNS } from '../core/contract';
@@ -505,7 +506,12 @@ export class Rpg implements RpgHost, StatSource {
 
   // --- Frame ----------------------------------------------------------------
 
-  icon(id: ItemId) { return id.startsWith('block:') ? itemIcon(+id.slice(6)) : itemArt(id); }
+  icon(id: ItemId) {
+    if (id.startsWith('block:')) return itemIcon(+id.slice(6));
+    // Weapons show their real model; the painted version covers a failed render.
+    const arm = ITEMS.get(id)?.kind === 'weapon' || id === 'gravepick';
+    return (arm && weaponIcon(id as ArmId)) || itemArt(id);
+  }
 
   update(dt: number) {
     const { player } = this.ctx;

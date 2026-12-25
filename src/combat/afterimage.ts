@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 
 interface Ghost { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; left: number; seconds: number; strength: number; at: THREE.Vector3 }
-const POOL = 5, MAX_VERTICES = 24000;
+const POOL = 5, MAX_VERTICES = 48000;
 
 /** Fading copies of the hero's current pose. Each copy is baked into one mesh, so it costs a single draw call. */
 export class Afterimages {
   private ghosts: Ghost[] = [];
   private next = 0;
+  /** World positions of one mesh, before its triangles are written out. */
+  private posed = new Float32Array(0);
   private queue = { left: 0, every: 0, clock: 0, color: 0, seconds: 0, strength: 0 };
 
   constructor(private scene: THREE.Scene, private source: () => THREE.Object3D, private camera: () => THREE.Camera) {}
@@ -58,9 +60,12 @@ export class Afterimages {
       // Glows, trails and outlines are not part of the body.
       if (mat.transparent || mat.side === THREE.BackSide || !mat.colorWrite) return;
       const at = m.geometry.getAttribute('position'), index = m.geometry.index, count = index ? index.count : at.count;
+      if (this.posed.length < at.count * 3) this.posed = new Float32Array(at.count * 3);
+      const posed = this.posed;
+      for (let i = 0; i < at.count; i++) pose(m, i).applyMatrix4(m.matrixWorld).toArray(posed, i * 3);
       for (let i = 0; i < count && n < MAX_VERTICES; i++) {
-        m.getVertexPosition(index ? index.getX(i) : i, _v).applyMatrix4(m.matrixWorld);
-        out.setXYZ(n++, _v.x, _v.y, _v.z);
+        const v = (index ? index.getX(i) : i) * 3;
+        out.setXYZ(n++, posed[v], posed[v + 1], posed[v + 2]);
       }
     });
     n -= n % 3;
@@ -77,4 +82,19 @@ export class Afterimages {
   }
 }
 
-const _v = new THREE.Vector3();
+const _v = new THREE.Vector3(), _p = new THREE.Vector3(), _m = new THREE.Matrix4();
+
+/** Vertex position in mesh space. Reads the skeleton's final matrices, since the hero's skeleton has no bone objects. */
+function pose(m: THREE.Mesh, i: number): THREE.Vector3 {
+  _v.fromBufferAttribute(m.geometry.getAttribute('position') as THREE.BufferAttribute, i);
+  const { skeleton } = m as THREE.SkinnedMesh;
+  if (!skeleton?.boneMatrices) return _v;
+  const joints = m.geometry.getAttribute('skinIndex'), weights = m.geometry.getAttribute('skinWeight');
+  _p.copy(_v); _v.set(0, 0, 0);
+  for (let k = 0; k < 4; k++) {
+    const w = weights.getComponent(i, k);
+    if (w) _v.addScaledVector(_q.copy(_p).applyMatrix4(_m.fromArray(skeleton.boneMatrices, joints.getComponent(i, k) * 16)), w);
+  }
+  return _v;
+}
+const _q = new THREE.Vector3();
