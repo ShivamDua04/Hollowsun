@@ -167,7 +167,7 @@ void main() {
   float edge = min(vBary.x, min(vBary.y, vBary.z)), glass = 0.0;
   if (uCrack > 0.0) {
     float reach = step(vSeed, uCrack * 1.15), w = 0.012 + 0.03 * uCrack;
-    glass = smoothstep(w, w * 0.2, edge) * reach; c = mix(c, vec3(1.0), glass * 0.9) + glass * mix(uColor, vec3(1.0), 0.6) * 1.4;
+    glass = smoothstep(w, w * 0.2, edge) * reach; c = mix(c, uColor * 0.5 + 0.6, glass * 0.9) + glass * uColor * 0.8;
     c *= 1.0 + (vSeed - 0.5) * 0.5 * uCrack;
   }
   float alpha = 1.0;
@@ -194,12 +194,12 @@ void main() {
     c = vec3(0.055, 0.002, 0.006) + vec3(0.5, 0.02, 0.03) * sheen + vec3(1.0, 0.22, 0.2) * w * 0.55;
     c += vec3(1.3, 0.85, 0.75) * smoothstep(2.6, 0.0, abs(aside) + (n2(vec2(ahead * 2.6, t)) - 0.5) * 3.0) * smoothstep(4.0, uRadius, ahead) * step(0.45, n2(vec2(aside * 0.7, ahead * 3.2 - t))) * 0.7;
   } else if (uSchool == 1) {
-    float tile = cells(vP * 0.3), pulse = pow(max(0.0, sin(r * 0.55 - t * 6.0)), 8.0), v = abs(n2(vP * 0.8 + floor(t * 9.0) * 3.0) - 0.5);
-    c = vec3(0.012, 0.018, 0.035) + vec3(0.03, 0.045, 0.08) * n2(vP * 2.0) + uColor * smoothstep(0.09, 0.0, tile) * (0.22 + 1.7 * pulse) + vec3(0.7, 0.85, 1.0) * smoothstep(0.02, 0.0, v) * step(0.6, h11(floor(t * 9.0) + floor(a * 2.0))) * 1.5;
+    float tile = cells(vP * 0.3), pulse = pow(max(0.0, sin(r * 0.55 - t * 6.0)), 8.0);
+    c = vec3(0.012, 0.018, 0.035) + vec3(0.03, 0.045, 0.08) * n2(vP * 2.0) + uColor * smoothstep(0.09, 0.0, tile) * (0.22 + 1.7 * pulse);
   } else if (uSchool == 2) {
     float q = cells(vP * 0.34 + 0.05 * t) + (n2(vP * 2.6) - 0.5) * 0.14, flow = fbm2(vP * 0.8 - t * 0.35);
-    vec3 crust = vec3(0.03, 0.014, 0.012) * (0.5 + n2(vP * 3.0)); vec3 lava = mix(vec3(1.5, 0.26, 0.02), vec3(3.0, 1.7, 0.45), smoothstep(0.4, 0.7, flow));
-    c = mix(lava, crust, smoothstep(0.06, 0.17, q)) + vec3(0.7, 0.12, 0.01) * smoothstep(0.42, 0.05, q) * 0.6;
+    vec3 crust = vec3(0.03, 0.014, 0.012) * (0.5 + n2(vP * 3.0)); vec3 lava = mix(vec3(0.95, 0.13, 0.01), vec3(2.0, 0.85, 0.16), smoothstep(0.45, 0.75, flow));
+    c = mix(lava, crust, smoothstep(0.02, 0.1, q)) + vec3(0.5, 0.07, 0.006) * smoothstep(0.3, 0.03, q) * 0.45;
   } else if (uSchool == 3) {
     float sc = smoothstep(0.012, 0.0, abs(n2(vP * vec2(0.6, 2.8)) - 0.5) * 0.4), staff = 0.0, ring = mod(r, 7.0);
     for (int i = 0; i < 5; i++) staff += band(ring - 3.0 - 0.42 * float(i), 0.035);

@@ -77,13 +77,14 @@ const DOMAINS: Record<School, Domain> = {
       k.sfx('fire', victims[0]?.pos ?? q, { volume: 0.6 }); k.quake(q, 0.25, 0.25);
     },
     *finale(k, victims, centre) {
-      const top = centre.clone().setY(centre.y + 27);
+      // Poured out ahead of the caster, never over the camera.
+      const pit = k.ground(centre.clone().addScaledVector(k.flat, 12)), top = pit.clone().setY(pit.y + 27);
       k.sfx('roar', undefined, { pitch: 0.5 });
-      k.fx.beam(top, centre, { color: 0xffb347, width: 0.5, seconds: 0.5 });
+      k.fx.beam(top, pit, { color: 0xffb347, width: 0.5, seconds: 0.5 });
       yield 0.35;
       for (let i = 0; i < 26; i++) { const a = rand(0, 6.28), r = rand(0, 3); k.fx.ball(top.clone().add(vec(Math.cos(a) * r, 0, Math.sin(a) * r)), { color: k.color, radius: rand(1.6, 3), seconds: rand(1, 1.6), vel: vec(Math.cos(a) * 2, -62, Math.sin(a) * 2), drag: 1.4, rise: 0, cool: 0.7, delay: rand(0, 0.25) }); }
       yield 0.42;
-      k.fx.explosion(centre, { color: k.color, radius: 9 }); k.sfx('explosion', undefined, { pitch: 0.6 });
+      k.fx.explosion(pit, { color: k.color, radius: 7 }); k.sfx('explosion', undefined, { pitch: 0.6 });
       for (const a of victims) { geyser(k, a.pos.clone(), 2.2); k.strike(a, 145, centre, { push: 8, lift: 12, poise: 150, status: 'burn', seconds: 6, power: 7 }); }
     },
   },
@@ -183,7 +184,7 @@ function cast(school: School, host: () => DomainHost): Rite {
         k.shot([0.9, -0.15, -2.4], [0.35, 0, -1.75], face, 0.85, 46);
         for (const a of k.near(centre, stage.radius)) { a.applyStatus('stagger', 2.2); a.vel.set(0, a.vel.y, 0); }
         yield* over(0.62, (t) => { fx.gather(k.chest(), { color: k.color, radius: 3.5, count: 5, seconds: 0.4, swirl: 3 }); k.shake(0.05 + 0.1 * t); });
-        fx.flare(k.chest().addScaledVector(front, 0.4), { color: k.color, size: 3.6, seconds: 0.35 });
+        fx.flare(k.chest().addScaledVector(front, 0.4), { color: k.color, size: 2, seconds: 0.3 });
         k.sfx('ready', undefined, { pitch: 0.6 });
         yield 0.2;
 
@@ -218,7 +219,7 @@ function cast(school: School, host: () => DomainHost): Rite {
         stage.crack(1.4);
         k.sfx('ice', undefined, { pitch: 0.6 });
         yield* o.finale(k, [...home.keys()].filter((a) => a.alive), centre);
-        ctx.hitstop(0.2); ctx.post.impact(1); ctx.post.flash(0xffffff, 0.75, 0.35); k.shake(1.2, 0.8); ctx.cam.punch(12);
+        ctx.hitstop(0.2); ctx.post.impact(1); ctx.post.flash(0xffffff, 0.5, 0.3); k.shake(1.2, 0.8); ctx.cam.punch(12);
         k.sfx('shatter', undefined, { pitch: 0.7 }); k.sfx('shatter', undefined, { pitch: 1.1 });
         stage.burst(1.7);
         fx.veil(INK, { strength: 0, seconds: 0, attack: 0.001, release: 0.2 });

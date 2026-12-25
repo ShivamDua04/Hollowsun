@@ -70,9 +70,11 @@ export const heartthread: Rite = {
   *run(k) {
     const { fx, ctx } = k, caught = k.near(k.feet, 15).slice(0, 7);
     k.pose('castPalm', 0.6); k.sfx('blood', undefined, { pitch: 1.2 });
-    fx.sigil(k.feet, { color: k.color, radius: 3.5, seconds: 2.4, sides: 5 });
+    fx.sigil(k.feet, { color: k.color, radius: 2.6, seconds: 2.2, sides: 5 });
     if (!caught.length) { spill(k, k.hand(), 1); k.ctx.ui.toast('No heart in reach'); return; }
-    const palm = () => k.hand(), lines = caught.map((a) => ({ a, h: fx.beam(palm(), palm(), { color: FRESH, width: 0.05, seconds: 5 }) }));
+    const palm = () => k.hand(), lines = caught.map((a) => ({ a, h: fx.beam(palm(), palm(), { color: FRESH, width: 0.09, seconds: 5, flow: 0 }) }));
+    // Seen from the side, so the web of strings fills the frame.
+    k.shot([3.2, 1.2, 5], [5.5, 2.4, 6], () => middle(caught[0]).lerp(k.chest(), 0.45), 2, 66);
     yield* over(0.16, (t) => { for (const l of lines) { const e = palm().lerp(middle(l.a), t); l.h.move(palm()).set(4, e.x, e.y, e.z).hold(0.3); } });
     for (const l of lines) { fx.impact(middle(l.a), { color: k.color, size: 1.1 }); spill(k, middle(l.a), 0.5); l.a.applyStatus('chill', 2.4); }
     k.sfx('whisper');
@@ -84,7 +86,7 @@ export const heartthread: Rite = {
       for (const l of lines) {
         if (!l.a.alive) { l.h.kill(); continue; }
         const m = middle(l.a);
-        l.h.move(e).set(4, m.x, m.y, m.z).set(12, thump ? 0.09 : 0.03).hold(0.3);
+        l.h.move(e).set(4, m.x, m.y, m.z).set(12, thump ? 0.2 : 0.075).hold(0.3); if (thump) fx.glow(m, { color: FRESH, size: 2.4, seconds: 0.26, bright: 1.6 });
         // Droplets run along the string towards the caster.
         if (Math.random() < 0.7) { const s = m.clone().lerp(e, rand(0, 0.4)); fx.batches.sparks.add(0.45, s, e, _red, [0.075, 0, 0, 11], [-1e4, 0, 1, 0]); }
         if (thump) { const d = k.damage(8, { poise: 6 }); const dealt = l.a.takeDamage(d); if (dealt) ctx.combat.heal(dealt * 0.28); fx.burst(m, { color: k.color, count: 8, speed: 4 }); }
@@ -95,7 +97,7 @@ export const heartthread: Rite = {
       l.h.kill();
       if (!l.a.alive) continue;
       const m = middle(l.a), to = k.chest().sub(m).normalize();
-      fx.beam(m, k.hand(), { color: FRESH, width: 0.3, seconds: 0.3 }); spill(k, m, 1.4, to);
+      fx.beam(m, k.hand(), { color: FRESH, width: 0.42, seconds: 0.4, taper: 2 }); fx.impact(m, { color: k.color, size: 3 }); spill(k, m, 2, to);
       const d = k.damage(38, { poise: 60, status: 'bleed', seconds: 4, power: 4 });
       d.knockback = to.multiplyScalar(l.a.isBoss ? 0 : 15).setY(6); ctx.combat.heal(l.a.takeDamage(d) * 0.15);
     }

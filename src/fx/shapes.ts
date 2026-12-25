@@ -295,7 +295,7 @@ export const glows = (c: Clock) => new Batch(c, {
         float hollow = smoothstep(0.0, 1.0, (vT - 0.15) * 1.5), spike = step(w, 1.0 - r / max(reach, 0.01)) * step(hollow * reach, r);
         float isInk = step(0.55, h11(s * 1.7 + vC.w * 300.0)) * vQ.z;
         float centre = smoothstep(0.2, 0.1, r) * (1.0 - smoothstep(0.1, 0.35, vT));
-        return vec4(mix(white * 1.7, vec3(0.0), isInk) * spike * b + white * 2.2 * centre * b, max(spike, centre));
+        return vec4(mix(mix(vC.rgb, white, 0.6) * 1.9, vec3(0.0), isInk) * spike * b + white * 2.0 * centre * b, max(spike, centre));
       }
       if (k < 3.5) {
         float n = n2(vec2(a * 5.0, vC.w * 80.0)), at = 0.86;
@@ -315,7 +315,7 @@ export const glows = (c: Clock) => new Batch(c, {
           float d = cos(floor(0.5 + sa / seg) * seg - sa) * r;
           l += band(d, 0.6 * cos(3.14159 / sides), 0.012);
         }
-        return vec4((white * 0.6 + vC.rgb) * l * on * b + vC.rgb * pow(1.0 - r, 2.0) * 0.4 * on * b, min(1.0, on * vQ.z * step(r, 0.96)));
+        return vec4(mix(vC.rgb, white, 0.12) * 1.5 * l * on * b + vC.rgb * pow(1.0 - r, 2.0) * 0.4 * on * b, min(1.0, on * vQ.z * step(r, 0.96)));
       }
       if (k < 5.5) {
         // Black disc with a burning corona.
