@@ -28,7 +28,7 @@ export class Roads {
     // Leave by the nearest of the four gates.
     const gate = Math.round(out / (Math.PI / 2)) * (Math.PI / 2);
     const gx = Math.round(Math.cos(gate)), gz = Math.round(Math.sin(gate));
-    const end = to.radius + 1, c = Math.cos(to.facing), s = Math.sin(to.facing);
+    const end = to.gate, c = Math.cos(to.facing), s = Math.sin(to.facing);
     const from = [home.x + gx * 41 + Math.cos(out) * 9, home.z + gz * 41 + Math.sin(out) * 9], last = [to.x + c * (end + 42), to.z + s * (end + 42)];
     const len = Math.hypot(last[0] - from[0], last[1] - from[1]), steps = Math.round(len / 6);
     const pts: number[][] = [[home.x + gx * 34, home.z + gz * 34], [home.x + gx * 40, home.z + gz * 40]];

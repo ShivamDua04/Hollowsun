@@ -75,6 +75,29 @@ export function torii(T: Turned, half: number, height: number, t: number, o: { p
   }
 }
 
+/** Gate at any angle, built from round timbers. `dir` is the direction you walk through it. */
+export function freeTorii(b: Brush, x: number, y: number, z: number, dir: number, half: number, height: number, t: number, o: { post?: number; broken?: boolean } = {}) {
+  const post = o.post ?? B.CRIMSON_LOG, sx = -Math.sin(dir), sz = Math.cos(dir), at = (s: number, h: number): Vec => [x + sx * s, y + h, z + sz * s];
+  if (!b.near(x, z, half * 1.6 + t + 2)) return;
+  for (const s of [-1, 1]) {
+    b.tube(at(s * half * 1.06, -4), at(s * half, o.broken && s > 0 ? height * 0.6 : height), t, t * 0.85, (_x, py) => (py < y + 2 ? B.BLACKSTONE_BRICKS : post));
+    b.tube(at(s * half * 1.06, -3), at(s * half * 1.06, 0.4), t + 1, t + 1, B.BLACKSTONE_BRICKS);
+  }
+  const from = -1.5, to = o.broken ? 0.3 : 1.5, line: Vec[] = [];
+  for (let i = 0; i <= 8; i++) { const k = from + ((to - from) * i) / 8; line.push(at(k * half, height + Math.abs(k) ** 2.4 * half * 0.11)); }
+  b.curve(line, t * 0.9, t * 0.9, post);
+  b.curve(line.map(([px, py, pz]): Vec => [px, py + t * 1.1, pz]), t * 1.1, t * 1.1, B.ROOF_TILE);
+  b.tube(at(-half * 1.2, height * 0.76), at((o.broken ? 0.1 : 1.2) * half, height * 0.76), t * 0.65, t * 0.65, post);
+  if (!o.broken) b.tube(at(0, height * 0.78), at(0, height), t * 0.7, t * 0.7, B.GILDED_BRICK);
+}
+
+/** Heavy chain hanging between two points. */
+export function chainLine(b: Brush, a: Vec, c: Vec, sag: number, paint: Paint = B.STORM_SLATE, thick = 0.55) {
+  const n = 12, points: Vec[] = [];
+  for (let i = 0; i <= n; i++) { const k = i / n; points.push([a[0] + (c[0] - a[0]) * k, a[1] + (c[1] - a[1]) * k - Math.sin(k * Math.PI) * sag, a[2] + (c[2] - a[2]) * k]); }
+  b.curve(points, thick, thick, paint);
+}
+
 /** Sweeping hipped roof: shallow at the eaves, steep at the ridge, with corners that turn up. Local y is the eave. */
 export function roof(T: Turned, hx: number, hz: number, y: number, o: { tile?: number; trim?: number; steep?: number; hole?: (x: number, z: number) => boolean } = {}) {
   const tile = o.tile ?? B.ROOF_TILE, trim = o.trim ?? B.CRIMSON_LOG, steep = o.steep ?? 1;

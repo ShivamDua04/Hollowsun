@@ -1,10 +1,7 @@
 import type { Noise } from '../noise';
 import { lerp, smoothstep } from '../noise';
 import type { Column } from '../worldgen';
-import type { Anchor } from './layout';
-
-/** Height of the plain that the thunder shrine's needle rises from. */
-export const NEEDLE_DROP = 26;
+import { type Anchor, NEEDLE_DROP } from './layout';
 
 /** Reshapes the ground around an anchor, and sets `pad` by how much it is under control. */
 export function shapeAnchor(a: Anchor, x: number, z: number, c: Column, noise: Noise) {

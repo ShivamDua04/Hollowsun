@@ -13,7 +13,12 @@ export interface Anchor {
   biome: number;
   /** Direction (atan2(z, x)) from the place towards the road that reaches it. */
   facing: number;
+  /** Distance from the centre where the road stops and the place's own path begins. */
+  gate: number;
 }
+
+/** How far the thunder shrine stands above the plain, which is also the length of its stair. */
+export const NEEDLE_DROP = 26;
 
 const PLACES: { id: SovereignId; name: string; radius: number; y: number; biome: number; distance: number }[] = [
   { id: 'kagerou', name: 'The Field of a Thousand Swords', radius: 32, y: 63, biome: CRIMSON, distance: 315 },
@@ -29,7 +34,7 @@ export const GRAVE = { x: 0, z: 53 };
 export function makeLayout(seed: number): Anchor[] {
   const r = rng(seed ^ 0x5eed);
   const list: Anchor[] = [
-    { id: 'sanctuary', name: 'The Last Lantern', sovereign: null, tier: 1, x: 0, z: 0, y: SANCTUARY_Y, radius: 38, biome: MEADOW, facing: Math.PI / 2 },
+    { id: 'sanctuary', name: 'The Last Lantern', sovereign: null, tier: 1, x: 0, z: 0, y: SANCTUARY_Y, radius: 38, biome: MEADOW, facing: Math.PI / 2, gate: 0 },
   ];
   // Six directions, none of them due south, where the grave is. Early Sovereigns are never next to the finale.
   const slots = [0, 1, 2, 3, 4, 5].map((k) => Math.PI / 2 + Math.PI / 6 + (k * Math.PI) / 3);
@@ -38,7 +43,7 @@ export function makeLayout(seed: number): Anchor[] {
   const add = (p: Omit<(typeof PLACES)[number], 'id'> & { id: SovereignId }, k: number, tier: number) => {
     const a = slot(k), d = p.distance + (r() - 0.5) * 24;
     const x = Math.round(Math.cos(a) * d), z = Math.round(Math.sin(a) * d);
-    list.push({ id: `arena-${p.id}`, name: p.name, sovereign: p.id, tier, x, z, y: p.y, radius: p.radius, biome: p.biome, facing: Math.atan2(-z, -x) });
+    list.push({ id: `arena-${p.id}`, name: p.name, sovereign: p.id, tier, x, z, y: p.y, radius: p.radius, biome: p.biome, facing: Math.atan2(-z, -x), gate: p.radius + (p.id === 'raijuna' ? NEEDLE_DROP + 3 : 1) });
   };
   const order = [0, 2, 4, 1, 5];
   PLACES.forEach((p, i) => add(p, order[i], i + 1));
