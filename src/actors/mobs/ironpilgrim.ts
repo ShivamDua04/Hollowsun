@@ -110,7 +110,7 @@ export class Ironpilgrim extends DungeonBoss {
       { id: 'orbit', weight: two && d < 6 ? 2 : 0, make: () => this.release(), rest: 1.3 },
     ];
   }
-  protected approach(dt: number, d: number) { if (d > 4.2) this.go(this.target.pos, this.stats.speed * (this.phase === 2 ? 1.35 : 1), dt, 2.6); else { this.halt(dt); this.faceTowards(this.target.pos, 2.4, dt); } }
+  protected approach(dt: number, d: number) { if (d < 2) super.approach(dt, d); else if (d > 4.2) this.go(this.target.pos, this.stats.speed * (this.phase === 2 ? 1.35 : 1), dt, 2.6); else { this.halt(dt); this.faceTowards(this.target.pos, 2.4, dt); } }
 
   /** Long lunge along a marked line. Phase two chains three of them. */
   private *thrust(): Script {

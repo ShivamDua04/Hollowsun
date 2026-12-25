@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Ctx } from '../../core/contract';
-import type { Script, SpawnOpts } from './creature';
+import { Creature, type Script, type SpawnOpts } from './creature';
 import { DungeonBoss } from './dungeonboss';
 import { Model, blueprint } from './model';
 import { Drift, Feet, damp, ease, floorAt, noise1, reach, settle } from './motion';
@@ -197,7 +197,8 @@ export class Dirgebearer extends DungeonBoss {
     this.ctx.audio.sfx('bell', { at: this.pos, pitch: 0.7 });
     for (let i = 0; i < 2 + Math.floor(this.tier / 2); i++) {
       const a = this.yaw + 1 + i * 1.3, x = this.pos.x + Math.sin(a) * 4, z = this.pos.z + Math.cos(a) * 4, y = this.steer.stand(Math.floor(x), Math.floor(this.pos.y), Math.floor(z));
-      if (y >= 0) this.ctx.actors.spawn(i % 2 ? 'mawling' : 'husk', new THREE.Vector3(x, y, z), { tier: Math.max(1, this.tier - 1) });
+      const risen = y >= 0 && this.ctx.actors.spawn(i % 2 ? 'mawling' : 'husk', new THREE.Vector3(x, y, z), { tier: Math.max(1, this.tier - 1) });
+      if (risen instanceof Creature) { this.brood.push(risen); risen.notice(false); }
     }
     yield* this.wait(0.7);
   }

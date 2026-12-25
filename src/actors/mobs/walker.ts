@@ -30,10 +30,10 @@ export abstract class Walker extends Creature {
     this.ctx.fx.light(_b, { color: this.accent, intensity: 1.4, radius: 3, seconds: 0.35 });
   }
   /** Telegraph, swing, and the blow on the animation's own impact frame. */
-  protected *strike(anim: HumanoidAnim, seconds: number, blow: () => void, o: { ready?: HumanoidAnim; turn?: number; pitch?: number; speed?: number; step?: number } = {}): Script {
+  protected *strike(anim: HumanoidAnim, seconds: number, blow: () => void, o: { ready?: HumanoidAnim; turn?: number; pitch?: number; speed?: number; step?: number; creep?: number } = {}): Script {
     this.act(o.ready ?? 'heavyCharge', { loop: true, speed: 0.6 / seconds });
     this.glint();
-    yield* this.windup(seconds, { turn: o.turn ?? 7, pitch: o.pitch });
+    yield* this.windup(seconds, { turn: o.turn ?? 7, pitch: o.pitch, creep: o.creep ?? 1.5 });
     let landed = false;
     const land = () => { if (landed || !this.alive || this.staggered > 0) return; landed = true; blow(); };
     this.ctx.audio.sfx('swing', { at: this.pos, pitch: o.pitch ?? 0.9 });
