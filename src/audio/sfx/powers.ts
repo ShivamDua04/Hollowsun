@@ -41,7 +41,7 @@ export const POWERS = {
     },
   }),
   thunder: recipe({
-    seconds: 4.2, takes: 3, level: -7, stereo: true, wet: 0.35, reach: 4, cap: 3, gap: 0.07, duck: [0.35, 0.4], make(l) {
+    seconds: 4.2, takes: 2, level: -7, stereo: true, wet: 0.35, reach: 4, cap: 3, gap: 0.07, duck: [0.35, 0.4], make(l) {
       // Crack: the bolt is long, so its sound arrives as a volley.
       const crack = l.drive(3.5), n = 9;
       for (let i = 0; i < n; i++) {
@@ -65,7 +65,7 @@ export const POWERS = {
     },
   }),
   fire: recipe({
-    seconds: 1.35, takes: 3, level: -14, stereo: true, wet: 0.2, reach: 1.6, make(l) {
+    seconds: 1.35, takes: 2, level: -14, stereo: true, wet: 0.2, reach: 1.6, make(l) {
       const roar = l.gain(0.7), warm = l.drive(2, roar);
       l.jitter(roar.gain, 0, 1.3, 14, 0.35);
       l.noise(0, 1.25, [[0, 0], [0.07, 1.1], [0.35, 0.5], [1.2, 0]], l.filter('lowpass', [[0, 300], [0.09, 2600], [0.5, 900], [1.2, 260]], 0.9, warm), 'pink');
@@ -75,7 +75,7 @@ export const POWERS = {
     },
   }),
   explosion: recipe({
-    seconds: 2.9, takes: 3, level: -6.5, stereo: true, wet: 0.32, reach: 3, cap: 3, gap: 0.06, duck: [0.3, 0.35], make(l) {
+    seconds: 2.9, takes: 2, level: -6.5, stereo: true, wet: 0.32, reach: 3, cap: 3, gap: 0.06, duck: [0.3, 0.35], make(l) {
       const crush = l.drive(3.5);
       l.snap(0, 1.4, 700, 0.014);
       l.noise(0, 1.1, [[0, 0], [0.004, 1.5], [0.16, 0.8], [1.05, 0]], l.filter('lowpass', [[0, 7000], [0.12, 1900], [1, 130]], 0.7, crush), 'pink');

@@ -1,5 +1,5 @@
 import type { Bar, Track } from '../score';
-import { CHORD, THEME, THEME_CHORDS } from '../theme';
+import { CHORD, harmony, THEME, THEME_CHORDS } from '../theme';
 import { engine, frenzy, race, under } from './battle';
 import { CORRUPT } from './calm';
 import { blades, clockwork, gravity, peal, QUOTES, stomp } from './sovereigns';
@@ -58,7 +58,7 @@ const PARTS: Part[] = [
     const bar = k % 8, c = CHORD[THEME_CHORDS[bar]], again = k >= 8;
     engine(b, c[0], 1); race(b, c, true, 0.5); if (b.heat > 0.7) frenzy(b, c, b.heat);
     b.sing('ah', THEME, bar, 24, 0.85, { attack: 0.05 }); b.sing('horn', THEME, bar, 12, 0.72, { cut: [900, 3400] }); b.sing('strings', THEME, bar, 36, 0.66, { attack: 0.04 });
-    b.chord('ah', 0, c.map((s) => s + 12), 4, 0.5, { attack: 0.1 });
+    for (const h of harmony(bar)) b.chord('ah', h.beat, h.chord.map((s) => s + 12), h.beats, 0.5, { attack: 0.1 });
     // Second time round, everybody it has eaten joins in.
     if (again) { peal(b, c, 0.5); b.strike('anvil', 1, 0.5); b.strike('anvil', 3, 0.5); b.riff('box', [c[0] + 36, c[1] + 24, c[2] + 24, c[1] + 24], 0.5, 0, 0.45, [0, 4]); }
     if (bar === 0) { b.strike('boom', 0, 0.8); b.strike('crash', 0, 0.6); }

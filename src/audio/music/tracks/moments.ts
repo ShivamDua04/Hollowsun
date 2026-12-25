@@ -28,7 +28,7 @@ export const victory: Track = {
       if (k % 4 === 3) b.drum('taiko', '........xxxxXXXX', 0.5);
     } else {
       // Then quiet, warm, and a little empty.
-      if (k % 2 === 0) { b.chord('strings', 0, [low, low + 7, chord[1] + 12], 8, 0.34, { attack: 1.5, release: 2, cut: 1300 }); b.chord('oo', 0, [chord[0] + 12, chord[2] + 12], 8, 0.28, { attack: 1.5, release: 2 }); }
+      b.chord('strings', 0, [low, low + 7, chord[1] + 12], 4, 0.34, { attack: 1, release: 1.2, cut: 1300 }); b.chord('oo', 0, [chord[0] + 12, chord[2] + 12], 4, 0.28, { attack: 1, release: 1.2 });
       b.sing(Math.floor(b.n / 8) % 2 ? 'felt' : 'koto', DAWN, k, 24, 0.42, { hold: 1.5 });
     }
   },
