@@ -58,20 +58,19 @@ function shell(b: Brush, r: Room, t: Theme, height: number) {
   b.fill(r.x - r.half, r.y, r.z - r.half, r.x + r.half, r.y + height - 1, r.z + r.half, B.AIR);
 }
 
-/** Corridor five wide and five high that steps down from one room to the next. */
+/** Corridor five wide and six high that steps down from one room to the next. */
 function hall(b: Brush, h: Hall, t: Theme) {
   const T = b.turned(h.a.x, 0, h.a.z, h.rot), z0 = h.a.half + 1, z1 = SPACING - h.b.half - 1, drop = h.a.y - h.b.y;
   const start = Math.floor((z0 + z1 - drop) / 2);
   for (let z = z0; z <= z1; z++) {
     const f = h.a.y - Math.max(0, Math.min(drop, z - start)), edge = z < z0 + WALL || z > z1 - WALL;
     // The shell never spills into the rooms it joins.
-    if (!edge) { T.fill(-4, f - 2, z, 4, f + 6, z, t.wall); }
+    if (!edge) T.fill(-4, f - 2, z, 4, f + 7, z, t.wall);
     T.fill(-2, f - 2, z, 2, f - 1, z, t.floor);
-    T.fill(-2, f, z, 2, f + 4, z, B.AIR);
+    T.fill(-2, f, z, 2, f + 5, z, B.AIR);
     if (z === z0 || z === z1) { frame(T, f, z, t); continue; }
     if ((z - z0) % 5 === 3 && !edge) for (const s of [-3, 3]) { T.set(s, f + 2, z, t.light); T.set(s, f + 1, z, t.trim); T.set(s, f + 3, z, t.trim); }
-    if ((z - z0) % 10 === 5 && !edge) T.set(0, f + 3, z, t.lamp);
-    if ((z - z0) % 5 === 0 && !edge) { T.fill(-2, f + 4, z, 2, f + 4, z, t.trim); for (const s of [-2, 2]) T.set(s, f + 3, z, t.trim); }
+    if ((z - z0) % 5 === 0 && !edge) { T.fill(-2, f + 5, z, 2, f + 5, z, t.trim); for (const s of [-2, 2]) T.set(s, f + 4, z, t.trim); if ((z - z0) % 10 === 5) T.set(0, f + 5, z, t.lamp); }
   }
 }
 function frame(T: Turned, f: number, z: number, t: Theme) {

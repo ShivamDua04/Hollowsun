@@ -69,6 +69,7 @@ export function planDungeon(seed: number, x: number, z: number, tier: number, gr
       for (const [u, v] of [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]]) low = Math.min(low, ground(room.x + u * (room.half + 3), room.z + v * (room.half + 3)));
       top = Math.min(top, low - room.height - 5 + drops[k]);
     });
+    top = Math.floor(top);
     const deepest = Math.max(...drops);
     if (top - deepest < 7 || top < surface - 36) continue;
     rooms.forEach((room, k) => { room.y = top - drops[k]; });
