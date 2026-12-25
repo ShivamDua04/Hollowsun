@@ -3,7 +3,7 @@ import type { Ctx, Line, PanelId, Screen, UiApi, UiHooks } from '../core/contrac
 import type { Story } from '../story/story';
 import { brushWord } from './brush';
 import { Dialogue, type SceneOptions } from './dialogue';
-import { $, button, el } from './dom';
+import { $, button, el, live } from './dom';
 import { Embers } from './embers';
 import { Banner, Notices, Subtitles, Toasts, type Notice } from './feed';
 import { Hud } from './hud';
@@ -45,7 +45,6 @@ export class UI implements UiApi {
     // Capture phase: keys used here must not also reach the game.
     addEventListener('keydown', (e) => { if (this.key(e)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
     ctx.events.on('riteLearned', ({ rite }) => { if (this.screen !== 'title') this.notice({ kind: 'Rite remembered', title: rite.name, text: `${rite.description} Press K to give it a key.`, icon: riteIcon(rite, ctx.rites.defs), color: elementColor(rite.school), seconds: 5 }); });
-    ctx.events.on('parry', ({ attacker }) => { const at = (attacker?.pos ?? ctx.player.pos).clone(); at.y += 1.7; this.numbers.add(at, 0, { text: 'PARRY' }); });
     document.body.dataset.screen = 'title';
   }
 
@@ -126,11 +125,15 @@ export class UI implements UiApi {
   get talking() { return this.talk.active || this.waiting.length > 0; }
 
   subtitle(who: string, text: string, seconds?: number) { this.subs.say(who, text, seconds); }
+  /** For voices that can wait. They give way to anything said through `subtitle`. */
+  whisper(who: string, text: string, seconds?: number) { this.subs.whisper(who, text, seconds); }
   get speaking() { return this.subs.busy; }
   hush() { this.subs.clear(); }
   toast(text: string) { this.toasts.add(text); }
   notice(n: Notice) { this.notices.push(n); }
   teach(keys: string[] | null, text?: string) { this.hud.teach(keys, text); }
+  /** Cuts to black and opens again slowly. */
+  curtain() { live($('void')).kick('curtain'); }
   /** Letterbox and no HUD, for scenes the player walks through. */
   letterbox(on: boolean) { this.cinema = on; }
   boss(b: Parameters<UiApi['boss']>[0]) { this.hud.boss(b); }

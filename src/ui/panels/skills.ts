@@ -1,18 +1,17 @@
 import type { Ctx, SkillDef } from '../../core/contract';
 import { button, el } from '../dom';
 
-/** Skills grouped by the root each one grows from. Loose skills join the shortest branch. */
-function branches(all: readonly SkillDef[]): SkillDef[][] {
-  const by = new Map(all.map((s) => [s.id, s]));
-  const root = (s: SkillDef): string => { let r = s; for (let i = 0; i < 20 && r.needs && by.has(r.needs); i++) r = by.get(r.needs)!; return r.id; };
-  const groups = new Map<string, SkillDef[]>();
-  for (const s of all) { const r = root(s); groups.set(r, [...(groups.get(r) ?? []), s]); }
-  const list = [...groups.values()].sort((a, b) => b.length - a.length), out = list.slice(0, 3);
-  for (const g of list.slice(3)) out.sort((a, b) => a.length - b.length)[0].push(...g);
-  return out.sort((a, b) => all.indexOf(a[0]) - all.indexOf(b[0]));
+type Skill = SkillDef & { branch?: string; tier?: number };
+
+/** Skills grouped by branch, or by the root each one grows from. */
+function branches(all: readonly Skill[]): Skill[][] {
+  const by = new Map(all.map((s) => [s.id, s])), groups = new Map<string, Skill[]>();
+  const root = (s: Skill): string => { let r = s; for (let i = 0; i < 20 && r.needs && by.has(r.needs); i++) r = by.get(r.needs)!; return r.id; };
+  for (const s of all) { const r = s.branch ?? root(s); groups.set(r, [...(groups.get(r) ?? []), s]); }
+  return [...groups.values()];
 }
 const TITLES = ['The blade', 'The flame', 'The body'];
-const depth = (s: SkillDef, all: readonly SkillDef[]): number => { const up = all.find((x) => x.id === s.needs); return up ? 1 + depth(up, all) : 0; };
+const depth = (s: Skill, all: readonly Skill[]): number => { const up = all.find((x) => x.id === s.needs); return s.tier ?? (up ? 1 + depth(up, all) : 0); };
 
 export class SkillsPanel {
   readonly root = el('div', 'skills-panel'); private pick = '';
@@ -20,7 +19,7 @@ export class SkillsPanel {
 
   private paint(focus = false) {
     const r = this.ctx.rpg, d = r.skills.find((s) => s.id === this.pick);
-    const cols = branches(r.skills).map((g, i) => el('div', 'branch', el('h3', {}, TITLES[i]), ...g.sort((a, b) => depth(a, r.skills) - depth(b, r.skills)).map((s) => {
+    const cols = branches(r.skills).map((g, i) => el('div', 'branch', el('h3', {}, TITLES[i] ?? ''), ...g.sort((a, b) => depth(a, r.skills) - depth(b, r.skills)).map((s) => {
       const rank = r.rank(s.id), open = !s.needs || r.rank(s.needs) > 0;
       const b = button([el('div', 'ranks', ...Array.from({ length: s.max }, (_, k) => el('i', k < rank ? 'on' : ''))), el('span', {}, s.name)], `skill${rank ? ' has' : ''}${open ? '' : ' locked'}${rank >= s.max ? ' full' : ''}${s.id === this.pick ? ' on' : ''}`, () => { if (this.pick === s.id && focus !== null) this.learn(s); else { this.pick = s.id; this.paint(true); } }, { 'data-id': s.id });
       return b;
