@@ -17,9 +17,9 @@ const SWITCHES: [label: string, key: 'fancy' | 'autoJump' | 'bobbing', hint: str
   ['High quality', 'fancy', 'Sharper shadows and full effects'], ['Step up blocks', 'autoJump', 'Climbs single blocks for you'], ['View sway', 'bobbing', 'The camera moves as you walk'],
 ];
 const CONTROLS: [group: string, rows: [keys: string, what: string][]][] = [
-  ['Fight', [['Click', 'Cut'], ['Hold click', 'Heavy cut'], ['Right click', 'Guard'], ['Right click at the last moment', 'Parry'], ['Shift', 'Dodge'], ['T', 'Lock on'], ['Z', 'Use item']]],
+  ['Fight', [['Click', 'Cut'], ['Hold click', 'Heavy cut, or a plunge from the air'], ['S + click', 'Launch them. Click again to follow'], ['Right click', 'Guard. Just before a hit, parry'], ['Tap Shift', 'Dodge'], ['Click or E', 'Execute a broken enemy'], ['T or middle click', 'Lock on'], ['Z', 'Drink a flask']]],
   ['Rites', [['Q R F G', 'Cast a rite'], ['Hold', 'Charge it, if it can be charged'], ['X', 'Open your Domain'], ['K', 'Choose rites'], ['L', 'Spend skill points']]],
-  ['Move', [['W A S D', 'Walk'], ['Hold Shift', 'Sprint'], ['Space', 'Jump, and again in the air'], ['C', 'Sneak'], ['V', 'First or third person'], ['E', 'Talk, open, read, rest']]],
+  ['Move', [['W A S D', 'Walk'], ['Hold Shift', 'Sprint'], ['Space', 'Jump, and again in the air'], ['C', 'Sneak, or slide while sprinting'], ['V', 'First or third person'], ['E', 'Talk, open, read, rest']]],
   ['Carry', [['1 to 9', 'Choose what you hold'], ['Tab', 'Bag and crafting'], ['J', 'Journal'], ['M', 'Map'], ['Esc', 'Pause'], ['Block or pick in hand', 'Click mines, right click builds']]],
 ];
 

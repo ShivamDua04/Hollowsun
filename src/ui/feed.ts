@@ -1,6 +1,6 @@
-import { SOVEREIGNS, type Ctx, type SovereignId, type UiApi } from '../core/contract';
+import { SOVEREIGNS, type Ctx, type UiApi } from '../core/contract';
 import { brushWord } from './brush';
-import { $, calmMotion, el, hex, live } from './dom';
+import { $, calmMotion, el, live } from './dom';
 import { accentOf, portraitKey } from './portraits';
 
 type BannerOptions = Parameters<UiApi['banner']>[0];
@@ -40,26 +40,30 @@ export class Banner {
   }
 }
 
-/** Voices during play. Lines wait for one another so nobody talks over anybody. */
+interface Voice { who: string; text: string; seconds: number; polite: boolean }
+
+/** Voices during play. A Sovereign mid-fight cuts straight through idle chatter; chatter waits its turn. */
 export class Subtitles {
-  private box = live($('subtitle')); private queue: { who: string; text: string; seconds: number }[] = []; private left = 0;
+  private box = live($('subtitle')); private queue: Voice[] = []; private left = 0; private polite = false;
   constructor(private ctx: Ctx) {}
   get busy() { return this.left > 0 || this.queue.length > 0; }
 
   say(who: string, text: string, seconds = 1.6 + text.length * 0.052) {
-    if (this.queue.length > 5) this.queue.shift();
-    this.queue.push({ who, text, seconds });
+    this.queue = this.queue.filter((v) => !v.polite).slice(-1);
+    this.queue.push({ who, text, seconds, polite: false });
+    if (this.polite) this.left = Math.min(this.left, 0.01);
   }
+  whisper(who: string, text: string, seconds = 1.8 + text.length * 0.055) { if (this.queue.length < 7) this.queue.push({ who, text, seconds, polite: true }); }
   clear() { this.queue = []; this.left = Math.min(this.left, 0.01); }
 
   update(dt: number) {
     if (this.left > 0) { this.left -= dt; if (this.left < 0.25) this.box.toggle('on', false); if (this.left > -0.1) return; }
     const s = this.queue.shift();
     if (!s) return;
-    this.left = s.seconds;
+    this.left = s.seconds; this.polite = s.polite;
     this.box.el.style.setProperty('--accent', accentOf(s.who));
     this.box.toggle('vey', ['vey', 'voice'].includes(portraitKey(s.who) ?? ''));
-    this.box.el.replaceChildren(el('b', {}, s.who), el('p', {}, s.text));
+    this.box.el.replaceChildren(...(s.who ? [el('b', {}, s.who)] : []), el('p', {}, s.text));
     this.box.toggle('on', true);
     this.ctx.audio.sfx(portraitKey(s.who) === 'vey' || s.who === '???' ? 'whisper' : 'talk', { volume: 0.5 });
   }
@@ -93,7 +97,6 @@ export class Notices {
     $('notices').append(this.card.el, this.pickups);
     const quiet = () => ctx.ui.screen === 'title';
     ctx.events.on('itemGained', (e) => { if (!quiet()) this.pickup(e.id, e.count); });
-    ctx.events.on('levelUp', (e) => this.push({ kind: 'Level', title: `Level ${e.level}`, text: 'A skill point is waiting. Press L.', color: '#ffcf6b' }));
   }
 
   private pickup(id: string, count: number) {
@@ -124,6 +127,3 @@ export class Notices {
     this.card.toggle('on', true);
   }
 }
-
-export const sovereignColor = (id: SovereignId) => accentOf(SOVEREIGNS[id].name);
-export { hex };

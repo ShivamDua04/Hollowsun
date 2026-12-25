@@ -22,7 +22,7 @@ export type NpcId = 'maren' | 'tomo' | 'brother-ash' | 'iori';
 export interface Talk { id: string; who: NpcId; if?: (m: Memory) => boolean; script: Script; do?: readonly string[] }
 
 /** Things the story counts. */
-export type Tally = 'parry' | 'shrine' | 'dungeon' | 'clean' | 'lore' | 'kill' | 'iron' | 'cursed' | 'parcel' | 'lily' | 'lampoil';
+export type Tally = 'parry' | 'shrine' | 'dungeon' | 'clean' | 'lore' | 'kill' | 'iron' | 'chest' | 'parcel' | 'lily' | 'lampoil';
 export interface Reward { xp?: number; ash?: number; items?: readonly (readonly [id: string, count: number])[] }
 export interface QuestDef {
   id: string; title: string; chapter: string;
