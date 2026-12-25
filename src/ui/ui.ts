@@ -1,66 +1,156 @@
 import * as THREE from 'three';
-import { ELEMENT_COLOR, type Ctx, type Element, type GameMode, type Line, type PanelId, type Screen, type UiApi, type UiHooks } from '../core/contract';
-import { BLOCKS } from '../blocks';
+import type { Ctx, Line, PanelId, Screen, UiApi, UiHooks } from '../core/contract';
+import type { Story } from '../story/story';
+import { brushWord } from './brush';
+import { Dialogue, type SceneOptions } from './dialogue';
+import { $, button, el } from './dom';
+import { Embers } from './embers';
+import { Banner, Notices, Subtitles, Toasts, type Notice } from './feed';
+import { Hud } from './hud';
+import { riteIcon, elementColor } from './icons';
+import { Menu } from './menu';
+import { moveFocus } from './nav';
+import { Numbers } from './numbers';
+import { Bag, blockShelf } from './panels/bag';
+import { Altar, Forge } from './panels/craft';
+import { Journal } from './panels/journal';
+import { MapPanel } from './panels/map';
+import { RitesPanel } from './panels/rites';
+import { SkillsPanel } from './panels/skills';
 
-const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const TABS: [PanelId, string, string, string][] = [['inventory', 'Bag', 'I', 'KeyI'], ['rites', 'Rites', 'K', 'KeyK'], ['skills', 'Skills', 'L', 'KeyL'], ['journal', 'Journal', 'J', 'KeyJ'], ['map', 'Map', 'M', 'KeyM']];
+const LAST_WORDS = ['Vey sighs. It is the only one breathing.', 'The grave was still warm.', 'Vey: "We do not have to tell anyone about that one."', 'Someone up there is tired of digging.', 'Vey: "Again. I believe in you. It costs me nothing."', 'The dark is patient. You are not.', 'Vey: "You dodged the first four beautifully."'];
 
-/** STUB: plain but complete enough to play. Owned by the story and UI agent, including index.html and style.css. */
+/** The whole interface. Other systems see it only as `UiApi`; the extras below serve the story. */
 export class UI implements UiApi {
   screen: Screen = 'title';
-  private sig = '';
-  private talk: { lines: Line[]; i: number; done?: (c: number) => void } | null = null;
+  private menu: Menu; private hud: Hud; private banners = new Banner(); private subs: Subtitles; private toasts = new Toasts(); private notices: Notices;
+  private numbers: Numbers; private talk: Dialogue; private embers = new Embers();
+  private panel: { id: PanelId; view: { update?(): void } } | null = null;
+  private waiting: { lines: Line[]; done?: (c: number) => void; opts?: SceneOptions }[] = [];
+  private cinema = false;
+  /** Finds the speaker in the world, set by the story. */
+  look: SceneOptions['look'];
+
   constructor(private ctx: Ctx, private hooks: UiHooks) {
-    $('play').onclick = () => hooks.play(); $('capture').onclick = () => hooks.play(); $('quit').onclick = () => hooks.quit(); $('respawn').onclick = () => hooks.respawn();
-    for (const b of document.querySelectorAll<HTMLElement>('[data-open]')) b.onclick = () => { $('menu').dataset.panel = b.dataset.open!; };
-    $('create').onclick = () => hooks.newWorld({ seed: $<HTMLInputElement>('seed').value.trim(), mode: $<HTMLSelectElement>('mode').value as GameMode });
-    document.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('button')) ctx.audio.sfx('click'); });
-    $('talk').onclick = () => this.advance(0);
-    const s = ctx.settings;
-    for (const [label, key, min, max] of [['View distance', 'distance', 4, 16], ['Field of view', 'fov', 60, 100], ['Look speed', 'sensitivity', 10, 150], ['Sound', 'volume', 0, 100], ['Music', 'music', 0, 100]] as const) {
-      const l = document.createElement('label');
-      l.innerHTML = `<span>${label}</span><input type="range" min="${min}" max="${max}" value="${s[key]}">`;
-      l.querySelector('input')!.oninput = (e) => { s[key] = +(e.target as HTMLInputElement).value; hooks.settingsChanged(); };
-      $('options').append(l);
+    this.menu = new Menu(ctx, hooks);
+    this.hud = new Hud(ctx);
+    this.subs = new Subtitles(ctx);
+    this.notices = new Notices(ctx);
+    this.numbers = new Numbers(ctx);
+    this.talk = new Dialogue(ctx, { start: () => { document.exitPointerLock?.(); if (this.screen !== 'dialogue') this.show('dialogue'); }, end: () => { if (this.screen === 'dialogue') hooks.play(); } });
+    $('capture').onclick = () => hooks.play();
+    $('respawn').onclick = () => hooks.respawn();
+    document.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('button') && !(e.target as HTMLElement).closest('#choices')) ctx.audio.sfx('click'); });
+    // Capture phase: keys used here must not also reach the game.
+    addEventListener('keydown', (e) => { if (this.key(e)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+    ctx.events.on('riteLearned', ({ rite }) => { if (this.screen !== 'title') this.notice({ kind: 'Rite remembered', title: rite.name, text: `${rite.description} Press K to give it a key.`, icon: riteIcon(rite, ctx.rites.defs), color: elementColor(rite.school), seconds: 5 }); });
+    ctx.events.on('parry', ({ attacker }) => { const at = (attacker?.pos ?? ctx.player.pos).clone(); at.y += 1.7; this.numbers.add(at, 0, { text: 'PARRY' }); });
+    document.body.dataset.screen = 'title';
+  }
+
+  private key(e: KeyboardEvent): boolean {
+    if (e.metaKey || e.ctrlKey) return false;
+    const s = this.screen, code = e.code, typing = (e.target as HTMLElement).matches?.('input[type=text]'), slider = (e.target as HTMLElement).matches?.('input[type=range]');
+    if (s === 'dialogue') { if (e.repeat) return true; return this.talk.key(code) || moveFocus($('choices'), code); }
+    if (s === 'play') return false;
+    const root = s === 'panel' ? $('panel') : s === 'dead' ? $('dead') : $('menu');
+    if (typing) { if (code === 'Escape' || code === 'ArrowDown' || code === 'ArrowUp') { if (code === 'Escape') this.menu.back(); else moveFocus(root, code); return true; } return false; }
+    if (slider && (code === 'ArrowLeft' || code === 'ArrowRight')) return false;
+    if (code === 'Escape' && s !== 'panel' && s !== 'dead') { this.menu.back(); return true; }
+    if (s === 'panel') {
+      const tab = TABS.find((t) => t[3] === code);
+      if (tab && this.tabs.includes(tab)) { if (this.panel?.id === tab[0]) this.closePanel(); else this.open(tab[0]); return true; }
     }
+    if (code === 'Space' && (document.activeElement as HTMLElement | null)?.tagName === 'BUTTON') { if (!e.repeat) (document.activeElement as HTMLElement).click(); return true; }
+    if (code === 'Tab' && s !== 'panel') { const all = [...root.querySelectorAll<HTMLElement>('button:not(:disabled), input')].filter((x) => x.offsetParent !== null), i = all.indexOf(document.activeElement as HTMLElement); all[(i + (e.shiftKey ? -1 : 1) + all.length) % all.length]?.focus(); return true; }
+    return moveFocus(root, code);
   }
+
   show(s: Screen) {
-    this.screen = s; document.body.dataset.screen = s === 'panel' ? 'inventory' : s;
-    if (s === 'title' || s === 'pause') $('menu').dataset.panel = 'main';
-    $('headline').textContent = s === 'pause' ? 'Paused' : 'HOLLOWSUN'; $('respawn').hidden = s !== 'dead'; $('talk').hidden = s !== 'dialogue';
+    this.screen = s;
+    document.body.dataset.screen = s;
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    if (s !== 'panel') { this.panel = null; $('panel').replaceChildren(); }
+    this.menu.show(s);
+    if (s === 'dead') this.die();
   }
-  open(_p: PanelId) {
-    const box = $('blocks'); box.replaceChildren();
-    if (this.ctx.mode === 'builder') for (const b of BLOCKS) if (b?.category) box.append(this.slot(`block:${b.id}`, () => { this.ctx.rpg.slots[this.ctx.rpg.selected] = { id: `block:${b.id}`, count: 99 }; }));
-    else this.ctx.rpg.slots.forEach((s) => s && box.append(this.slot(s.id, () => {})));
-    this.show('panel');
+
+  private die() {
+    const n = (this.ctx.story as Story).deaths;
+    $('deadword').replaceChildren(brushWord('You were already', 62, { color: '#f1e8d6' }), brushWord('dead.', 128, { color: '#e3122c', dry: 0.5 }));
+    $('deadline').textContent = LAST_WORDS[n % LAST_WORDS.length];
+    $('respawn').focus({ preventScroll: true });
   }
-  closePanel() { this.hooks.play(); }
-  private slot(id: string, fn: () => void) { const d = document.createElement('div'); d.className = 'slot'; d.innerHTML = `<img src="${this.ctx.rpg.icon(id)}" alt="">`; d.onclick = fn; return d; }
-  banner(o: { title: string; subtitle?: string; seconds?: number }) { $('banner').textContent = o.title + (o.subtitle ? ` — ${o.subtitle}` : ''); setTimeout(() => { $('banner').textContent = ''; }, (o.seconds ?? 3) * 1000); }
-  dialogue(lines: Line[], done?: (c: number) => void) { this.talk = { lines, i: 0, done }; this.show('dialogue'); this.line(); }
-  private line() {
-    const l = this.talk!.lines[this.talk!.i]; $('talk').textContent = `${l.who}: ${l.text}`;
-    l.choices?.forEach((c, i) => { const b = document.createElement('button'); b.textContent = c; b.onclick = (e) => { e.stopPropagation(); this.advance(i); }; $('talk').append(b); });
+
+  private get tabs() { return this.ctx.mode === 'builder' ? TABS.filter((t) => t[0] === 'inventory' || t[0] === 'map') : TABS; }
+
+  open(id: PanelId) {
+    if (this.ctx.mode === 'builder' && !this.tabs.some((t) => t[0] === id)) id = 'inventory';
+    const { ctx } = this, redraw = () => this.head();
+    this.ctx.audio.sfx('open', { volume: 0.6 });
+    if (this.screen !== 'panel') { this.show('panel'); document.exitPointerLock?.(); }
+    let view: { root: HTMLElement; update?(): void };
+    switch (id) {
+      case 'inventory': view = ctx.mode === 'builder' ? { root: blockShelf(ctx) } : new Bag(ctx, redraw); break;
+      case 'forge': view = new Forge(ctx); break;
+      case 'altar': view = new Altar(ctx); break;
+      case 'rites': view = new RitesPanel(ctx); break;
+      case 'skills': view = new SkillsPanel(ctx); break;
+      case 'journal': view = new Journal(ctx); break;
+      case 'map': view = new MapPanel(ctx, (at) => { ctx.player.pos.set(at.x, at.y + 0.1, at.z); ctx.player.vel.set(0, 0, 0); ctx.audio.sfx('shrine'); ctx.post.flash(0xffe3c0, 0.8, 0.8); this.closePanel(); });
+    }
+    this.panel = { id, view };
+    $('panel').dataset.panel = id;
+    $('panel').replaceChildren(el('header'), el('div', 'body', view.root));
+    this.head();
+    ($('panel').querySelector<HTMLElement>('.body .on') ?? $('panel').querySelector<HTMLElement>('.body button'))?.focus({ preventScroll: true });
   }
-  private advance(choice: number) { const t = this.talk; if (!t) return; if (++t.i < t.lines.length) return this.line(); this.talk = null; this.hooks.play(); t.done?.(choice); }
-  subtitle(who: string, text: string, seconds = 4) { $('subtitle').textContent = `${who}: ${text}`; setTimeout(() => { $('subtitle').textContent = ''; }, seconds * 1000); }
-  toast(text: string) { const t = $('toast'); t.textContent = text; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 1800); }
-  boss(b: { name: string; title: string; hp: number } | null) { $('bossbar').hidden = !b; if (b) { $('bossbar').querySelector('b')!.textContent = `${b.name}, ${b.title}`; $('bossbar').style.setProperty('--v', String(b.hp)); } }
-  damage(at: THREE.Vector3, amount: number, o: { element?: Element; text?: string } = {}) {
-    const p = at.clone().project(this.ctx.camera); if (p.z > 1) return;
-    const b = document.createElement('b'); b.textContent = o.text ?? String(amount); b.style.cssText = `left:${(p.x + 1) * 50}%;top:${(1 - p.y) * 50}%;color:#${ELEMENT_COLOR[o.element ?? 'steel'].toString(16).padStart(6, '0')}`;
-    $('numbers').append(b); setTimeout(() => b.remove(), 700);
+
+  private head() {
+    const id = this.panel!.id, bench = id === 'forge' || id === 'altar';
+    const title = bench ? [brushWord(id === 'forge' ? "Maren's forge" : 'The altar', 34)] : this.tabs.map(([p, name, key]) => button([el('span', {}, name), el('kbd', {}, key)], p === id ? 'tab on' : 'tab', () => this.open(p)));
+    $('panel').querySelector('header')!.replaceChildren(el('nav', {}, ...title), el('div', 'purse', el('span', {}, 'Ash'), el('b', {}, this.ctx.rpg.ash.toLocaleString('en'))), button([el('span', {}, 'Close'), el('kbd', {}, 'Tab')], 'tab', () => this.closePanel()));
   }
-  prompt(t: string | null) { $('prompt').textContent = t ?? ''; }
-  setReady(v: number, save: boolean) { const b = $<HTMLButtonElement>('play'); b.disabled = v < 1; b.textContent = v < 1 ? `Building world ${Math.floor(v * 100)}%` : this.screen === 'pause' ? 'Resume' : save ? 'Continue' : 'Play'; }
+
+  closePanel() { this.ctx.audio.sfx('close', { volume: 0.6 }); this.hooks.play(); }
+
+  banner(o: Parameters<UiApi['banner']>[0]) { this.banners.show(o); }
+
+  /** `opts` lets the story play a scene over darkness. Safe to call at any time: it waits its turn. */
+  dialogue(lines: Line[], done?: (choice: number) => void, opts?: SceneOptions) {
+    const free = this.screen === 'play' || (this.screen === 'dialogue' && !this.talk.active);
+    if (!free) { this.waiting.push({ lines, done, opts }); return; }
+    this.talk.start(lines, done, { look: this.look, ...opts });
+  }
+  get talking() { return this.talk.active || this.waiting.length > 0; }
+
+  subtitle(who: string, text: string, seconds?: number) { this.subs.say(who, text, seconds); }
+  get speaking() { return this.subs.busy; }
+  hush() { this.subs.clear(); }
+  toast(text: string) { this.toasts.add(text); }
+  notice(n: Notice) { this.notices.push(n); }
+  teach(keys: string[] | null, text?: string) { this.hud.teach(keys, text); }
+  /** Letterbox and no HUD, for scenes the player walks through. */
+  letterbox(on: boolean) { this.cinema = on; }
+  boss(b: Parameters<UiApi['boss']>[0]) { this.hud.boss(b); }
+  damage(at: THREE.Vector3, amount: number, o?: Parameters<UiApi['damage']>[2]) { this.numbers.add(at, amount, o); }
+  prompt(text: string | null) { this.hud.prompt(text); }
+  setReady(progress: number, hasSave: boolean) { this.menu.setReady(progress, hasSave); }
   capture(on: boolean) { $('capture').hidden = !on; }
-  debug(t: string | null) { $('debug').hidden = t === null; $('debug').textContent = t ?? ''; }
-  update(_dt: number) {
-    const c = this.ctx.combat, r = this.ctx.rpg;
-    $('hp').style.setProperty('--v', String(c.hp / c.maxHp)); $('dread').style.setProperty('--v', String(c.dread / c.maxDread)); $('stamina').style.setProperty('--v', String(c.stamina / c.maxStamina));
-    const sig = r.selected + r.slots.slice(0, 9).map((s) => s && s.id + s.count).join();
-    if (sig === this.sig) return;
-    this.sig = sig;
-    for (const h of [$('hotbar'), $('invbar')]) h.replaceChildren(...r.slots.slice(0, 9).map((s, i) => { const d = s ? this.slot(s.id, () => r.select(i)) : Object.assign(document.createElement('div'), { className: 'slot' }); d.classList.toggle('on', i === r.selected); d.insertAdjacentHTML('beforeend', `<kbd>${s && s.count > 1 ? s.count : i + 1}</kbd>`); return d; }));
+  debug(text: string | null) { $('debug').hidden = text === null; $('debug').textContent = text ?? ''; }
+
+  update(dt: number) {
+    const s = this.screen, playing = s === 'play' || (s === 'panel' && this.ctx.mode === 'builder');
+    this.talk.update(dt);
+    if (s === 'dialogue') (this.ctx.story as Story).animate(dt);
+    if (playing) { this.hud.update(dt); this.subs.update(dt); this.notices.update(dt); }
+    if (playing || s === 'dialogue' || s === 'dead') this.banners.update(dt);
+    this.toasts.update(dt);
+    this.numbers.update(playing ? dt : 0);
+    if (s === 'panel') this.panel?.view.update?.();
+    this.embers.update(dt, s === 'title' || s === 'dead' || s === 'pause', s === 'title' ? 1 : 0.5);
+    document.body.classList.toggle('cinema', s === 'dialogue' || (playing && (this.cinema || this.ctx.cam.inCinematic)));
+    if (s === 'play' && this.waiting.length) { const w = this.waiting.shift()!; this.dialogue(w.lines, w.done, w.opts); }
   }
 }
