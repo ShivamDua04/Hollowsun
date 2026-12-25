@@ -93,7 +93,7 @@ export class Skin {
           if (uTatter > 0.0 && vUv.y > 0.45 && hash13(vec3(floor(vUv * vec2(16.0, 24.0)), 2.0)) > 1.0 - uTatter * 0.16) discard;
           vec3 base = mix(uTop, uHem, smoothstep(0.1, 1.0, vUv.y));
           float side = min(vUv.x, 1.0 - vUv.x), glow = 0.0;
-          float trim = uTrimOn * max(smoothstep(0.075, 0.06, side), smoothstep(0.945, 0.955, vUv.y + cut));
+          float trim = uTrimOn * max(smoothstep(0.045, 0.035, side), smoothstep(0.945, 0.955, vUv.y + cut));
           if (uPattern > 0.5 && uPattern < 1.5) { // storm clouds and bolts along the hem
             float x = vUv.x * 9.0, z = abs(fract(x + floor(vUv.y * 26.0) * 0.37) - 0.5);
             trim = max(trim, step(0.42, z) * smoothstep(0.55, 0.95, vUv.y) * step(hash11(floor(x) + 4.0), 0.62));
