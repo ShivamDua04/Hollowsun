@@ -48,7 +48,7 @@ export class Raijuna extends Boss {
   private crackle = 0;
 
   constructor(ctx: Ctx, at: THREE.Vector3) {
-    super(ctx, 'raijuna', at, { hp: 2700, radius: 0.45, height: 2.2, speed: 3.8, damage: 19, poise: 170 }, { width: 3.2, height: 4.2 });
+    super(ctx, 'raijuna', at, { hp: 4900, radius: 0.45, height: 2.2, speed: 3.8, damage: 19, poise: 230 }, { width: 3.2, height: 4.2 });
     this.flying = true; this.hover = 0.75; this.range = 6;
     this.makeRig(slender(2.3, { shoulders: 0.165 }));
     const { rig } = this;

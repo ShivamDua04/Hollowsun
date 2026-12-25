@@ -44,7 +44,7 @@ export class Crystals {
         void main() {
           vec3 n = normalize(cross(dFdx(vW), dFdy(vW))), v = normalize(cameraPosition - vW);
           float f = 1.0 - abs(dot(n, v)), side = 0.45 + 0.55 * clamp(n.y * 0.5 + n.x * 0.4 + 0.5, 0.0, 1.0);
-          gl_FragColor = vec4(uCore * side * (0.25 + 0.5 * vH) + uColor * (0.12 + f * f * 0.9 + smoothstep(0.55, 0.95, vH) * 0.5), 1.0);
+          gl_FragColor = vec4(uCore * side * (0.8 + 0.8 * vH) + uColor * (0.2 + f * f * 0.9 + smoothstep(0.55, 0.95, vH) * 0.5), 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,

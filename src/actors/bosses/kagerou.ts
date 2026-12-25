@@ -45,7 +45,7 @@ export class Kagerou extends Boss {
   private spin = 0; private wheelR = 2;
 
   constructor(ctx: Ctx, at: THREE.Vector3) {
-    super(ctx, 'kagerou', at, { hp: 1900, radius: 0.42, height: 2.15, speed: 3.6, damage: 17, poise: 150 }, { width: 3.4, height: 4 });
+    super(ctx, 'kagerou', at, { hp: 3600, radius: 0.42, height: 2.15, speed: 3.6, damage: 17, poise: 210 }, { width: 3.4, height: 4 });
     this.makeRig(slender(2.15, { shoulders: 0.2 }));
     const { rig } = this;
     this.look = sculptKagerou(rig, (p, g) => this.wear(p, g));

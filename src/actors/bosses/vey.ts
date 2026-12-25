@@ -8,6 +8,7 @@ import { Floater, SWORD } from './kit/figure';
 import { Crystals } from './kit/props';
 import { mirror, type Pose } from './kit/rig';
 import { inCubic, outCubic, over, type Script } from './kit/script';
+import { sunGeometry, sunMaterial } from './kit/sun';
 import { Teeth } from './kit/teeth';
 import { VEY_BUILD, sculptMouth, sculptVey, type VeyLook } from './looks/vey';
 
@@ -63,7 +64,7 @@ export class Vey extends Boss {
   private get true() { return this.phase >= 4; }
 
   constructor(ctx: Ctx, at: THREE.Vector3) {
-    super(ctx, 'vey', at, { hp: 8200, radius: 0.4, height: 1.85, speed: 5, damage: 25, poise: 200 }, { width: 2.8, height: 3.2 });
+    super(ctx, 'vey', at, { hp: 12500, radius: 0.4, height: 1.85, speed: 5, damage: 25, poise: 280 }, { width: 2.8, height: 3.2 });
     this.phases = 4; this.gates = [0.76, 0.52, 0.28]; this.range = 5; this.pauses = [0.95, 0.75, 0.65, 0.6];
     const held = ctx.rpg.held?.id ?? '';
     this.weapon = held in WEAPON_CLASS ? (held as WeaponId) : 'gravebrand';
@@ -272,7 +273,7 @@ export class Vey extends Boss {
       if (size === 1) { const o = arena.ground(from); this.warnLine(o, d, 17, 1.3, 0.7, color); yield 0.55; for (let r = 2; r < 18; r += 2.3) { const at = arena.ground(o.clone().addScaledVector(d, r)); if (arena.distance(at) > arena.radius) break; this.hazard(this.mine(at, 1.6, 0.12, 0.85, { color, hit: { lift: 7, status: { kind: 'burn', seconds: 2, power: 3 } } })); yield 0.07; } yield 0.4; return; }
       // Goroth's little sun.
       const at = floor(); arena.clamp(at, 3); arena.ground(at, at); const sun = new THREE.Mesh(sunGeometry, sunMaterial); this.stage.add(sun); this.warnCircle(at, 5.5, 1.7, color); ctx.audio.sfx('charge', { at });
-      try { yield* over(1.7, (k) => { sun.position.set(at.x, at.y + 15 * (1 - inCubic(k)) + 1, at.z); sun.scale.setScalar(0.6 + 1.4 * Math.min(1, k * 2)); sun.rotation.y = k * 5; }); } finally { sun.removeFromParent(); }
+      try { yield* over(1.7, (k) => { sun.position.set(at.x, at.y + 15 * (1 - inCubic(k)) + 1, at.z); sun.scale.setScalar(0.4 + 1.1 * Math.min(1, k * 2)); sunMaterial.uniforms.uTime.value = ctx.time; sun.rotation.y = k * 5; }); } finally { sun.removeFromParent(); }
       ctx.fx.explosion(v3(at.x, at.y + 1, at.z), { color, radius: 5.5, seconds: 0.7 }); ctx.audio.sfx('nuke', { at, volume: 0.7 }); ctx.cam.shake(0.7); this.blast(v3(at.x, at.y + 0.8, at.z), 5.5, 1.3, { lift: 8, status: { kind: 'burn', seconds: 3, power: 3 } });
       yield 0.4;
     } else if (school === 'frost') {
@@ -288,7 +289,7 @@ export class Vey extends Boss {
     } else if (school === 'void') {
       for (let i = 0; i < 2 + size * 2; i++) {
         const a = dirOf(Math.atan2(d.x, d.z) + (i % 2 ? 1 : -1) * (0.5 + 0.2 * i)), up = from.clone(); up.y = Math.max(up.y, floor().y + 1.4); ctx.audio.sfx('void', { at: up, volume: 0.5, pitch: 1.4 });
-        this.fire({ pos: up, vel: a.multiplyScalar(9), radius: 0.4, life: 2.8, k: 0.7, mesh: new THREE.Mesh(sunGeometry, orbMaterial), hit: { push: 6 },
+        this.fire({ pos: up, vel: a.multiplyScalar(9), radius: 0.4, life: 2.8, k: 0.7, mesh: new THREE.Mesh(orbGeometry, orbMaterial), hit: { push: 6 },
           // Curves towards the player for a second, then gives up.
           onUpdate: (p, dt) => { if (p.life > 1.4) { _t.set(target.pos.x - p.pos.x, target.pos.y + 0.9 - p.pos.y, target.pos.z - p.pos.z).normalize().multiplyScalar(13); p.vel.lerp(_t, 1 - Math.exp(-3 * dt)); } }, onHit: (p) => { ctx.fx.explosion(p.pos, { color, radius: 1.1, seconds: 0.25 }); } });
         yield 0.2;
@@ -330,7 +331,7 @@ export class Vey extends Boss {
     yield* this.hold(1.2);
   }
   private *snap(at: THREE.Vector3, radius: number, delay: number, k: number): Script {
-    const t = new Teeth(18), dark = this.zone(at, radius, 'blood'); this.stage.add(t.mesh); this.warnCircle(at, radius, delay); this.ctx.audio.sfx('telegraph', { at, pitch: 0.6 });
+    const t = new Teeth(16), dark = this.zone(at, radius, 'blood'); this.stage.add(t.mesh); this.warnCircle(at, radius, delay); this.ctx.audio.sfx('telegraph', { at, pitch: 0.6 });
     try {
       yield* over(delay - 0.1, (q) => { t.set(at, radius, 2.4, 0.12 + 0.5 * q, -0.35 * q); dark.power = 0.5 + 0.5 * q; });
       yield* over(0.1, (q) => t.set(at, radius * (1 - 0.35 * q), 2.4, 0.62 + 0.38 * q, -0.35 + 1.15 * q));
@@ -383,7 +384,7 @@ export class Vey extends Boss {
       this.rig.pose({ ...GAPE, chest: [28, 0, 0] }, 0.2); yield* this.hold(0.34); this.rig.pose({ ...TALL, chest: [-26, 0, 0] }, 0.1, outCubic);
       const from = this.centre().addScaledVector(this.forward(), 0.5), to = this.arena.ground(this.target.pos.clone().addScaledVector(this.target.vel, 0.4)); this.arena.clamp(to, 1.5); const T = 0.95, g = 20;
       this.warnCircle(to, 2.3, T); this.ctx.audio.sfx('blood', { at: from, pitch: 0.8 });
-      this.fire({ pos: from, vel: v3((to.x - from.x) / T, (to.y + 0.3 - from.y) / T + (g * T) / 2, (to.z - from.z) / T), gravity: g, radius: 0.4, life: T + 0.3, k: 0.6, mesh: new THREE.Mesh(sunGeometry, clotMaterial), hit: { parry: false } });
+      this.fire({ pos: from, vel: v3((to.x - from.x) / T, (to.y + 0.3 - from.y) / T + (g * T) / 2, (to.z - from.z) / T), gravity: g, radius: 0.4, life: T + 0.3, k: 0.6, mesh: new THREE.Mesh(orbGeometry, clotMaterial), hit: { parry: false } });
       this.hazard(this.mine(to, 2.3, T, 0.9, { boom: (at) => {
         this.ctx.fx.explosion(v3(at.x, at.y + 0.6, at.z), { color: BLOOD, radius: 2.4, seconds: 0.4 }); this.ctx.audio.sfx('explosion', { at, volume: 0.6 });
         const a0 = Math.random() * TAU; for (let s = 0; s < 5; s++) this.fire({ pos: v3(at.x, at.y + 0.8, at.z).addScaledVector(dirOf(a0 + (s / 5) * TAU), 2.4), vel: dirOf(a0 + (s / 5) * TAU).multiplyScalar(9), radius: 0.25, life: 1.2, k: 0.45, mesh: new THREE.Mesh(shardGeometry, clotMaterial), hit: { push: 2 } });
@@ -406,9 +407,9 @@ export class Vey extends Boss {
    * each with one tooth missing. Find the gap, or roll through as they pass. Then it bites down in person.
    */
   protected *ultimate(): Script {
-    const { ctx, arena } = this, c = arena.centre, sun = new THREE.Mesh(sunGeometry, coronaMaterial), rings: Teeth[] = []; this.warp(c.clone());
+    const { ctx, arena } = this, c = arena.centre, sun = new THREE.Mesh(sunGeometry, sunMaterial), rings: Teeth[] = []; this.warp(c.clone());
     this.rig.pose(GAPE, 0.5); this.maw = 1.6; this.flying = true; this.hover = 5.5; ctx.post.domain(0x2a0008, 1.2); ctx.audio.sfx('domain', { at: this.pos }); this.stage.add(sun);
-    const place = (k: number) => { sun.position.set(c.x, c.y + 13 - k * 3, c.z); sun.scale.setScalar(6 - k * 3.4); };
+    const place = (k: number) => { sun.position.set(c.x, c.y + 13 - k * 3, c.z); sun.scale.setScalar(3.4 - k * 1.7); sun.rotation.y = ctx.time * 0.4; sunMaterial.uniforms.uTime.value = ctx.time; };
     try {
       yield* over(1.7, (k, dt) => { this.halt(dt); place(k * 0.2); if (Math.random() < dt * 40) { const p = arena.random(); ctx.fx.burst(v3(p.x, p.y + 0.4, p.z), { color: BLOOD, count: 1, speed: 6, size: 0.12, seconds: 1, dir: _up, spread: 0.1, gravity: -3 }); } });
       let gapAt = Math.atan2(this.target.pos.x - c.x, this.target.pos.z - c.z); const rounds = 6;
@@ -419,7 +420,7 @@ export class Vey extends Boss {
       }
       // Down it comes, with the sun in its teeth.
       this.say('MINE.', 1.6); this.warnCircle(c, 12, 1.5); this.glint(false, sun.position.clone()); ctx.audio.sfx('charge', { at: c, pitch: 0.6 });
-      yield* over(1.5, (k, dt) => { this.halt(dt); sun.position.y = c.y + 11.2 - inCubic(k) * 6; sun.scale.setScalar(4 * (1 - k * 0.7)); });
+      yield* over(1.5, (k, dt) => { this.halt(dt); sun.position.y = c.y + 11.2 - inCubic(k) * 6; sun.scale.setScalar(2.1 * (1 - k * 0.7)); });
       this.hover = 0; this.flying = false; this.maw = 0; this.pos.y = arena.floor(c.x, c.z) + 0.2; sun.visible = false; this.rig.pose(SWORD.highCut, 0.08);
       ctx.post.impact(1); ctx.post.flash(0xffffff, 0.9, 0.4); ctx.cam.shake(1); ctx.audio.sfx('nuke', { at: c }); ctx.fx.explosion(v3(c.x, c.y + 1.5, c.z), { color: BLOOD, radius: 12, seconds: 1 });
       this.blast(v3(c.x, c.y + 1, c.z), 12, 1.7, { lift: 9, push: 14 }); this.hazard(this.wave(c, { radius: arena.radius, speed: 14, k: 0.9 }));
@@ -462,6 +463,5 @@ export class Vey extends Boss {
   }
 }
 const _f = v3(), _c = v3(), _s = v3(), _t = v3(), _up = v3(0, 1, 0);
-const sunGeometry = new THREE.IcosahedronGeometry(0.5, 2), shardGeometry = new THREE.TetrahedronGeometry(0.28);
-const sunMaterial = new THREE.MeshBasicMaterial({ color: new THREE.Color(ELEMENT_COLOR.ember).multiplyScalar(1.8) }), orbMaterial = new THREE.MeshBasicMaterial({ color: new THREE.Color(ELEMENT_COLOR.void).multiplyScalar(0.8) }), clotMaterial = new THREE.MeshBasicMaterial({ color: new THREE.Color(BLOOD).multiplyScalar(0.9) });
-const coronaMaterial = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff5a30).multiplyScalar(1.4) });
+const orbGeometry = new THREE.IcosahedronGeometry(0.5, 2), shardGeometry = new THREE.TetrahedronGeometry(0.28);
+const orbMaterial = new THREE.MeshBasicMaterial({ color: new THREE.Color(ELEMENT_COLOR.void).multiplyScalar(0.8) }), clotMaterial = new THREE.MeshBasicMaterial({ color: new THREE.Color(BLOOD).multiplyScalar(0.9) });

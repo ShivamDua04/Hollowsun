@@ -197,7 +197,9 @@ export abstract class Boss extends Enemy {
     yield 0.35;
     // The player stands still for the shot, so nothing may be left in the air.
     ctx.combat.freeze(2.6);
-    this.shot({ a: 0.5, d: 4.6, h: 0.35 }, { a: -0.25, d: 3.2, h: 0.75 }, 2.5, 46);
+    const far = Math.max(4.4, this.height * 1.9);
+    this.place(0.1, far + 3);
+    this.shot({ a: 0.5, d: far, h: 0.35 }, { a: -0.25, d: far * 0.72, h: 0.75 }, 2.5, 46);
     this.say(this.lines.phases[p - 2], 3.2);
     yield 0.9;
     this.transform(p);
@@ -283,7 +285,8 @@ export abstract class Boss extends Enemy {
     this.rig.look += (look * Math.atan2(Math.sin(local), Math.cos(local)) - this.rig.look) * k;
     this.rig.lookUp += (look * Math.atan2(t.pos.y + 1.5 - eye, Math.max(1.5, this.distTo(t))) - this.rig.lookUp) * k;
     this.rig.update(dt, ctx.time, this.flying ? 0 : Math.hypot(this.vel.x, this.vel.z));
-    this.skin.update(ctx, this.light, this.flash, this.pos, this.height * 1.2);
+    // The larger the body, the softer the flash, or a giant would blind.
+    this.skin.update(ctx, this.light, this.flash * Math.min(1, 1.5 / this.height), this.pos, this.height * 1.2);
     this.root.updateMatrixWorld(true);
     this.dress(dt);
     this.root.updateMatrixWorld(true);
@@ -305,7 +308,16 @@ export abstract class Boss extends Enemy {
 
   say(text: string, seconds = 3) { if (text) this.ctx.ui.subtitle(this.title.name, text, seconds); }
 
-  /** Camera move around the boss. `a` is the angle from its front, `d` distance and `h` height, both in body heights... */
+  /** Moves the player to a spot around the boss, looking at it, so a scene has its picture. Hide it behind a cut. */
+  place(a: number, d: number) {
+    const p = this.ctx.player, at = v3();
+    for (const s of [1, -1]) {
+      const dir = dirOf(this.yaw + Math.PI + a * s);
+      at.copy(this.pos).addScaledVector(dir, d); this.arena.clamp(at, 2); this.arena.ground(at, at);
+      if (this.arena.free(at, 2, 0.4)) { p.pos.copy(at).y += 0.02; p.vel.set(0, 0, 0); p.yaw = Math.atan2(-(this.pos.x - at.x), -(this.pos.z - at.z)); p.pitch = 0; return; }
+    }
+  }
+  /** Camera move around the boss. `a` is the angle from its front, `d` the distance in blocks, `h` the height in body heights. */
   shot(from: { a: number; d: number; h: number }, to: { a: number; d: number; h: number }, seconds: number, fov = 50, lookH = 0.68) {
     const spot = (s: { a: number; d: number; h: number }) => {
       const a = this.yaw + Math.PI + s.a, floor = this.arena.floor(this.pos.x, this.pos.z), eye = v3(this.pos.x, floor + this.height * s.h, this.pos.z), p = eye.clone();
