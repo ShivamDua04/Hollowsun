@@ -174,7 +174,7 @@ function cast(school: School, host: () => DomainHost): Rite {
       const home = new Map<Actor, number>();
       let closed = false;
       // Whatever ends the script, the world must go back to normal.
-      const restore = () => { if (closed) return; closed = true; host().domainOpen(null, 0); ctx.post.domain(null, 0.6); ctx.sky.setMood(null); };
+      const restore = () => { if (closed) return; closed = true; host().domainOpen(null, 0); ctx.post.domain(null, 0.6); ctx.sky.setCastMood(null); };
       try {
         ctx.combat.freeze(2.3);
         k.pose('castSign', 0.55);
@@ -192,7 +192,7 @@ function cast(school: School, host: () => DomainHost): Rite {
         k.sfx('domain'); ctx.ui.banner({ title: o.name, subtitle: 'Domain', kind: 'place', seconds: 2.4 });
         stage.open(school, centre, front, 1.15);
         host().domainOpen(school, o.seconds + 1);
-        ctx.post.domain(k.color, 0.8); ctx.sky.setMood(o.sovereign); ctx.post.flash(k.color, 0.35, 0.3); ctx.post.impact(0.9);
+        ctx.post.domain(k.color, 0.8); ctx.sky.setCastMood(o.sovereign); ctx.post.flash(k.color, 0.35, 0.3); ctx.post.impact(0.9);
         k.shake(0.8, 1); fx.shock(k.chest(), { color: k.color, radius: 14, seconds: 0.7, bright: 2.5 });
         fx.veil(o.shade, { strength: 0.5, seconds: o.seconds + 3, attack: 0.5, release: 0.6 });
         k.shot([1.6, 1.2, 4.5], [2.6, 4.6, 12.5], () => k.chest().addScaledVector(front, 3), 1.25, 80);

@@ -37,9 +37,7 @@ export class Endings {
   resume() {
     const { sky } = this.ctx;
     if (this.m.has('dawn-walk')) {
-      const p = this.ctx.player.pos;
-      sky.shards = 5; sky.setMood('calm'); sky.time = 0;
-      (this.ctx.ui as UI).daybreak(p.y > this.ctx.world.topSolid(Math.floor(p.x), Math.floor(p.z)) - 14);
+      sky.shards = 5; sky.setMood('dawn'); sky.time = 0;
     }
     if (this.m.has('eclipse-walk')) sky.setMood('vey');
   }

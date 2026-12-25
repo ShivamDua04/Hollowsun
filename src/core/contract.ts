@@ -164,6 +164,8 @@ export interface HumanoidLook {
   primary: number; secondary: number; accent: number;
   mask?: 'none' | 'half' | 'fox' | 'blank' | 'oni' | 'veil';
   cape?: boolean; scarf?: boolean;
+  /** The eyes never open. */
+  blind?: boolean;
 }
 export type HumanoidAnim = HeroAnim | 'idle' | 'talk' | 'sit' | 'kneel' | 'hover' | 'taunt' | 'spin' | 'stagger';
 export interface Humanoid {
@@ -217,6 +219,8 @@ export interface PostApi {
   update(dt: number): void;
 }
 
+/** 'dawn' is the morning after the good ending. */
+export type SkyMood = SovereignId | 'calm' | 'dawn';
 export interface SkyApi {
   /** 0 = dusk begins, 0.66 = deep night, wraps at 1. There is no ordinary daylight in this world. */
   time: number;
@@ -225,7 +229,9 @@ export interface SkyApi {
   readonly light: THREE.DirectionalLight;
   readonly isNight: boolean;
   /** Temporary override used by boss arenas and Domains, or null. */
-  setMood(mood: SovereignId | 'calm' | null): void;
+  setMood(mood: SkyMood | null): void;
+  /** The same, for a rite in progress: it covers the mood above, which returns when this is null again. */
+  setCastMood(mood: SovereignId | null): void;
   setShadowQuality(fancy: boolean): void;
   update(dt: number, eye: THREE.Vector3): void;
   dispose(): void;
