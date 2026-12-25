@@ -61,7 +61,7 @@ const print = () => blueprint('wailer', () => {
 /** Floats out of reach and weeps homing cries. Every scream leaves it spent and hanging low. */
 export class Wailer extends Creature {
   protected accent = GRIEF;
-  protected sight = 26;
+  sight = 26;
   private m = new Model<Bone>(print(), 0x4a86a8, GRIEF);
   private drift = new Drift();
   private hover = 1.5; private open = 0; private cover = 1; private halo = 0; private sag = 0;

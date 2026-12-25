@@ -39,7 +39,7 @@ const print = () => blueprint('emberfox', () => {
 /** Appears, looks back, and trots off towards the nearest treasure or shrine. Follow it. */
 export class Emberfox extends Quadruped {
   protected accent = FLAME;
-  protected sight = 0; protected riseTime = 0.01;
+  sight = 0; protected riseTime = 0.01;
   protected build = BUILD;
   protected beast = new Model<BeastBone>(print(), 0xff8a3a, FLAME);
   private place: THREE.Vector3 | null = null;

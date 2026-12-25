@@ -3,7 +3,7 @@ import type { Ctx, WeaponId } from '../../core/contract';
 import type { Script, SpawnOpts } from './creature';
 import { Model, blueprint } from './model';
 import { Drift, Spring, noise1 } from './motion';
-import { Sculpt, blob, box, tube, type V3 } from './sculpt';
+import { Sculpt, blob, box, loft, tube, type V3 } from './sculpt';
 import { Walker } from './walker';
 
 type Bone = 'marker' | 'rope';
@@ -16,12 +16,14 @@ const print = (kind: number) => blueprint(`husk${kind}`, () => {
     s.add('marker', box(0.3, 1.5, 0.055, 0.92), { c: WOOD, c2: EDGE, at: [0, 0.22, 0] });
     s.add('marker', box(0.3, 0.2, 0.055, 0.25), { c: EDGE, at: [0, 1.06, 0] });
   } else if (kind === 1) {
-    s.add('marker', box(0.13, 1.75, 0.07, 0.9), { c: WOOD, c2: EDGE, at: [0, 0.15, 0] }); s.add('marker', box(0.95, 0.12, 0.06), { c: EDGE, at: [0, 0.62, -0.01], rot: [0, 0, 0.13] }); s.add('marker', box(0.62, 0.1, 0.06), { c: WOOD, at: [0.03, 0.3, -0.01], rot: [0, 0, -0.2] });
+    // A headstone, torn out of the ground with the roots still on it.
+    s.add('marker', loft([{ y: -0.62, rx: 0.27, rz: 0.06 }, { y: 0.55, rx: 0.33, rz: 0.075 }, { y: 0.82, rx: 0.27, rz: 0.07 }, { y: 0.95, rx: 0.12, rz: 0.05 }], 8, { rough: 0.1 }), { c: 0x2b2a30, c2: 0x5b5860 });
+    for (let i = -2; i <= 2; i++) s.add('marker', tube([[i * 0.1, -0.55, 0], [i * 0.13, -0.75, 0.04], [i * 0.11 + 0.04, -0.98 - (i % 2) * 0.1, 0]], [0.028, 0.02, 0.003], 4), { c: WOOD });
   } else for (const [x, l, r] of [[-0.2, 1.35, 0.22], [0, 1.7, -0.04], [0.19, 1.2, -0.27]] as const) {
     s.add('marker', box(0.15, l, 0.035, 0.85), { c: WOOD, c2: EDGE, at: [x * 1.5, l / 2 - 0.6, Math.abs(x) * 0.2], rot: [0, 0, r] });
   }
-  const stroke = (p: V3[], w = 0.013) => s.add('marker', tube(p, [w, w * 1.6, w * 0.4], 4), { c: NAME, glow: 1.4 });
-  const front = 0.045;
+  const stroke = (p: V3[], w = 0.013) => { for (const side of [1, -1]) s.add('marker', tube(p.map(([x, y, z]): V3 => [x, y, z * side]), [w, w * 1.6, w * 0.4], 4), { c: NAME, glow: 1.4 }); };
+  const front = kind === 1 ? 0.07 : 0.045;
   stroke([[-0.05, 0.84, front], [0.02, 0.62, front], [-0.03, 0.44, front]]); stroke([[0.05, 0.76, front], [-0.03, 0.66, front], [-0.07, 0.6, front]]); stroke([[-0.07, 0.36, front], [0.02, 0.33, front], [0.07, 0.38, front]]); stroke([[0.0, 0.26, front], [0.03, 0.08, front], [-0.02, -0.08, front]]);
   // Rope and nails across the shoulders.
   for (const y of [0.1, 0.26]) s.add('rope', tube([[-0.24, y - 0.05, -0.16], [-0.17, y, 0.02], [0.17, y + 0.02, 0.02], [0.24, y - 0.03, -0.16]], 0.022, 5), { c: 0x4a3d33 });

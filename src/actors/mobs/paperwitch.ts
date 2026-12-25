@@ -14,8 +14,10 @@ const SLIPS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
 
 function talisman(s: Sculpt<Bone>, bone: Bone, w: number, h: number, at: readonly [number, number, number], rot: readonly [number, number, number] = [0, 0, 0]) {
   s.add(bone, box(w, h, 0.008), { c: AGED, c2: PAPER, at, rot });
-  s.add(bone, box(w * 0.18, h * 0.62, 0.014), { c: SEAL, glow: 1.2, at, rot });
-  s.add(bone, box(w * 0.66, h * 0.07, 0.014), { c: SEAL, glow: 1.2, at: [at[0], at[1] + h * 0.2, at[2]], rot });
+  // An eclipse over a running brush stroke.
+  s.add(bone, blob(w * 0.26, w * 0.26, 0.009, { rough: 0 }), { c: SEAL, glow: 1.2, at: [at[0], at[1] + h * 0.27, at[2]], rot });
+  s.add(bone, blob(w * 0.13, w * 0.13, 0.013, { rough: 0 }), { c: LACQUER, at: [at[0], at[1] + h * 0.27, at[2]], rot });
+  s.add(bone, tube([[-w * 0.2, h * 0.08, 0], [w * 0.22, 0, 0], [-w * 0.16, -h * 0.12, 0], [w * 0.1, -h * 0.24, 0], [0, -h * 0.42, 0]], [0.008, 0.015, 0.01, 0.013, 0.003], 4), { c: SEAL, glow: 1.2, at, rot });
 }
 /** A torn parasol that floats above her by itself, hung with every charm she ever sold. */
 const print = () => blueprint('paperwitch', () => {
@@ -35,7 +37,7 @@ function slipMesh() { return new THREE.Group().add(new THREE.Mesh(card, paper), 
 /** Keeps her distance, throws fans of charms, seals the ground under your feet, and falls apart into paper when cornered. */
 export class Paperwitch extends Walker {
   protected accent = SEAL;
-  protected sight = 25;
+  sight = 25;
   private m = new Model<Bone>(print(), 0x8a3a44, SEAL);
   private drift = new Drift();
   private turn = 0; private ringOut = 1; private escape = 2; private spent = 0;

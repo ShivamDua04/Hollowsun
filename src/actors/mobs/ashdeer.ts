@@ -38,7 +38,7 @@ const print = () => blueprint('ashdeer', () => {
 /** Peaceful. Lifts its head, then runs, trailing cinders. */
 export class Ashdeer extends Quadruped {
   protected accent = EMBER;
-  protected sight = 13; protected riseTime = 0.01;
+  sight = 13; protected riseTime = 0.01;
   protected build = BUILD;
   protected beast = new Model<BeastBone>(print(), 0x8a4a34, EMBER);
   private bend = (Math.random() - 0.5) * 1.1; private cinder = 0;

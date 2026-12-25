@@ -25,6 +25,8 @@ export abstract class Creature extends Enemy {
   /** Knows where its target is and wants to fight. */
   aware = false;
   elite = false;
+  /** A place it is walking to for reasons of its own, and how fast (1 is its full speed). */
+  march: THREE.Vector3 | null = null; marchPace = 0.45;
   /** Body holder: scaled for elites, sunk while rising out of the ground. */
   protected body = new THREE.Group();
   protected model: Model | null = null;
@@ -37,7 +39,7 @@ export abstract class Creature extends Enemy {
   protected scale = 1;
   protected accent = BLOOD;
   /** How far it notices, chases from home, and how long it takes to climb out of the ground. */
-  protected sight = 22; protected leash = 30; protected riseTime = 0.9;
+  sight = 22; protected leash = 30; protected riseTime = 0.9;
   protected lastSeen = new THREE.Vector3();
   protected spin = Math.random() < 0.5 ? 1 : -1;
   private script: Script | null = null;
@@ -87,7 +89,7 @@ export abstract class Creature extends Enemy {
       return;
     }
     if (this.mood === 'return') return this.goHome(dt);
-    if (this.aware) { this.mood = 'stalk'; this.engage(dt, this.distTo(this.target)); } else if (this.mood === 'search') this.search(dt); else this.wander(dt);
+    if (this.aware) { this.mood = 'stalk'; this.engage(dt, this.distTo(this.target)); } else if (this.mood === 'search') this.search(dt); else if (!this.marching(dt)) this.wander(dt);
   }
 
   get acting() { return !!this.script; }
@@ -131,6 +133,15 @@ export abstract class Creature extends Enemy {
     for (const a of this.ctx.actors.list) if (a !== this && a instanceof Creature && a.team === this.team && a.pos.distanceTo(this.pos) < 12) a.notice(false);
   }
   protected *surprise(): Script { yield* this.wait(0.35 + Math.random() * 0.25, (dt) => this.faceTowards(this.target.pos, 9, dt)); }
+
+  /** Keeps to its march, if it has one. Returns false when it is free to wander. */
+  private marching(dt: number): boolean {
+    if (!this.march) return false;
+    this.mood = 'patrol'; this.home.copy(this.pos);
+    if (Math.hypot(this.march.x - this.pos.x, this.march.z - this.pos.z) < 3) { this.march = null; return false; }
+    this.go(this.march, this.stats.speed * this.marchPace, dt);
+    return true;
+  }
 
   protected wander(dt: number) {
     this.restClock -= dt;

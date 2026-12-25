@@ -8,7 +8,7 @@ import { floorAt } from './motion';
 export abstract class DungeonBoss extends Creature {
   protected abstract readonly title: { name: string; title: string };
   protected phase = 1;
-  protected sight = 24; protected leash = 34;
+  sight = 24; protected leash = 34;
   private last = '';
   private shown = false; private farewell = 0;
 
