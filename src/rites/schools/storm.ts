@@ -151,7 +151,7 @@ export const bridalspear: Rite = {
     id: 'bridalspear', name: "The Bride's Spear", school: 'storm', cost: 58, cooldown: 22, input: 'hold', unlock: { sovereign: 'raijuna' },
     description: 'One spear thrown as an invitation. Every cloud for a mile attends.',
   },
-  lock: 0.7, chargeTime: 0.9, minCharge: 0.3, chargePose: 'heavyCharge',
+  lock: 0.7, chargeTime: 0.9, minCharge: 0.3, chargePose: 'castPoint',
   charging(k, charge) {
     k.refresh();
     const { fx, props } = k, h = k.hand().add(vec(0, 0.45, 0)), len = lerp(0.6, 2.6, charge), a = h.clone().addScaledVector(k.dir, -len * 0.7), b = h.clone().addScaledVector(k.dir, len);

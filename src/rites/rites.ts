@@ -168,7 +168,7 @@ export class Rites implements RitesApi, DomainHost {
       else if (b.left <= 0) this.buffered = null;
     }
     if (this.charging) this.chargeUp(dt);
-    else if (this.aura > 0) this.glow(this.auraColor, this.lock > 0 ? this.aura : Math.max(0, this.aura - dt * 2.5));
+    else if (this.aura > 0) this.glow(this.auraColor, this.lock > 0 ? this.aura : 0); // combat drives the aura between casts
   }
 
   private chargeUp(dt: number) {

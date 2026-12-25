@@ -30,7 +30,7 @@ const DOMAINS: Record<School, Domain> = {
         const m = middle(a);
         carve3(k, m, 1.5 + a.radius);
         const d = vec(rand(-1, 1), rand(-0.6, 0.6), rand(-1, 1)).normalize();
-        k.fx.beam(m.clone().addScaledVector(d, -4), m.clone().addScaledVector(d, 4), { color: 0xffe4e4, width: 0.07, seconds: 0.3, grow: 0.08, fade: 0.8 });
+        k.fx.beam(m.clone().addScaledVector(d, -4), m.clone().addScaledVector(d, 4), { color: 0xffe4e4, width: 0.09, seconds: 0.3, grow: 0.08, fade: 0.8, taper: 2, flow: 0 });
         k.fx.burst(m, { color: k.color, count: 14, speed: 8 });
         k.strike(a, 15, m, { push: 0, lift: 0, poise: 14, status: 'bleed', seconds: 3, power: 3 });
       }

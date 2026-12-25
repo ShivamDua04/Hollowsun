@@ -163,7 +163,7 @@ void main() {
       float g = a / 6.2832 + 0.5, n = floor(uRadius * 3.0) + 6.0, gl = floor(g * n - age * 0.4); vec2 b = vec2(fract(g * n - age * 0.4) - 0.5, (q - 0.78) / 0.17);
       if (abs(b.x) < 0.34 && abs(b.y) < 0.5) l += step(0.5, h21(floor((b + 0.5) * vec2(5.0, 6.0)) + gl * 3.7 + uSeed));
       for (int i = 0; i < 2; i++) { float sa = a + age * (i == 0 ? 0.35 : -0.35), seg = 6.2832 / uShape.w; l += line(cos(floor(0.5 + sa / seg) * seg - sa) * q - 0.66 * cos(3.14159 / uShape.w), px); }
-      o = vec4((uColor * 1.6 + 0.35) * l * on + uColor * 0.22 * on * (1.0 - q), min(0.75, 0.4 * on + l * on));
+      o = vec4((uColor * 1.6 + 0.35) * l * on + uColor * 0.22 * on * (1.0 - q), min(0.75, 0.4 * on + l * on)) * mix(0.3, 1.0, vTop);
     }
     o *= uStrength;
   }

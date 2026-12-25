@@ -25,14 +25,14 @@ export const crescent: Rite = {
     k.refresh();
     const { fx, dir } = k, p = k.origin.clone().addScaledVector(dir, 1.4).add(vec(0, -0.35, 0)), right = k.right;
     // Leaning the arc back shows its face to the caster instead of its edge.
-    const face = dir.clone().addScaledVector(vec(0, 1, 0), 0.62).normalize(), roll = rand(-0.3, 0.3);
+    const face = dir.clone().addScaledVector(vec(0, 1, 0), 1.15).normalize(), roll = rand(-0.3, 0.3);
     const wave = [
-      fx.slash(p, face, { color: k.color, size: 3.5, roll, seconds: 1.1, thickness: 1.25, arc: 1.15, reveal: 0.06, curl: 0.55 }),
-      fx.slash(p, face, { color: k.color, size: 2.7, roll: roll * 0.5, seconds: 1.1, thickness: 0.5, arc: 0.95, reveal: 0.06, curl: 0.4, ink: 0.2 }),
+      fx.slash(p, face, { color: k.color, size: 4.1, roll, seconds: 1.1, thickness: 2.1, arc: 1.2, reveal: 0.06, curl: 0.55 }),
+      fx.slash(p, face, { color: k.color, size: 2.9, roll: roll * 0.5, seconds: 1.1, thickness: 0.7, arc: 0.95, reveal: 0.06, curl: 0.4, ink: 0.2 }),
     ];
     k.sfx('cleave');
     k.shake(0.18); k.ctx.cam.punch(4);
-    fx.impact(p, { color: k.color, size: 1.7, seconds: 0.16 });
+    fx.flare(p, { color: k.color, size: 1.8, seconds: 0.16 });
     fx.slash(k.chest(), k.flat, { color: k.color, size: 2.3, roll, seconds: 0.3 });
     const seen = new Set<number>(), speed = 42, range = 38;
     let gone = 0, flush = 0, cutBlocks = 0;
@@ -52,9 +52,10 @@ export const crescent: Rite = {
       // Cut a slit as wide as the blade, plus a furrow in the ground just below it.
       for (let s = 0; s < step; s += 0.7) for (let w = -2.6; w <= 2.6; w += 0.65) {
         const c = p.clone().addScaledVector(dir, -s).addScaledVector(right, w), x = Math.floor(c.x), z = Math.floor(c.z), y = Math.floor(c.y - Math.abs(w) * Math.abs(w) * 0.1);
+        if (gone - s < 1.6) continue;
         for (const h of Math.abs(w) < 0.9 ? [y, y - 1, y - 2] : [y]) {
           const id = k.carver.cut(x, h, z);
-          if (id) { cutBlocks++; if (Math.random() < 0.22) fx.rubble(vec(x + 0.5, h + 0.6, z + 0.5), { block: id, count: 1, speed: 6, size: 0.42, dir: vec(dir.x, 0.9, dir.z), color: k.color, heat: 0.12 }); }
+          if (id) { cutBlocks++; if (Math.random() < 0.22) fx.rubble(vec(x + 0.5, h + 0.6, z + 0.5), { block: id, count: 1, speed: 6, size: 0.34, dir: vec(dir.x, 0.9, dir.z) }); }
         }
       }
       if (Math.random() < 0.7) fx.burst(p, { color: k.color, count: 4, speed: 4, seconds: 0.4, radius: 1.6 });
@@ -88,7 +89,7 @@ export const quietcut: Rite = {
       const th = rand(0, 6.28), ph = rand(-0.75, 0.75), d = vec(Math.cos(th) * Math.cos(ph), Math.sin(ph), Math.sin(th) * Math.cos(ph));
       const m = at.clone().add(vec(rand(-1, 1), rand(-0.35, 0.7), rand(-1, 1)).multiplyScalar(R * 0.55)), len = rand(0.8, 1.25) * R;
       cuts.push({ a: m.clone().addScaledVector(d, -len), b: m.clone().addScaledVector(d, len), m });
-      fx.beam(cuts[i].a, cuts[i].b, { color: 0xffd8d8, width: 0.028, seconds: 0.42 - i * 0.012, grow: 0.1, fade: 0.1, bright: 0.5, delay: i * 0.012 });
+      fx.beam(cuts[i].a, cuts[i].b, { color: 0xffd8d8, width: 0.03, seconds: 0.42 - i * 0.012, grow: 0.1, fade: 0.1, bright: 0.5, taper: 2, flow: 0, delay: i * 0.012 });
     }
     yield 0.4;
     k.sfx('cleave'); k.sfx('shatter', at, { volume: 0.5, pitch: 1.4 });
@@ -96,8 +97,8 @@ export const quietcut: Rite = {
     k.quake(at, 0.55, 0.5);
     for (const [i, c] of cuts.entries()) {
       const d = c.b.clone().sub(c.a).normalize();
-      fx.beam(c.a, c.b, { color: k.color, width: 0.26, seconds: 0.42 + (i % 5) * 0.05, grow: 0.06, fade: 0.8, delay: (i % 6) * 0.018 });
-      fx.beam(c.a, c.b, { color: INK, width: 0.62, seconds: 0.3, grow: 0.05, fade: 0.9, dark: true, delay: 0.03 + (i % 6) * 0.018 });
+      fx.beam(c.a, c.b, { color: k.color, width: 0.34, seconds: 0.42 + (i % 5) * 0.05, grow: 0.06, fade: 0.8, taper: 2, flow: 0, delay: (i % 6) * 0.018 });
+      fx.beam(c.a, c.b, { color: INK, width: 0.5, seconds: 0.26, grow: 0.05, fade: 0.9, dark: true, taper: 2, flow: 0, delay: 0.03 + (i % 6) * 0.018 });
       if (i % 3 === 0) fx.slash(c.m, d, { color: k.color, size: rand(2.5, 4.5), roll: rand(-1.5, 1.5), seconds: 0.4, curl: 0.7, delay: (i % 6) * 0.02 });
       // Each line really passes through the terrain.
       for (let s = 0; s < R * 2.2; s += 0.6) {
@@ -127,13 +128,13 @@ export const rederrand: Rite = {
     ctx.player.vel.set(0, 1.5, 0);
     ctx.player.impulse(dir.clone().multiplyScalar(66), 0.22);
     let live = true;
-    const base = (o: number) => (b: V3, e: V3) => { k.chest(b).add(vec(0, o - 0.5, 0)); e.copy(b).setY(b.y + 1); };
-    for (const o of [0, 0.35]) fx.trail(base(o), { color: o ? 0xffffff : k.color, seconds: 0.34, alive: () => live, boost: o ? 0.5 : 1.6 });
+    const ribbon = (low: number, high: number) => (b: V3, e: V3) => { k.chest(b).add(vec(0, low, 0)); e.copy(b).setY(b.y + high - low); };
+    fx.trail(ribbon(-0.35, 0.15), { color: k.color, seconds: 0.26, alive: () => live, boost: 1.1 }); fx.trail(ribbon(0.3, 0.42), { color: k.color, seconds: 0.2, alive: () => live, boost: 1.4 });
     fx.halo(start, dir, { color: k.color, size: 2.6, seconds: 0.3 });
     fx.smoke(k.feet, { color: 0x3a3138, count: 5, size: 0.8 });
     const hit = new Map<number, ReturnType<Cast['near']>[number]>();
     yield* over(0.2, () => {
-      for (const a of k.near(k.chest(), 2.2)) if (!hit.has(a.id)) { hit.set(a.id, a); a.applyStatus('stagger', 0.7); fx.beam(middle(a).addScaledVector(dir, -3), middle(a).addScaledVector(dir, 3), { color: 0xffe0e0, width: 0.05, seconds: 0.5, grow: 0.1 }); }
+      for (const a of k.near(k.chest(), 2.2)) if (!hit.has(a.id)) { hit.set(a.id, a); a.applyStatus('stagger', 0.7); fx.beam(middle(a).addScaledVector(dir, -3), middle(a).addScaledVector(dir, 3), { color: 0xffe0e0, width: 0.06, seconds: 0.5, grow: 0.1, taper: 2, flow: 0 }); }
       fx.burst(k.chest(), { color: k.color, count: 6, speed: 3, seconds: 0.5, radius: 0.6 });
     });
     live = false;
@@ -163,12 +164,13 @@ export const horizon: Rite = {
   charging(k, charge) {
     const { fx, props } = k, foot = k.hand().add(vec(0, 0.3, 0)), h = BLADE * Math.min(1, 0.1 + charge) ** 1.4;
     if (!props.size) {
-      props.set('blade', fx.beam(foot, foot, { color: k.color, width: 1, seconds: 2, bright: 0.8, taper: 1 }));
-      props.set('ink', fx.beam(foot, foot, { color: INK, width: 1.9, seconds: 2, dark: true, taper: 1 }));
-      fx.sigil(k.feet, { color: k.color, radius: 4.5, seconds: 6, sides: 5 });
+      // A black blade with burning edges, and one thin line of light down its spine.
+      props.set('ink', fx.beam(foot, foot, { color: k.color, width: 1.9, seconds: 2, dark: true, taper: 2 }));
+      props.set('blade', fx.beam(foot, foot, { color: k.color, width: 1, seconds: 2, taper: 2, flow: 0 }));
+      fx.sigil(k.feet, { color: k.color, radius: 4.5, seconds: 2.4, sides: 5 });
     }
-    const w = 0.35 + 0.6 * charge;
-    for (const [name, wide] of [['blade', w], ['ink', w * 1.7]] as const) (props.get(name) as Handle).move(foot).set(4, foot.x, foot.y + h, foot.z).set(12, wide).hold(0.3);
+    const w = 0.25 + 0.75 * charge;
+    for (const [name, wide] of [['blade', w * 0.16], ['ink', w]] as const) (props.get(name) as Handle).move(foot).set(4, foot.x, foot.y + h, foot.z).set(12, wide).hold(0.3);
     fx.veil(0x100205, { strength: 0.72 * charge, seconds: 0.2, attack: 0.05 });
     if (Math.random() < 0.6) fx.gather(foot.clone().setY(foot.y + h * Math.random()), { color: k.color, radius: 5, count: 4, seconds: 0.35 });
     if (Math.random() < 0.3) fx.rubble(k.feet, { block: B.STONE, count: 1, speed: 3, spread: 3, gravity: -3, size: 0.2 });
@@ -179,7 +181,7 @@ export const horizon: Rite = {
     ctx.combat.freeze(0.9);
     k.pose('heavy', 0.9);
     k.sfx('swingHeavy', undefined, { pitch: 0.6 }); k.sfx('cleave', undefined, { pitch: 0.7 });
-    k.shot([2.6, 2.2, 7], [3.4, 3.2, 9.5], () => foot.clone().addScaledVector(flat, 10), 1.25);
+    k.shot([3, 2.6, 6.5], [4.6, 7, 10.5], () => foot.clone().addScaledVector(flat, 10), 1.25);
     fx.veil(0x100205, { strength: 0.8, seconds: 0.55, attack: 0.02, release: 0.6 });
     const tip = vec();
     let falling = true;
@@ -189,11 +191,11 @@ export const horizon: Rite = {
     yield* over(0.2, (t) => {
       const a = (Math.PI / 2) * (1 - t * t * t) - 0.03;
       tip.copy(foot).addScaledVector(flat, Math.cos(a) * BLADE); tip.y += Math.sin(a) * BLADE;
-      for (const [h, w] of [[blade, 1], [ink, 1.8]] as const) h?.move(foot).set(4, tip.x, tip.y, tip.z).set(12, w).hold(0.3);
+      for (const [h, w] of [[blade, 0.2], [ink, 1.3]] as const) h?.move(foot).set(4, tip.x, tip.y, tip.z).set(12, w).hold(0.3);
     });
     falling = false;
     ctx.hitstop(0.16);
-    ctx.post.flash(0xffe8e8, 0.7, 0.25); ctx.post.impact(1); ctx.cam.punch(-10);
+    ctx.post.flash(0xffe8e8, 0.45, 0.2); ctx.post.impact(1); ctx.cam.punch(-10);
     k.shake(1, 0.9); k.sfx('explosion'); k.sfx('cleave', undefined, { pitch: 0.5 });
     const from = k.feet.clone().addScaledVector(flat, 1.5), side = k.right;
     k.line(from.clone().setY(from.y + 1), from.clone().addScaledVector(flat, reach).setY(from.y + 1), 3, 130 * lerp(0.55, 1, k.charge), { push: 6, lift: 9, poise: 90, status: 'bleed', seconds: 4, power: 6 });
@@ -208,7 +210,7 @@ export const horizon: Rite = {
         if (id && Math.random() < 0.05) fx.rubble(c.setY(p.y + 0.4), { block: id, count: 1, speed: 13, size: 0.75, dir: vec(0, 1, 0), color: k.color, heat: 0.4 });
       }
       if (row % 2 === 0) {
-        fx.beam(p.clone().setY(p.y - 3), p.clone().setY(p.y + rand(4, 9)), { color: k.color, width: rand(0.5, 1.1), seconds: rand(0.4, 0.7), grow: 0.12, fade: 0.8, taper: 0.6 });
+        fx.beam(p.clone().setY(p.y - 3), p.clone().setY(p.y + rand(4, 9)), { color: k.color, width: rand(0.3, 0.8), seconds: rand(0.4, 0.8), grow: 0.12, fade: 0.8, taper: 2 });
         fx.burst(p, { color: k.color, count: 12, speed: 13, dir: vec(0, 1, 0), spread: 0.5, seconds: 0.9 });
       }
       if (row % 4 === 0) { fx.smoke(p, { color: 0x33292f, count: 4, size: 1.3, seconds: 1.8, rise: 2 }); fx.light(p, { color: k.color, intensity: 1, radius: 6, seconds: 0.9 }); }

@@ -121,7 +121,7 @@ export const slashes = (c: Clock) => new Batch(c, {
       float edge = smoothstep(0.0, 0.03, v) * smoothstep(0.16, 0.05, v);
       float body = smoothstep(0.66, 0.1, v + (strands - 0.5) * 0.25) * smoothstep(0.0, 0.05, v);
       float tip = smoothstep(0.16, 0.0, head - u) * step(vT, vQ.w * 1.3);
-      vec3 light = vC.rgb * body * (0.7 + 0.9 * strands) + mix(vC.rgb, vec3(1.0), 0.8) * (edge * 3.0 + tip * 1.6);
+      vec3 light = vC.rgb * body * (0.7 + 0.9 * strands) + mix(vC.rgb, vec3(1.0), 0.7) * (edge * 1.8 + tip * 1.0);
       float ink = vQ.y * smoothstep(0.3, 0.52, v) * smoothstep(1.0, 0.7, v + (strands - 0.5) * 0.8);
       float fade = 1.0 - out_ * out_;
       return vec4(light * keep * fade * vQ.z * (1.0 - ink * 0.75), min(1.0, ink + body * 0.8 + edge) * keep * fade);
@@ -157,6 +157,7 @@ export const bolts = (c: Clock) => new Batch(c, {
       vec3 p = point(s), n = point(min(1.0, s + e)), m = point(max(0.0, s - e));
       vec3 side = normalize(cross(n - m, cameraPosition - p) + 1e-5);
       float dist = distance(cameraPosition, p), w = max(iP.x, dist * 0.0022);
+      w *= mix(1.0, 0.3, smoothstep(0.25, 0.9, t));
       if (iQ.w >= 0.0) w *= 1.0 - s * 0.85;
       vV = uv.y * 2.0 - 1.0; vS = s; vThin = iQ.w >= 0.0 ? 0.6 : 1.0;
       gl_Position = projectionMatrix * viewMatrix * vec4(p + side * vV * w * 5.0, 1.0);
@@ -170,13 +171,13 @@ export const bolts = (c: Clock) => new Batch(c, {
       float power = exp(-vAge * 9.0) * 1.6 + 0.9 * smoothstep(0.24, 0.27, vT) * exp(-(vT - 0.25) * 11.0) + 0.6 * smoothstep(0.47, 0.5, vT) * exp(-(vT - 0.48) * 13.0);
       power *= 0.75 + 0.25 * h11(floor(uClock * 40.0) + vC.w * 100.0);
       float after = (1.0 - vT) * 0.24;
-      float core = smoothstep(0.2, 0.09, r), glow = pow(1.0 - r, 3.0);
+      float core = smoothstep(0.17, 0.07, r), glow = pow(1.0 - r, 3.0);
       vec3 c = mix(vC.rgb, vec3(1.0), 0.86) * core * (power * 2.8 + after * 2.0) + vC.rgb * glow * (power * 1.4 + after);
       return vec4(c * lead * vThin, core * lead * min(1.0, power) * 0.5);
     }`,
 });
 
-/** Beam from iA to iB. iP = radius, grow share, fade share, flow speed. iQ = darkness of the core (void beams), start taper, brightness. */
+/** Beam from iA to iB. iP = radius, grow share, fade share, flow speed. iQ = darkness of the core (void beams), taper (1 = start, 2 = both ends, like a cut), brightness. */
 export const beams = (c: Clock) => new Batch(c, {
   geometry: new THREE.CylinderGeometry(1, 1, 1, 24, 12, true), capacity: 64, order: 13,
   vertex: /* glsl */ `
@@ -188,7 +189,7 @@ export const beams = (c: Clock) => new Batch(c, {
       float s = position.y + 0.5, m = s * len;
       float on = ease(t / max(iP.y, 0.001)), off = 1.0 - smoothstep(1.0 - iP.z, 1.0, t);
       float r = iP.x * (on + 0.35 * sin(3.14159 * clamp(t / max(iP.y, 0.001), 0.0, 1.0))) * mix(0.04, 1.0, off * off);
-      r *= mix(1.0, smoothstep(0.0, iP.x * 2.2, m), iQ.y) * (1.0 + 0.07 * sin(m * 1.1 - age * 40.0));
+      r *= iQ.y > 1.5 ? pow(max(0.0, sin(3.14159 * s)), 0.8) + 0.02 : mix(1.0, smoothstep(0.0, iP.x * 2.2, m), iQ.y) * (1.0 + 0.07 * sin(m * 1.1 - age * 40.0));
       vN = x * position.x + y * position.z;
       vec3 p = mix(iA.xyz, iB.xyz, s) + vN * r;
       vView = cameraPosition - p; vView -= d * dot(vView, d); vAlong = m; vLen = len; vRad = max(r, 0.02); vQ = iQ; vP = iP; vAng = atan(position.z, position.x);
@@ -200,14 +201,15 @@ export const beams = (c: Clock) => new Batch(c, {
       float f = abs(dot(normalize(vN), normalize(vView)));
       float flow = vAge * vP.w;
       float swirl = n2(vec2(vAng * 1.9 + vAlong * 0.5, (vAlong - flow) * 0.6)) * 0.6 + n2(vec2(vAng * 4.0 - vAlong * 0.9, (vAlong - flow * 1.6) * 1.1)) * 0.4;
+      if (vP.w <= 0.0) swirl = 0.5;
       float ends = smoothstep(0.0, 0.4, vAlong) * smoothstep(0.0, 0.6, vLen - vAlong);
       float core = smoothstep(0.8, 0.97, f + (swirl - 0.5) * 0.12), shell = pow(f, 2.4) * (0.35 + 1.2 * swirl), rim = smoothstep(0.55, 0.05, f) * smoothstep(0.0, 0.12, f);
       if (vQ.x > 0.5) {
         // A hole with a burning edge.
         float hole = smoothstep(0.3, 0.55, f + (swirl - 0.5) * 0.3);
-        return vec4(vC.rgb * ((1.0 - hole) * pow(f + 0.35, 1.5) * 3.4 + smoothstep(0.62, 0.8, swirl) * hole * 0.6) * ends, hole * ends);
+        return vec4(vC.rgb * ((1.0 - hole) * pow(f + 0.35, 1.5) * 4.0 + smoothstep(0.62, 0.8, swirl) * hole * 0.6) * ends, hole * ends);
       }
-      vec3 col = mix(vC.rgb, vec3(1.0), 0.85) * core * 3.0 + vC.rgb * (shell * 1.5 + rim * 0.5);
+      vec3 col = mix(vC.rgb, vec3(1.0), 0.8) * core * 1.8 + vC.rgb * (shell * 1.15 + rim * 0.4);
       return vec4(col * ends * vQ.z, core * ends * 0.6);
     }`,
 });
@@ -293,7 +295,7 @@ export const glows = (c: Clock) => new Batch(c, {
         float hollow = smoothstep(0.0, 1.0, (vT - 0.15) * 1.5), spike = step(w, 1.0 - r / max(reach, 0.01)) * step(hollow * reach, r);
         float isInk = step(0.55, h11(s * 1.7 + vC.w * 300.0)) * vQ.z;
         float centre = smoothstep(0.34, 0.2, r) * (1.0 - smoothstep(0.1, 0.35, vT));
-        return vec4(mix(white * 3.0, vec3(0.0), isInk) * spike * b + white * 4.0 * centre * b, max(spike, centre));
+        return vec4(mix(white * 1.7, vec3(0.0), isInk) * spike * b + white * 2.2 * centre * b, max(spike, centre));
       }
       if (k < 3.5) {
         float n = n2(vec2(a * 5.0, vC.w * 80.0)), at = 0.86;

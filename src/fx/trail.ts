@@ -35,7 +35,7 @@ export class Trail {
           float n = n2(vec2(vAge * 5.0 + uSeed, vSide * 13.0)), k = 1.0 - vAge;
           float keep = smoothstep(vAge * 1.1 - 0.15, vAge * 1.1 + 0.1, n * 0.6 + vSide * 0.55);
           float edge = smoothstep(0.82, 0.97, vSide), body = vSide * vSide;
-          vec3 c = (uColor * body * (0.5 + 0.8 * n) + mix(uColor, vec3(1.0), 0.8) * edge * 1.8 * k) * keep * k;
+          vec3 c = (uColor * body * (0.5 + 0.8 * n) + mix(uColor, vec3(1.0), 0.8) * edge * 1.0 * k) * keep * k;
           gl_FragColor = vec4(c, (0.4 * body * (1.0 - edge)) * keep * k);
           ${OUTPUT}
         }`,
