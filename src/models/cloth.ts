@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { BONE as B, type PoseSkeleton } from './skeleton';
 
 const V = () => new THREE.Vector3();
-const _rest = V(), _want = V(), _o = V(), _pivot = V(), _thigh = V(), _root = new THREE.Matrix4();
+const _rest = V(), _want = V(), _o = V(), _pivot = V(), _thigh = V(), _rootP = V(), _scale = V();
 const _base = new THREE.Quaternion(), _rootQ = new THREE.Quaternion(), _inv = new THREE.Quaternion();
 
 /**
@@ -13,6 +13,7 @@ export class Cloth {
   private dir: THREE.Vector3[] = [];
   private vel: THREE.Vector3[] = [];
   private pivot: THREE.Vector3[] = [];
+  private last = V();
   private started = false;
   /** Extra upward pull, 0..1, while an aura burns. */
   lift = 0;
@@ -22,12 +23,12 @@ export class Cloth {
   }
 
   /** `root` is the character's transform in the world. Bones before the strands must be posed already. */
-  update(dt: number, root: THREE.Object3D, time: number) {
-    const s = this.s, scale = root.scale.x || 1;
-    const jumped = !this.started || root.position.distanceToSquared(_o.setFromMatrixPosition(_root)) > 36;
-    root.updateMatrix();
-    _root.copy(root.matrix);
-    _rootQ.copy(root.quaternion); _inv.copy(_rootQ).invert();
+  update(dt: number, root: THREE.Matrix4, time: number) {
+    const s = this.s;
+    root.decompose(_rootP, _rootQ, _scale);
+    const scale = _scale.x, jumped = !this.started || _rootP.distanceToSquared(this.last) > 36;
+    this.last.copy(_rootP);
+    _inv.copy(_rootQ).invert();
     const h = Math.min(dt, 1 / 30);
     for (const c of s.rig.chains) {
       for (let i = 0; i < c.count; i++) {
@@ -39,7 +40,7 @@ export class Cloth {
         _base.copy(s.q[parent]).multiply(bindInverse(s, parent));
         _rest.applyQuaternion(_base);
         _want.copy(_rest).applyQuaternion(_rootQ);
-        _pivot.copy(s.p[b]).multiplyScalar(scale).applyQuaternion(_rootQ).add(root.position);
+        _pivot.copy(s.p[b]).multiplyScalar(scale).applyQuaternion(_rootQ).add(_rootP);
         if (jumped) { d.copy(_want); v.set(0, 0, 0); this.pivot[b].copy(_pivot); }
         if (h > 0) {
           _o.subVectors(_pivot, this.pivot[b]).divideScalar(h * scale).clampLength(0, 9);
