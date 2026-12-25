@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Build, Rig } from '../kit/rig';
 import { Sculpt } from '../kit/sculpt';
 
-const INK = 0x1c0e16, INK2 = 0x050204, BONE = 0xe6dcc8, BONE2 = 0x8a7466, RED = 0xe0062c, DEEP = 0x5c0010, HOLE = 0x060002;
+const INK = 0x452232, INK2 = 0x160810, BONE = 0xe6dcc8, BONE2 = 0x8a7466, RED = 0xe0062c, DEEP = 0x5c0010, HOLE = 0x060002;
 type V3 = [number, number, number];
 type Wear = (parent: THREE.Object3D, g: THREE.BufferGeometry) => THREE.Mesh;
 
