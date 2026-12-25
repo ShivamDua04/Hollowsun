@@ -64,8 +64,8 @@ export class Husk extends Walker {
   private swing(reach: number, mult = 1) { return () => { this.ctx.fx.slash(this.centre(_v), this.forward(_f), { color: NAME, size: reach, roll: this.spin * 0.5, seconds: 0.16 }); this.landed = this.hit(reach, 0.85, { mult }); }; }
   private landed = false;
   private *chop(): Script {
-    yield* this.strike('slash1', 0.6, this.swing(2.1, 1.1), { step: 2.5 });
-    if (this.tier >= 2 && Math.random() < 0.5) yield* this.strike('slash2', 0.45, this.swing(2.1), { step: 2, pitch: 1.1 });
+    yield* this.strike('slash1', 0.6, this.swing(2.3, 1.1), { step: 3.5 });
+    if (this.tier >= 2 && Math.random() < 0.5) yield* this.strike('slash2', 0.45, this.swing(2.3), { step: 3, pitch: 1.1 });
     yield* this.stumble();
   }
   private *flurry(): Script {
