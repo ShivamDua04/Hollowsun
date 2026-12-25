@@ -53,7 +53,7 @@ export const needles: Rite = {
           n.state = 1; n.target = k.target(34);
           const near = k.near(n.target?.pos ?? k.feet, 7);
           if (n.target && near.length > 1) n.target = near[set.indexOf(n) % Math.min(near.length, 4)];
-          k.sfx('swing', n.pos, { pitch: 1.6 + rand(-0.1, 0.2), volume: 0.6 }); fx.halo(n.pos, n.dir, { color: k.color, size: 0.9, seconds: 0.25 }); k.shake(0.08);
+          k.sfx('swing', n.pos, { pitch: 1.6 + rand(-0.1, 0.2), volume: 0.6 }); fx.burst(n.pos, { color: SNOW, count: 8, speed: 5, seconds: 0.35 }); k.shake(0.08);
         } else if (n.state === 1) {
           n.life -= dt;
           if (n.target?.alive) n.dir.lerp(middle(n.target).sub(n.pos).normalize(), Math.min(1, 9 * dt)).normalize();
@@ -92,11 +92,11 @@ export const winterarrives: Rite = {
       at.copy(start).addScaledVector(dir, i); at.y += 1; k.ground(at, 14);
       for (let w = -half; w <= half; w += 1.05) {
         const p = at.clone().addScaledVector(right, w + rand(-0.3, 0.3)); p.y += 1; k.ground(p, 6);
-        const out = dir.clone().multiplyScalar(0.55).addScaledVector(right, (w / half) * 0.35 + rand(-0.2, 0.2)).add(UP).normalize(), tall = lerp(1, 4.6, crest ** 1.4) * (1 - 0.35 * Math.abs(w / half)) * rand(0.6, 1.25);
-        fx.spike(p, out, { color: k.color, length: tall * 1.25, width: 0.5 + tall * 0.2, seconds: rand(1.7, 2.3), rise: 0.13, fall: 0.16 });
+        const out = dir.clone().multiplyScalar(0.55).addScaledVector(right, (w / half) * 0.35 + rand(-0.2, 0.2)).add(UP).normalize(), tall = lerp(1.5, 6.2, crest ** 1.2) * (1 - 0.35 * Math.abs(w / half)) * rand(0.6, 1.25);
+        fx.spike(p, out, { color: k.color, length: tall * 1.25, width: 0.6 + tall * 0.24, seconds: rand(1.7, 2.3), rise: 0.13, fall: 0.16 });
         // Real blocks grow inside the crystals, so the wave is still there when they melt back.
-        const x = Math.floor(p.x), y = Math.floor(p.y), z = Math.floor(p.z), high = Math.round(tall * (crest > 0.8 ? 1.05 : 0.45) + rand(-0.6, 0.3));
-        if (i > 2 && !ctx.player.overlapsCell(x, y, z) && !k.near(p, 0.7).length) for (let h = 0; h < high; h++) k.carver.build(x + Math.round(dir.x * h * 0.3), y + h, z + Math.round(dir.z * h * 0.3), B.ICE);
+        const x = Math.floor(p.x), y = Math.floor(p.y), z = Math.floor(p.z), high = Math.round(tall * (crest > 0.8 ? 0.85 : 0.35) + rand(-0.6, 0.3));
+        if (i > 4 && !ctx.player.overlapsCell(x, y, z) && !k.near(p, 0.7).length) for (let h = 0; h < high; h++) k.carver.build(x + Math.round(dir.x * h * 0.3), y + h, z + Math.round(dir.z * h * 0.3), B.ICE);
         if (Math.random() < 0.5) k.carver.cut(x, y - 1, z, B.SNOW);
       }
       fx.smoke(at, { color: 0xb9d6e4, count: 2, size: 1 + crest, seconds: 1.3, opacity: 0.4, spread: half * 1.6 });

@@ -8,8 +8,8 @@ const GOLD = 0xffb347, SOOT = 0x2b2024;
 /** Column of fire that leaps out of the ground. */
 export function geyser(k: Cast, at: V3, size: number) {
   const { fx } = k;
-  fx.beam(at.clone().setY(at.y - 0.5), at.clone().setY(at.y + 5.5 * size), { color: k.color, width: 1.1 * size, seconds: 0.55, grow: 0.15, fade: 0.8 });
-  for (let i = 0; i < 4; i++) fx.ball(at, { color: k.color, radius: rand(0.45, 0.8) * size, seconds: rand(0.6, 1), vel: vec(rand(-1, 1), rand(4, 11) * size, rand(-1, 1)), drag: 2.4, delay: i * 0.04 });
+  fx.beam(at.clone().setY(at.y - 0.5), at.clone().setY(at.y + 5.5 * size), { color: k.color, width: 0.75 * size, seconds: 0.55, grow: 0.15, fade: 0.8, taper: 2 });
+  for (let i = 0; i < 4; i++) fx.ball(at, { color: k.color, radius: rand(0.28, 0.55) * size, seconds: rand(0.6, 1), vel: vec(rand(-1, 1), rand(4, 11) * size, rand(-1, 1)), drag: 2.4, delay: i * 0.04 });
   fx.burst(at, { color: GOLD, count: 20, speed: 12 * size, dir: UP, spread: 0.45, seconds: 1 });
 }
 
@@ -29,15 +29,16 @@ export const cinderarrow: Rite = {
   lock: 0.35, chargeTime: 0.9, minCharge: 0.15, chargePose: 'castDraw',
   charging(k, charge) {
     k.refresh();
-    const { fx, props, dir } = k, grip = k.chest().add(vec(0, 0.3, 0)).addScaledVector(dir, 0.95), nock = grip.clone().addScaledVector(dir, -0.25 - 0.75 * charge), tip = grip.clone().addScaledVector(dir, 0.55);
+    const { fx, props, dir } = k, grip = k.chest().add(vec(0, 0.35, 0)).addScaledVector(dir, 1.1).addScaledVector(k.right, 0.3), side = dir.clone().addScaledVector(k.right, -1.1).normalize(), nock = grip.clone().addScaledVector(dir, -0.25 - 0.75 * charge), tip = grip.clone().addScaledVector(dir, 0.55);
     if (!props.size) {
-      props.set('bow', fx.slash(grip, dir, { color: k.color, size: 1.15, roll: Math.PI / 2, seconds: 2, thickness: 0.3, arc: 1.25, curl: 0.95, reveal: 0.1 }));
+      props.set('bow', fx.slash(grip, side, { color: k.color, size: 1.5, roll: Math.PI / 2, seconds: 2, thickness: 0.3, arc: 1.25, curl: 0.95, reveal: 0.1 }));
       props.set('arrow', fx.beam(nock, tip, { color: GOLD, width: 0.12, seconds: 2 }));
       for (const s of [1, -1]) props.set(`string${s}`, fx.beam(nock, tip, { color: k.color, width: 0.025, seconds: 2 }));
     }
-    (props.get('bow') as Handle).move(grip).aim(dir).hold(0.13);
+    // Turned part way to the side, or the caster would only see its edge.
+    (props.get('bow') as Handle).move(grip).aim(side).hold(0.13);
     (props.get('arrow') as Handle).move(nock).set(4, tip.x, tip.y, tip.z).set(12, 0.05 + 0.07 * charge).hold(0.3);
-    for (const s of [1, -1]) (props.get(`string${s}`) as Handle).move(nock).set(4, grip.x - dir.x * 0.75, grip.y + s * 1.05, grip.z - dir.z * 0.75).hold(0.3);
+    for (const s of [1, -1]) (props.get(`string${s}`) as Handle).move(nock).set(4, grip.x - side.x, grip.y + s * 1.42, grip.z - side.z).hold(0.3);
     fx.gather(tip, { color: k.color, radius: 1.5, count: charge < 1 ? 3 : 1, seconds: 0.3, kind: 'mote', size: 0.07 });
     if (charge >= 1 && Math.random() < 0.4) fx.burst(tip, { color: GOLD, count: 3, speed: 2, gravity: -4, seconds: 0.4 });
   },
@@ -47,8 +48,7 @@ export const cinderarrow: Rite = {
     k.pose('castPoint', 1.5);
     k.sfx('fire'); k.sfx('swing', undefined, { pitch: 0.8 });
     ctx.cam.punch(-4 - 5 * charge); k.shake(0.12 + 0.2 * charge);
-    fx.halo(p, k.dir, { color: k.color, size: 1.4 + 1.6 * charge, seconds: 0.3 });
-    if (charge >= 1) fx.halo(p.clone().addScaledVector(k.dir, 2), k.dir, { color: GOLD, size: 4, seconds: 0.4 });
+    fx.halo(p, k.dir, { color: k.color, size: 1.2 + 1.2 * charge, seconds: 0.25, bright: 0.7 });
     fx.flare(p, { color: k.color, size: 1.5 + charge });
     let live = true;
     const shaft = fx.beam(p, p, { color: GOLD, width: 0.16 + 0.16 * charge, seconds: 3 });
@@ -96,8 +96,8 @@ export const footfall: Rite = {
     yield 0.06;
     const at = k.ground(k.feet.clone());
     k.sfx('explosion', at, { pitch: 0.9 }); k.shake(0.7, 0.5); ctx.cam.punch(8); ctx.post.impact(0.6); ctx.hitstop(0.07);
-    fx.impact(at.clone().setY(at.y + 0.5), { color: k.color, size: 3 }); fx.cracks(at, { color: k.color, radius: 11, seconds: 3.4 });
-    fx.ring(at, { color: k.color, radius: 11, seconds: 0.6 }); fx.light(at, { color: k.color, intensity: 1.2, radius: 12, seconds: 1.2 });
+    fx.impact(at.clone().setY(at.y + 0.5), { color: k.color, size: 2.4 }); fx.cracks(at, { color: k.color, radius: 11, seconds: 3.4, strength: 0.65 });
+    fx.ring(at, { color: k.color, radius: 11, seconds: 0.6 }); fx.light(at, { color: k.color, intensity: 0.5, radius: 12, seconds: 1.2 });
     fx.burst(at, { color: GOLD, count: 50, speed: 13, dir: UP, spread: 1.4, seconds: 0.9 });
     const hit = new Set<number>();
     for (let ring = 0; ring < 3; ring++) {
@@ -135,9 +135,9 @@ export const kilnbreath: Rite = {
     yield* over(1.2, (t, dt) => {
       k.refresh();
       const { dir } = k, h = k.hand().addScaledVector(dir, 0.3), power = Math.min(1, t * 8) * (t > 0.85 ? (1 - t) / 0.15 : 1);
-      for (let i = 0; i < 3; i++) {
-        const spread = vec(rand(-1, 1), rand(-0.7, 0.9), rand(-1, 1)).multiplyScalar(0.3), v = dir.clone().add(spread).normalize().multiplyScalar(rand(20, 34) * power);
-        fx.ball(h, { color: k.color, radius: rand(0.55, 1.05), seconds: rand(0.5, 0.85), vel: v, drag: 1.9, rise: 3, grow: 1.6, cool: 1.05, soot: 0.6 });
+      for (let i = 0; i < (power > 0.6 ? 3 : 0); i++) {
+        const spread = vec(rand(-1, 1), rand(-0.7, 0.9), rand(-1, 1)).multiplyScalar(0.3), v = dir.clone().add(spread).normalize().multiplyScalar(rand(22, 36));
+        fx.ball(h, { color: k.color, radius: rand(0.26, 0.5), seconds: rand(0.5, 0.85), vel: v, drag: 1.7, rise: 3, grow: 4, cool: 1, soot: 0.6 });
       }
       fx.burst(h, { color: GOLD, count: 6, speed: 30, dir, spread: 0.35, seconds: 0.6, gravity: -3 });
       if (Math.random() < 0.25) fx.smoke(h.clone().addScaledVector(dir, rand(6, 10)), { color: SOOT, count: 2, size: 1.3, rise: 3, seconds: 1.4 });
@@ -166,7 +166,7 @@ export const smallsun: Rite = {
     id: 'smallsun', name: 'The Small Sun', school: 'ember', cost: 85, cooldown: 60, input: 'hold', unlock: { sovereign: 'goroth' },
     description: 'Hold until the sky goes out. Let go, and for one second there is a sun again.',
   },
-  lock: 3.4, chargeTime: 2.4, minCharge: 0.75, mustHold: true, chargePose: 'castRaise',
+  lock: 4, chargeTime: 2.4, minCharge: 0.75, mustHold: true, chargePose: 'castRaise',
   charging(k, charge) {
     k.refresh();
     const { fx, props, ctx } = k, over_ = k.chest().setY(k.feet.y + 4.2 + charge * 1.6), r = lerp(0.15, 1.5, charge ** 1.5);
@@ -176,7 +176,7 @@ export const smallsun: Rite = {
     if (!props.has('sun')) {
       props.set('sun', fx.sun(over_, { color: k.color, radius: 1, seconds: 10 }));
       props.set('mark', fx.circle(at, UP, { color: k.color, size: 9, seconds: 10, sides: 3, ink: 0.7 }));
-      fx.sigil(k.feet, { color: k.color, radius: 6, seconds: 7, sides: 3 });
+      fx.sigil(k.feet, { color: k.color, radius: 6, seconds: 4.6, sides: 3 });
       ctx.sky.setMood('goroth');
     }
     (props.get('sun') as Handle).move(over_).set(12, r).hold(0.4);
@@ -193,7 +193,7 @@ export const smallsun: Rite = {
     (props.get('mark') as Handle | undefined)?.hold(0.3);
     k.pose('castPoint', 0.45);
     ctx.combat.freeze(3);
-    k.shot([2.2, 0.4, 5], [3.4, 1.4, 9], () => vec().lerpVectors(at, high, 0.32), 3.1, 72);
+    k.shot([2.2, 0.4, 5], [3, 1, 7.5], () => vec().lerpVectors(at, high, 0.32), 1.5, 72);
     fx.veil(0x030102, { strength: 0.93, seconds: 1.5, attack: 0.1, release: 0.05 });
     // It rises without a sound and hangs over them.
     yield* over(0.75, (t) => {
@@ -213,6 +213,8 @@ export const smallsun: Rite = {
     fx.eclipse(at.clone().setY(at.y + 3), vec(), { color: k.color, size: 16, seconds: 0.13 });
     yield 0.1;
     blast(k, at, charge);
+    // Far back and low, so the column towers over a very small swordsman.
+    k.shot([2.5, 1.8, 11], [4, 5, 21], () => at.clone().setY(at.y + 15), 2.7, 84);
     yield* aftermath(k, at);
     ctx.sky.setMood(null);
   },
@@ -223,7 +225,7 @@ function blast(k: Cast, at: V3, charge: number) {
   k.sfx('nuke'); k.sfx('explosion', at, { pitch: 0.5 });
   ctx.post.flash(0xffffff, 1, 1.1); ctx.post.impact(1); ctx.cam.punch(18); ctx.hitstop(0.22);
   k.shake(1.6, 4);
-  fx.veil(0xfff2dc, { strength: 1, seconds: 0.16, attack: 0.001, release: 0.7 });
+  fx.veil(0xfff2dc, { strength: 1, seconds: 0.16, attack: 0.001, release: 0.35 });
   ctx.crater(at.clone().setY(at.y + 1.5), R, { scorch: B.EMBER_ROCK });
   k.area(at, 28, 340 * charge, { push: 26, lift: 14, poise: 200, status: 'burn', seconds: 8, power: 8, edge: 0.25 });
   fx.sun(at, { color, radius: R * 1.1, seconds: 1.5, grow: 0.16, fade: 0.7 });
@@ -233,9 +235,9 @@ function blast(k: Cast, at: V3, charge: number) {
   fx.beam(at.clone().setY(at.y - 6), at.clone().setY(at.y + 90), { color, width: 7, seconds: 1.3, grow: 0.08, fade: 0.85 });
   const v = vec();
   // Stem, then a cap that rolls outwards on top of it, then a skirt of dust along the ground.
-  for (let i = 0; i < 26; i++) { const a = rand(0, 6.283), h = i / 26; fx.ball(at, { color, radius: rand(2.6, 4) * (1.25 - h * 0.35), seconds: rand(4.6, 6.4), vel: v.set(Math.cos(a) * 2.2, 6 + h * 26, Math.sin(a) * 2.2), drag: 0.95, rise: 0.4, cool: 0.95, soot: 0.2, delay: 0.1 + h * 0.35, churn: 1.2 }); }
+  for (let i = 0; i < 26; i++) { const a = rand(0, 6.283), h = i / 26; fx.ball(at, { color, radius: rand(2.6, 4) * (1.35 - h * 0.45), seconds: rand(4.6, 6.4), vel: v.set(Math.cos(a) * 2.2, 1 + h * 31, Math.sin(a) * 2.2), drag: 0.95, rise: 0.4, cool: 0.95, soot: 0.2, delay: 0.1 + h * 0.35, churn: 1.2 }); }
   for (let i = 0; i < 34; i++) { const a = (i / 17) * 6.283 + rand(-0.15, 0.15), outer = i < 17; fx.ball(at, { color, radius: outer ? rand(4, 5.6) : rand(4.6, 6.6), seconds: rand(5.6, 7.4), vel: v.set(Math.cos(a) * (outer ? 12.5 : 5.5), (outer ? 27 : 32) + rand(-1.5, 1.5), Math.sin(a) * (outer ? 12.5 : 5.5)), drag: 0.85, rise: 0.35, cool: 0.85, soot: 0.1, delay: 0.32 + rand(0, 0.12), churn: 1.6 }); }
-  for (let i = 0; i < 30; i++) { const a = (i / 30) * 6.283; fx.ball(at, { color, radius: rand(1.8, 3), seconds: rand(2.2, 3.4), vel: v.set(Math.cos(a) * 46, 3, Math.sin(a) * 46), drag: 1.7, rise: 1, cool: 2.4, delay: 0.12, grow: 0.8 }); }
+  for (let i = 0; i < 30; i++) { const a = (i / 30) * 6.283; fx.ball(at, { color, radius: rand(1.8, 3), seconds: rand(2.2, 3.4), vel: v.set(Math.cos(a) * 33, 3, Math.sin(a) * 33), drag: 1.7, rise: 1, cool: 1.7, delay: 0.12, grow: 0.8 }); }
   fx.burst(at, { color: GOLD, count: 400, speed: 60, seconds: 2.6, size: 0.14, gravity: 14, drag: 0.9 });
   fx.burst(at, { color, count: 260, speed: 28, seconds: 5, size: 0.3, gravity: 1.5, kind: 'mote', drag: 0.8 });
   for (const block of [B.EMBER_ROCK, B.STONE]) fx.rubble(at.clone().setY(at.y + 2), { block, count: 60, speed: 44, size: 1.1, seconds: 4.5, spread: 6, color, heat: block === B.STONE ? 0.3 : 0.8 });
