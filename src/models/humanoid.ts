@@ -1,33 +1,41 @@
 import * as THREE from 'three';
-import type { Element, Humanoid, HumanoidAnim, HumanoidLook, WeaponId } from '../core/contract';
+import type { Humanoid, HumanoidAnim, HumanoidLook } from '../core/contract';
+import { Figure, RIG_HEIGHT } from './figure';
+import type { GaitInput } from './gait';
 
-/** STUB: a plain figure. Owned by the hero agent. Used by NPCs, enemies and bosses. Faces -Z. */
+const FIGHTING = /^(slash|heavy|airSlash|plunge|guard|parry|dash|execute|cast|taunt|spin)/;
+const _p = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quaternion(), _rot = new THREE.Matrix4();
+
+/** An anime-proportioned figure for NPCs, enemies and bosses. Faces -Z, feet at the origin of `root`. */
 export function makeHumanoid(look: HumanoidLook): Humanoid {
-  const root = new THREE.Group(), h = look.height, mats: THREE.MeshLambertMaterial[] = [];
-  const box = (w: number, hh: number, d: number, x: number, y: number, z: number, c: number) => {
-    const mat = new THREE.MeshLambertMaterial({ color: c }); mats.push(mat);
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w * h, hh * h, d * h), mat);
-    m.position.set(x * h, y * h, z * h); m.castShadow = true; root.add(m); return m;
-  };
-  box(0.26, 0.38, 0.14, 0, 0.58, 0, look.primary); box(0.2, 0.2, 0.2, 0, 0.88, 0, look.skin); box(0.22, 0.08, 0.22, 0, 0.98, 0.01, look.hair);
-  const legs = [box(0.1, 0.38, 0.12, -0.07, 0.2, 0, look.secondary), box(0.1, 0.38, 0.12, 0.07, 0.2, 0, look.secondary)];
-  const arms = [box(0.08, 0.36, 0.1, -0.18, 0.58, 0, look.primary), box(0.08, 0.36, 0.1, 0.18, 0.58, 0, look.primary)];
-  let left = 0, length = 1, hit: (() => void) | undefined, stride = 0;
-  const at = (s: number, out: THREE.Vector3) => root.localToWorld(out.set(0.2 * h * s, 0.5 * h, -0.25 * h));
+  const f = new Figure(look), scale = look.height / RIG_HEIGHT;
+  const gait: GaitInput = { speed: 0, dirX: 0, dirZ: 1, vy: 0, onGround: true, sneaking: false, sprinting: false, swimming: false, flying: false, alert: false, time: 0 };
+  const dir = { aim: 0, lookYaw: 0, lookPitch: 0, slouch: look.outfit === 'rags' ? 1 : 0, steering: false }, last = new THREE.Vector3(NaN, 0, 0);
+  let fierce = 0;
   return {
-    root,
-    play(_a: HumanoidAnim, o = {}) { length = left = 0.6 / (o.speed ?? 1); hit = o.onHit; return length; },
-    setWeapon(_id: WeaponId | null, _e?: Element | null) {},
-    hand: (side, out) => at(side === 'R' ? 1 : -1, out),
-    blade(base, tip) { at(1, base); root.localToWorld(tip.set(0.2 * h, 0.6 * h, -h)); },
+    root: f.root,
+    play(anim: HumanoidAnim, o) { if (FIGHTING.test(anim)) fierce = 5; return f.play(anim, o); },
+    setWeapon(id, enchant) { f.setWeapon(id, enchant ?? null); },
+    hand: (side, out) => f.hand(side, out),
+    blade: (base, tip) => f.blade(base, tip),
     update(dt, s) {
-      if (left > 0) { const b = left; left -= dt; if (b > length * 0.5 && left <= length * 0.5) { hit?.(); hit = undefined; } }
-      stride += s.speed * dt * 3;
-      const sw = Math.sin(stride) * Math.min(1, s.speed / 3) * 0.12 * h, a = Math.sin((left > 0 ? left / length : 0) * Math.PI) * 0.4 * h;
-      legs[0].position.z = sw; legs[1].position.z = -sw; arms[0].position.z = -sw; arms[1].position.z = sw - a;
-      for (const m of mats) m.emissive.setScalar(0);
+      fierce = Math.max(0, fierce - dt);
+      // The way it really moved decides which way the legs step.
+      f.root.updateWorldMatrix(true, false);
+      _p.setFromMatrixPosition(f.root.matrixWorld);
+      if (dt > 0 && !Number.isNaN(last.x)) {
+        _d.subVectors(_p, last).applyQuaternion(_q.setFromRotationMatrix(_rot.extractRotation(f.root.matrixWorld)).invert());
+        gait.vy = _d.y / dt / scale;
+        const flat = Math.hypot(_d.x, _d.z);
+        if (flat > 0.002) { gait.dirX = _d.x / flat; gait.dirZ = -_d.z / flat; } else { gait.dirX = 0; gait.dirZ = 1; }
+      }
+      last.copy(_p);
+      gait.speed = s.speed / scale; gait.onGround = s.onGround; gait.time = s.time; gait.alert = !!f.weapon || fierce > 0; gait.sprinting = gait.speed > 6;
+      dir.steering = s.speed > 0.4;
+      f.uniforms.uLight.value.copy(s.light);
+      f.update(dt, gait, dir);
     },
-    setFlash(v) { for (const m of mats) m.emissive.setScalar(v); },
-    dispose() { root.removeFromParent(); },
+    setFlash(v) { f.uniforms.uFlash.value = v; },
+    dispose() { f.dispose(); },
   };
 }
