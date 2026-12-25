@@ -1,3 +1,4 @@
+import * as B from '../blocks';
 import type { Marker, Site } from '../core/contract';
 import type { Noise } from '../noise';
 import { hash3, lerp, smoothstep } from '../noise';
@@ -227,5 +228,12 @@ export class Places {
   build(b: Brush) {
     this.roads.dress(b, (x, z) => this.gen.column(x, z).h);
     for (const f of this.local(b.ox >> 4, b.oz >> 4).build) f.draw(b);
+    for (const m of this.markersIn(b.ox >> 4, b.oz >> 4)) if (m.kind === 'enemy' || m.kind === 'elite' || m.kind === 'lore') this.makeRoom(b, Math.floor(m.x), m.y, Math.floor(m.z));
+  }
+
+  /** Nobody may start inside a prop or over a hole, whatever was drawn there. */
+  private makeRoom(b: Brush, x: number, y: number, z: number) {
+    for (let k = 0; k < 2; k++) if (B.SOLID[b.get(x, y + k, z)]) b.set(x, y + k, z, B.AIR);
+    if (!B.SOLID[b.get(x, y - 1, z)]) b.set(x, y - 1, z, B.GRAVE_SOIL);
   }
 }

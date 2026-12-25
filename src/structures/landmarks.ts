@@ -115,7 +115,7 @@ export function makeLandmark(kind: LandmarkKind, seed: number, x: number, z: num
       });
     }
     case 'camp': {
-      pack(3 + Math.floor(r() * 3), 6, tier > 1 ? 0.55 : 0.25);
+      pack(3 + Math.floor(r() * 3), 5, tier > 1 ? 0.55 : 0.25);
       const cx = x + Math.round(Math.cos(dir + 1.05) * 8), cz = z + Math.round(Math.sin(dir + 1.05) * 8);
       m.add('chest', r() < 0.2 ? 'rare' : 'common', cx, y, cz, lookYaw(cx, cz, x, z));
       return make(16, 13, pad(13, 21), (b) => {
