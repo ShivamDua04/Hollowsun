@@ -282,7 +282,7 @@ function drawIcons() {
     u.uLight.value.setScalar(1.25);
     tilt.add(w.root);
     if (w.offhand) { w.offhand.position.x = 0.03; w.offhand.rotation.set(0, Math.PI, 0); w.root.rotation.z = 0; const pair = new THREE.Group(); pair.add(w.offhand); pair.rotation.x = 1.15; pair.position.set(0.05, 0.16, -0.26); w.root.rotation.x = -0.1; tilt.add(pair); }
-    // Side view, tip towards the upper right.
+    // Side view, tip towards the upper left.
     tilt.rotation.set(-0.78, 0, 0);
     scene.add(tilt);
     scene.updateMatrixWorld(true);

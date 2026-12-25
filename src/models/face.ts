@@ -5,7 +5,7 @@ import type { HumanoidLook } from '../core/contract';
  * Faces and masks are painted on a canvas: left half colour, right half glow; top row eyes open, bottom row closed.
  * The head projects the painting straight from the front, see FACE_BOX.
  */
-export const FACE_BOX = { x: 0.122, y0: -0.062, y1: 0.182 } as const;
+const FACE_BOX = { x: 0.122, y0: -0.062, y1: 0.182 } as const;
 const S = 256;
 const css = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 export const shade = (c: number, k: number) => {
