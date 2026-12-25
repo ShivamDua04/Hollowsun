@@ -96,7 +96,6 @@ export class Duel {
   private *victory(): Script {
     const { ctx, boss } = this, lines = boss.lines.farewell;
     this.clearMinions();
-    ctx.player.gravityScale = 1;
     ctx.hitstop(0.22); ctx.slowmo(0.2, 1.5);
     ctx.post.domain(null); ctx.post.flash(0xffffff, 0.9, 0.35); ctx.post.impact(1); ctx.cam.shake(0.7);
     ctx.audio.sfx('bossDown', { at: boss.pos });
@@ -181,7 +180,6 @@ export class Duel {
     this.arena.heal();
     for (const off of this.offs) off();
     if (!ran || !restore) return;
-    ctx.player.gravityScale = 1;
     ctx.sky.setMood(null); ctx.ui.boss(null); ctx.post.domain(null); ctx.cam.cinematic(null);
     ctx.audio.intensity(0); ctx.audio.music(ctx.sky.isNight ? 'night' : 'explore');
   }
