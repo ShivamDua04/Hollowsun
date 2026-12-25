@@ -11,6 +11,8 @@ export const chunkKey = (cx: number, cz: number) => (cx + OFFSET) * SPAN + (cz +
 export type Edits = Map<number, number>;
 
 class Chunk {
+  /** Height of the highest thing in it. */
+  top = 0;
   blocks: Uint8Array | null = null;
   light: Uint8Array | null = null;
   requested = false;
@@ -272,9 +274,10 @@ export class World {
   private applyMesh(c: Chunk, r: Extract<Result, { type: 'mesh' }>) {
     this.clearMeshes(c);
     c.light = r.light;
+    c.top = r.top + 2;
     c.hasMesh = true;
     if (!c.dirty && !c.meshing) c.urgent = false;
-    const add = (d: MeshData | null, mat: THREE.Material) => {
+    const add = (d: MeshData | null, mat: THREE.Material, near = 0) => {
       if (!d) return;
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(d.position, 4));
@@ -292,8 +295,13 @@ export class World {
       m.matrixAutoUpdate = false;
       m.updateMatrix();
       m.receiveShadow = true;
-      m.castShadow = mat !== waterMaterial;
-      if (mat === cutoutMaterial) m.customDepthMaterial = cutoutDepthMaterial;
+      m.castShadow = false; // see cull()
+      m.userData = { quads: d.quads, fixed: d.fixed, lit: d.quads * 6, shaded: d.quads * 6, near } satisfies Drawn;
+      if (mat === cutoutMaterial) {
+        m.customDepthMaterial = cutoutDepthMaterial;
+        m.onBeforeShadow = () => { g.setDrawRange(0, (m.userData as Drawn).shaded); };
+        m.onAfterShadow = () => { g.setDrawRange(0, (m.userData as Drawn).lit); };
+      }
       if (mat === waterMaterial) m.renderOrder = 2;
       this.group.add(m);
       c.meshes.push(m);
@@ -301,6 +309,43 @@ export class World {
     add(r.solid, solidMaterial);
     add(r.cutout, cutoutMaterial);
     add(r.water, waterMaterial);
+    add(r.deep, solidMaterial, DEEP_RANGE);
+    add(r.inner, cutoutMaterial, INNER_RANGE);
+  }
+
+  /**
+   * Trims what is drawn, once per frame. Only chunks inside the light's box cast shadows, tested as boxes because the
+   * bounding spheres of tall chunks reach far outside it. Fields of plants thin out with distance.
+   */
+  cull(eye: THREE.Vector3, light: THREE.DirectionalLight) {
+    const cam = light.shadow.camera, span = cam.right;
+    _dir.subVectors(light.position, light.target.position).normalize();
+    _right.crossVectors(_up.set(0, 1, 0), _dir).normalize(); _up.crossVectors(_dir, _right);
+    const reach = light.position.distanceTo(light.target.position), half = CS / 2;
+    const buried = this.lightAt(Math.floor(eye.x), Math.floor(eye.y), Math.floor(eye.z))[0] < 0.3;
+    for (const c of this.chunks.values()) {
+      if (!c.meshes.length) continue;
+      const tall = c.top / 2;
+      _to.set(c.cx * CS + half, tall, c.cz * CS + half).sub(light.target.position);
+      const inside = (axis: THREE.Vector3, low: number, high: number) => {
+        const d = _to.dot(axis), r = half * (Math.abs(axis.x) + Math.abs(axis.z)) + tall * Math.abs(axis.y);
+        return d + r > low && d - r < high;
+      };
+      const casts = inside(_right, -span, span) && inside(_up, -span, span) && inside(_dir, reach - cam.far, reach);
+      const far = Math.max(0, Math.hypot(c.cx * CS + half - eye.x, c.cz * CS + half - eye.z) - half);
+      const keep = far < 40 ? 1 : far < 80 ? 0.6 : far < 120 ? 0.35 : 0.2;
+      for (const m of c.meshes) {
+        if (m.material === waterMaterial) continue;
+        const d = m.userData as Drawn;
+        // Without sky light there is no eclipse light either, so these never need to cast shadows.
+        if (d.near) { m.visible = far < d.near * (buried && d.near === DEEP_RANGE ? 2 : 1); continue; }
+        m.castShadow = casts;
+        if (d.quads === d.fixed) continue;
+        d.lit = Math.round(d.fixed + (d.quads - d.fixed) * keep) * 6;
+        d.shaded = (far < 24 ? d.quads : d.fixed) * 6;
+        m.geometry.setDrawRange(0, d.lit);
+      }
+    }
   }
 
   private clearMeshes(c: Chunk) {
@@ -329,3 +374,9 @@ export class World {
     this.group.removeFromParent();
   }
 }
+
+/** How many quads a chunk mesh has, and how many indices are drawn in the view and in the shadow map. */
+interface Drawn { quads: number; fixed: number; lit: number; shaded: number; near: number }
+/** How far away unlit caves and the insides of canopies are drawn, in blocks. Caves are seen twice as far from within. */
+const DEEP_RANGE = 64, INNER_RANGE = 36;
+const _dir = new THREE.Vector3(), _right = new THREE.Vector3(), _up = new THREE.Vector3(), _to = new THREE.Vector3();

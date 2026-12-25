@@ -50,7 +50,7 @@ export class Sky implements SkyApi {
 
   setShadowQuality(fancy: boolean) {
     const s = this.light.shadow, size = fancy ? 4096 : 2048;
-    this.shadowSpan = fancy ? 84 : 60;
+    this.shadowSpan = fancy ? 64 : 48;
     if (s.mapSize.x !== size) {
       s.mapSize.set(size, size);
       s.map?.dispose();
