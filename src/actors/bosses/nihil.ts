@@ -121,7 +121,7 @@ export class Nihil extends Boss {
 
   protected onInterrupt() {
     for (const h of this.hands) { h.busy = false; h.stiff = 6; h.grip = 'open'; }
-    this.wide = 1; this.hover = 0.35; this.ctx.player.gravityScale = 1;
+    this.wide = 1; this.hover = 0.35;
   }
 
   // --- Attacks ------------------------------------------------------------
@@ -305,17 +305,16 @@ export class Nihil extends Boss {
     try {
       yield* over(0.95, (k, dt) => { this.halt(dt); dark.power = 0.45 * k; for (const z of isles) z.power = k; if (Math.random() < dt * 60) { const a = this.arena.random(); this.ctx.fx.burst(v3(a.x, a.y + 0.2, a.z), { color: VIOLET, count: 1, speed: 5, size: 0.1, seconds: 1, dir: _up, spread: 0.05, gravity: -4 }); } });
       this.hover = 5; this.ctx.audio.sfx('void', { at: this.pos }); this.ctx.cam.shake(0.4);
-      p.gravityScale = 0; p.vel.y = 9; p.onGround = false;
-      yield* over(0.7, (k, dt) => { this.halt(dt); p.vel.y = 9 * (1 - k * 0.92); });
-      p.gravityScale = 0.03;
-      yield* over(1.75, (k, dt) => { this.halt(dt); dark.power = 0.45 + 0.75 * k; if (p.vel.y < -0.6) p.vel.y = -0.6; });
-      p.gravityScale = 0.85; this.rig.pose(PRESS, 0.15, outCubic); this.ctx.audio.sfx('swingHeavy', { at: this.pos, pitch: 0.5 });
+      // Gravity belongs to the player's own body, so the lift is a speed held against it frame by frame.
+      const lift = (v: number, dt: number) => { p.vel.y = v + 29 * dt; p.onGround = false; };
+      yield* over(0.7, (k, dt) => { this.halt(dt); lift(9 * (1 - k * 0.92), dt); });
+      yield* over(1.75, (k, dt) => { this.halt(dt); dark.power = 0.45 + 0.75 * k; lift(0.35 - 0.7 * k, dt); });
+      this.rig.pose(PRESS, 0.15, outCubic); this.ctx.audio.sfx('swingHeavy', { at: this.pos, pitch: 0.5 });
       for (let t = 0; t < 1.2;) { const dt = yield; t += dt; if (p.vel.y < -16) p.vel.y = -16; if (p.pos.y - this.arena.floor(p.pos.x, p.pos.z) < 0.15) break; }
       this.ctx.cam.shake(0.8); this.ctx.audio.sfx('explosion', { at: this.pos }); this.ctx.post.flash(VIOLET, 0.5, 0.3); dark.power = 1.6;
       if (!isles.some((z) => Math.hypot(p.pos.x - z.at.x, p.pos.z - z.at.z) < z.radius)) this.target.takeDamage({ ...this.blow(1.5, { parry: false, lift: 7 }, v3()), kind: 'rite' });
-      p.gravityScale = 1;
       yield* over(0.4, (k) => { dark.power = 1.6 * (1 - k); for (const z of isles) z.power = 1 - k; });
-    } finally { p.gravityScale = 1; this.ctx.post.domain(null); this.hover = 0.35; this.steady = false; this.drop(dark); for (const z of isles) this.drop(z); }
+    } finally { this.ctx.post.domain(null); this.hover = 0.35; this.steady = false; this.drop(dark); for (const z of isles) this.drop(z); }
     yield* this.hold(1.1);
   }
 

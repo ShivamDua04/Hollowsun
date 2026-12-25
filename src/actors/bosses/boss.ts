@@ -241,7 +241,11 @@ export abstract class Boss extends Enemy {
   }
   applyStatus(kind: StatusKind, seconds: number, power = 1) {
     // Bosses are pushed towards breaking instead of being stunned outright.
-    if (kind === 'stagger') { if (!this.steady) this.poiseLeft = Math.max(1, this.poiseLeft - seconds * 25); return; }
+    if (kind === 'stagger') {
+      // An execution on a broken boss holds it down until the blow lands.
+      if (this.staggered > 0) this.staggered = Math.max(this.staggered, Math.min(seconds, 2)); else if (!this.steady) this.poiseLeft = Math.max(1, this.poiseLeft - seconds * 12);
+      return;
+    }
     super.applyStatus(kind, seconds, power);
   }
   protected onStagger() {
@@ -257,10 +261,7 @@ export abstract class Boss extends Enemy {
     this.main.run(this.rise());
   }
   private *rise(): Script { this.track = 3; this.rig.pose({}, 0.4); yield 0.45; }
-  protected onParried() {
-    this.parried = true;
-    if (!this.steady) this.poiseLeft = Math.max(1, this.poiseLeft - this.stats.poise * 0.16);
-  }
+  protected onParried() { this.parried = true; }
   protected onDeath() { this.interrupt(); this.fighting = false; this.flying = false; this.halt(1); this.track = 0; }
 
   // --- Frame --------------------------------------------------------------

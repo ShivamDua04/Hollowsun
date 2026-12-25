@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { ELEMENT_COLOR, WEAPON_CLASS, type Ctx, type Damage, type Element, type Humanoid, type HumanoidAnim, type WeaponClass, type WeaponId } from '../../core/contract';
+import { ELEMENT_COLOR, WEAPON_CLASS, type Ctx, type Damage, type Element, type Humanoid, type HumanoidAnim, type HumanoidLook, type WeaponClass, type WeaponId } from '../../core/contract';
+import { HERO_LOOK } from '../../hero/look';
 import { makeHumanoid } from '../../models/humanoid';
 import { Boss, TAU, dirOf, v3, type Lines, type Move } from './boss';
 import { arc, flare } from './kit/cloth';
@@ -66,8 +67,8 @@ export class Vey extends Boss {
     this.phases = 4; this.gates = [0.76, 0.52, 0.28]; this.range = 5; this.pauses = [0.95, 0.75, 0.65, 0.6];
     const held = ctx.rpg.held?.id ?? '';
     this.weapon = held in WEAPON_CLASS ? (held as WeaponId) : 'gravebrand';
-    // The hero in negative: same cut, drained of colour.
-    this.double = makeHumanoid({ height: 1.85, skin: 0xb9aeb6, hair: 0xe9e2dc, hairStyle: 'spiky', eyes: BLOOD, eyeGlow: 1, outfit: 'coat', primary: 0x0c080b, secondary: 0x1a0c10, accent: BLOOD, mask: 'none', scarf: true });
+    // The hero in negative: same cut, same wound, white where the hero is black.
+    this.double = makeHumanoid({ ...HERO_LOOK, height: 1.85, skin: 0xd8cdd2, hair: 0xf0e8e2, primary: 0xcfc3bc, secondary: 0x2a1418 } as HumanoidLook);
     this.double.setWeapon(this.weapon, null);
     this.body.add(this.double.root);
     this.makeRig(VEY_BUILD);
@@ -85,7 +86,7 @@ export class Vey extends Boss {
     super.dispose();
   }
   protected handAt() { return this.true ? super.handAt() : this.double.hand('R', v3()); }
-  protected onInterrupt() { this.guarding = false; this.maw = 0; this.ctx.player.gravityScale = 1; for (const m of this.mouths) m.float.busy = false; }
+  protected onInterrupt() { this.guarding = false; this.maw = 0; for (const m of this.mouths) m.float.busy = false; }
   protected onStagger() { super.onStagger(); this.double.play('stagger', { speed: 0.4 }); }
 
   transform(phase: number) {
