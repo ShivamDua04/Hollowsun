@@ -30,6 +30,27 @@ export function skull(s: Sculpt, k: number, c: number) {
   s.cone(0.035 * k, 0.083 * k, 0.11 * k, { c, at: [0, 0.06 * k, -0.022 * k], scale: [1, 1, 0.96], sides: 10, smooth: true });
 }
 
+/** Ribcage, shoulders and the slope up to the neck in one smooth shape. `w` and `d` are half width and half depth. */
+export function torso(s: Sculpt, h: number, w: number, d: number, c: number, c2: number, bust = 0) {
+  s.lathe([[0, -0.03], [w * 0.74, -0.03], [w * 0.82, h * 0.2], [w, h * 0.5], [w * 1.08, h * 0.7], [w * 0.98, h * 0.82], [w * 0.52, h * 0.95], [w * 0.26, h * 1.04]], { c, c2, scale: [1, 1, d / w], sides: 20, smooth: true });
+  if (bust) s.both((k) => s.ball(bust, { c, at: [k * bust * 0.72, h * 0.52, -d * 0.66], scale: [1, 0.92, 0.8], smooth: true, detail: 3 }));
+}
+
+export interface Face { brow: number; lash: number; white: number; iris: number; mouth: number; irisGlow?: number; slant?: number }
+/** Painted anime features for a `skull` of the same size: narrow eyes under a hard lash line, a small nose, a flat mouth. */
+export function features(s: Sculpt, k: number, f: Face) {
+  const slant = f.slant ?? 0.16;
+  s.both((q) => {
+    const at = (x: number, y: number, z: number): [number, number, number] => [q * x * k, y * k, z * k], rot: [number, number, number] = [0, -q * 0.36, q * slant];
+    s.plate([[-0.026, 0.002], [-0.012, -0.011], [0.014, -0.011], [0.03, 0.007], [0.012, 0.014], [-0.012, 0.012]], 0.003, { c: f.white, at: at(0.041, 0.12, -0.1), rot, scale: [q * k, k, 1] })
+      .ball(0.0105 * k, { c: f.iris, glow: f.irisGlow ?? 0, at: at(0.039, 0.121, -0.103), scale: [0.8, 1.15, 0.35], detail: 2 })
+      .plate([[-0.03, 0.004], [-0.012, 0.012], [0.014, 0.014], [0.038, 0.016], [0.03, 0.006], [0.012, 0.009], [-0.012, 0.007]], 0.005, { c: f.lash, at: at(0.041, 0.122, -0.1035), rot, scale: [q * k, k, 1] })
+      .plate([[-0.026, -0.002], [0.03, 0.01], [0.034, 0.013], [-0.024, 0.006]], 0.004, { c: f.brow, at: at(0.043, 0.152, -0.101), rot: [0, -q * 0.36, q * slant * 1.3], scale: [q * k, k, 1] });
+  });
+  s.plate([[-0.006, -0.012], [0.006, -0.012], [0, 0.018]], 0.012, { c: f.white, at: [0, 0.088 * k, -0.112 * k] })
+    .plate([[-0.018, 0.002], [0, -0.003], [0.018, 0.002], [0, 0.002]], 0.004, { c: f.mouth, at: [0, 0.055 * k, -0.1 * k] });
+}
+
 /** Sword poses shared by everyone who holds a weapon in the right hand. */
 export const SWORD = {
   sideWind: { chest: [0, -42, 0], spine: [-6, -14, 0], armR: [85, 0, 78], foreR: [28, 0, 0], handR: [-55, 0, 0], armL: [40, 0, 10], foreL: [60, 0, 0], legL: [28, 0, 0], shinL: [-34, 0, 0], legR: [-22, 0, 0], shinR: [-12, 0, 0], drop: 0.12 },

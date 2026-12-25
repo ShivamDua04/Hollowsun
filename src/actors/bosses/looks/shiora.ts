@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import type { Bone, Rig } from '../kit/rig';
 import { Sculpt } from '../kit/sculpt';
-import { hand } from '../kit/figure';
+import { hand, torso } from '../kit/figure';
 
-const PORCELAIN = 0xf2f4f8, PORCELAIN2 = 0xb9c8dc, BLACK = 0x14141c, BLACK2 = 0x08080e, WHITE = 0xe9edf4, SILVER = 0xcdd9ea, SILVER2 = 0x7c8dad, ICE = 0x7fe4ff, GILT = 0xb8a676;
+const PORCELAIN = 0xd6dbe6, PORCELAIN2 = 0x93a5c0, BLACK = 0x14141c, BLACK2 = 0x08080e, WHITE = 0xc9d0de, SILVER = 0xb4c2d8, SILVER2 = 0x7c8dad, ICE = 0x7fe4ff, GILT = 0xb8a676;
 
 export interface ShioraLook { eyes: THREE.Mesh; lids: THREE.Mesh; pipes: THREE.Mesh; grip: THREE.Object3D; tip: THREE.Object3D; masks: { mesh: THREE.Group; mouth: THREE.Mesh }[]; cracks: THREE.Mesh }
 
@@ -36,7 +36,7 @@ export function sculptShiora(rig: Rig, wear: (parent: THREE.Object3D, g: THREE.B
     put(`foot${s}`, new Sculpt().tube([[0, 0.03, 0.02], [0, 0.0, -0.07], [0, -0.028, -0.16]], 0.038, 0.014, { c: BLACK2, sides: 6 }).cone(0.007, 0.02, 0.085, { c: SILVER, at: [0, -0.02, 0.045], sides: 5 }).ring(0.036, 0.006, { c: ICE, glow: 0.4, at: [0, 0.05, 0.005], rot: [Math.PI / 2, 0, 0], sides: 10 }));
   }
   put('spine', new Sculpt().cone(0.098, 0.115, b.spine + 0.06, { c: BLACK, at: [0, b.spine / 2, 0], scale: [1, 1, 0.8], sides: 12 }).box(0.075, 0.2, 0.02, { c: WHITE, c2: SILVER2, at: [0, 0.1, -0.09] }));
-  const chest = new Sculpt().box(0.215, b.chest * 0.82, 0.15, { c: BLACK, c2: BLACK2, at: [0, b.chest * 0.41, 0], taper: [1.24, 0.94] }).ball(0.095, { c: BLACK, at: [0, b.chest * 0.52, -0.045], scale: [1.25, 0.82, 0.75], smooth: true });
+  const chest = new Sculpt(); torso(chest, b.chest, 0.128, 0.085, BLACK, BLACK2, 0.06);
   // Lapels like folded wings, double row of ice buttons, a waterfall of white lace.
   chest.both((s) => chest.plate([[0.0, 0.0], [0.115, 0.17], [0.155, 0.3], [0.07, 0.345], [0.03, 0.25]], 0.018, { c: 0x24242f, c2: BLACK, at: [s * 0.012, 0.04, -0.122], rot: [-0.08, -s * 0.25, 0], scale: [s, 1, 1], bevel: 0.004 }));
   for (let i = 0; i < 3; i++) chest.both((s) => chest.ball(0.011, { c: ICE, glow: 0.6, at: [s * (0.055 + i * 0.008), 0.03 + i * 0.055, -0.115], detail: 0 }));

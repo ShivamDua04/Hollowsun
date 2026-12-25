@@ -66,8 +66,8 @@ export class Raijuna extends Boss {
     const hair = this.skin.cloth({ top: 0x10142c, hem: 0x27408c, tatter: 0.25 }), mane = arc(0.1, 0.12, -1.1, 1.1, 6);
     this.drape({ anchor: rig.bone.head, top: mane, hang: mane.map(([x]) => [x * 0.6, -1.15, 0.25]), rows: 10, material: hair, behind: 0, gravity: 8, wind: 0.6, bodies: [{ at: rig.bone.chest, r: 0.19, y: 0.1 }] });
     const lace = this.skin.cloth({ top: 0xf2f5ff, hem: 0xb9c8f0, trim: 0xc9a04a });
-    const brow = [-0.17, -0.11, -0.055, 0, 0.055, 0.11, 0.17].map((x) => [x, 0.27 - x * x * 2.4, -0.17 + x * x * 1.8] as [number, number, number]);
-    this.veil = this.drape({ anchor: rig.bone.head, top: brow, hang: [0, -0.26, -0.03], rows: 5, material: lace, gravity: 12, wind: 0.25, bodies: [{ at: rig.bone.head, r: 0.135, y: 0.14 }] });
+    const brow = [-0.17, -0.11, -0.055, 0, 0.055, 0.11, 0.17].map((x) => [x * 0.86, 0.355 - x * x * 5, -0.15 - Math.abs(x) * 0.1] as [number, number, number]);
+    this.veil = this.drape({ anchor: rig.bone.head, top: brow, hang: [0, -0.36, -0.05], rows: 6, material: lace, gravity: 12, wind: 0.25, bodies: [{ at: rig.bone.head, r: 0.135, y: 0.14 }] });
     rig.rest(WAIT, 0.01);
     this.aura.strength = 0.25;
   }
@@ -77,7 +77,7 @@ export class Raijuna extends Boss {
     this.ctx.audio.sfx('thunder', { at: this.pos });
     this.strikeFx(this.pos.clone().setY(this.pos.y + 2), 14, true);
     if (phase === 2) {
-      this.undrape(this.veil); this.rig.rest(OPEN, 0.6); this.spinRate = 0.5; this.aura.strength = 0.6; this.skin.u.uGlow.value = 2.3;
+      this.undrape(this.veil); this.look.eyes.position.z = 0.082; this.rig.rest(OPEN, 0.6); this.spinRate = 0.5; this.aura.strength = 0.6; this.skin.u.uGlow.value = 2.3;
       this.ctx.fx.burst(this.centre(), { color: 0xf2f5ff, count: 30, speed: 4, size: 0.12, seconds: 1.4, gravity: 1 });
     } else {
       this.look.hood.visible = false; this.look.horns.visible = true; this.spinRate = 1.1; this.haloSize = 1.35; this.aura.strength = 1; this.skin.u.uGlow.value = 3; this.skin.u.uRimPower.value = 1.5; this.stats.speed = 4.8;
