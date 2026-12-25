@@ -67,12 +67,12 @@ export class Mawling extends Creature {
   protected cry() { this.ctx.audio.sfx('enemyAlert', { at: this.pos, volume: 0.4, pitch: 1.8 }); }
 
   protected engage(dt: number, d: number) {
-    const roll = d > 5.5;
+    const roll = d > (this.rolling > 0.5 ? 4 : 6.5);
     this.rolling = damp(this.rolling, roll ? 1 : 0, 9, dt);
     if (roll) { this.go(this.target.pos, this.stats.speed, dt); return; }
     this.orbit(3.3, 3, dt);
     if (this.onGround && Math.random() < dt * 1.6) this.vel.y = 4.5;
-    if (d < 5 && this.canSee(this.target)) this.attack(() => (this.tier >= 3 && Math.random() < 0.4 ? this.skipBite() : this.bite()), 1.5);
+    if (this.canSee(this.target)) this.attack(() => (this.tier >= 3 && Math.random() < 0.4 ? this.skipBite() : this.bite()), 1.5);
   }
 
   private *bite(): Script {

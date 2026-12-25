@@ -218,14 +218,15 @@ export abstract class Creature extends Enemy {
   /** Warns with pose, sound and glow. With `creep` it closes in to that distance meanwhile. It stops tracking for the last quarter, so a late dodge works. */
   protected *windup(seconds: number, o: { turn?: number; pitch?: number; volume?: number; creep?: number; each?: (dt: number, t: number) => void } = {}): Script {
     this.ctx.audio.sfx('telegraph', { at: this.pos, pitch: o.pitch ?? 1, volume: o.volume ?? 0.8 });
-    yield* this.wait(seconds, (dt, t) => {
+    for (let time = 0; time < seconds;) {
+      const dt = yield;
+      time += dt;
+      const t = Math.min(1, time / seconds), track = t < 0.75;
       this.charge = Math.max(0.001, t);
-      if (t < 0.75) {
-        this.faceTowards(this.target.pos, o.turn ?? 7, dt);
-        if (o.creep !== undefined && this.distTo(this.target) > o.creep) this.go(this.target.pos, this.stats.speed * 1.1, dt, 0);
-      }
+      if (track) this.faceTowards(this.target.pos, o.turn ?? 7, dt);
+      if (track && o.creep !== undefined && this.distTo(this.target) > o.creep) this.go(this.target.pos, this.stats.speed * 1.1, dt, 0); else this.halt(dt);
       o.each?.(dt, t);
-    });
+    }
   }
   /** Lunges along a direction. It will not throw itself off a cliff. */
   protected *dash(dir: THREE.Vector3, speed: number, seconds: number, each?: (dt: number, t: number) => boolean | void): Script {

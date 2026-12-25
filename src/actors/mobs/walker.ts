@@ -37,10 +37,11 @@ export abstract class Walker extends Creature {
     let landed = false;
     const land = () => { if (landed || !this.alive || this.staggered > 0) return; landed = true; blow(); };
     this.ctx.audio.sfx('swing', { at: this.pos, pitch: o.pitch ?? 0.9 });
-    if (o.step) this.vel.addScaledVector(this.forward(_a), o.step);
+    // Steps in further when the target has backed off, so walking away is not enough but a dodge is.
+    this.vel.addScaledVector(this.forward(_a), Math.min(10, (o.step ?? 0) + Math.max(0, this.distTo(this.target) - 1.6) * 4));
     this.man.play(anim, { speed: o.speed ?? 1.2, onHit: land });
     // The swing carries the body forward until the blade connects.
-    for (let t = 0; t < 0.5 && !landed;) { const dt = yield; t += dt; const k = Math.exp(-4 * dt); this.vel.x *= k; this.vel.z *= k; }
+    for (let t = 0; t < 0.5 && !landed;) { const dt = yield; t += dt; this.faceTowards(this.target.pos, 2.5, dt); const k = Math.exp(-4 * dt); this.vel.x *= k; this.vel.z *= k; }
     land();
     this.charge = 0;
   }

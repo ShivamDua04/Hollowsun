@@ -33,7 +33,8 @@ export class Director {
   private posted = new Map<string, Creature>();
   /** Ordinary marker creatures killed since the last rest. */
   private fallen = new Set<string>();
-  private roamers = new Set<Creature>();
+  /** Wandering creatures, and how long each has gone without meeting the player. */
+  private roamers = new Map<Creature, number>();
   private clock = 0; private scanClock = 0;
   /** Rises through a hunt and falls in a lull. New groups only come while it builds. */
   private tide = 0; private building = false; private tideLeft = 25;
@@ -105,10 +106,12 @@ export class Director {
   private retire() {
     const { player, actors, sky } = this.ctx, p = player.pos;
     for (const [id, a] of this.posted) if (!a.alive || a.pos.distanceTo(p) > SLEEP) { if (a.alive) actors.remove(a); this.posted.delete(id); }
-    for (const a of this.roamers) {
-      const d = a.pos.distanceTo(p);
+    for (const [a, idle] of this.roamers) {
+      const d = a.pos.distanceTo(p), bored = a.aware || a.march ? 0 : idle + 0.5;
+      this.roamers.set(a, bored);
       if (!a.alive) this.roamers.delete(a);
-      else if (d > SLEEP || (d > 44 && !a.aware && !a.march && (sky.isNight ? BEASTS.has(a.kind) && a.kind !== 'mournwolf' : !BEASTS.has(a.kind)) && !this.seen(a.pos))) { actors.remove(a); this.roamers.delete(a); }
+      // Leaves unseen once its hour has passed, or when nothing came of it.
+      else if (d > SLEEP || (bored > 0 && !this.seen(a.pos) && ((d > 44 && sky.isNight === (BEASTS.has(a.kind) && a.kind !== 'mournwolf')) || (d > 18 && bored > (BEASTS.has(a.kind) ? 120 : 40))))) { actors.remove(a); this.roamers.delete(a); }
     }
   }
 
@@ -117,11 +120,11 @@ export class Director {
     this.fallen.clear();
     const { player, actors } = this.ctx;
     for (const [id, a] of this.posted) if (a.pos.distanceTo(player.pos) > spare) { actors.remove(a); this.posted.delete(id); }
-    for (const a of this.roamers) if (a.pos.distanceTo(player.pos) > spare) { actors.remove(a); this.roamers.delete(a); }
+    for (const a of this.roamers.keys()) if (a.pos.distanceTo(player.pos) > spare) { actors.remove(a); this.roamers.delete(a); }
     this.calm(45);
   }
   private calm(seconds: number) { this.building = false; this.tide = 0; this.tideLeft = seconds; }
-  private dismiss() { for (const a of this.roamers) this.ctx.actors.remove(a); this.roamers.clear(); }
+  private dismiss() { for (const a of this.roamers.keys()) this.ctx.actors.remove(a); this.roamers.clear(); }
 
   // --- Roaming ------------------------------------------------------------
 
@@ -132,7 +135,7 @@ export class Director {
     const p = this.ctx.player.pos, home = this.ctx.world.gen.structures.spawn;
     return THREE.MathUtils.clamp(Math.min(1 + Math.floor(Math.hypot(p.x - home.x, p.z - home.z) / 170), 1 + Math.ceil(this.ctx.rpg.level / 4)), 1, 6);
   }
-  private count(beast: boolean) { let n = 0; for (const a of this.roamers) if (BEASTS.has(a.kind) === beast) n++; return n; }
+  private count(beast: boolean) { let n = 0; for (const a of this.roamers.keys()) if (BEASTS.has(a.kind) === beast) n++; return n; }
 
   private hunt() {
     const { sky, combat, world, player } = this.ctx, night = sky.isNight, tier = this.tier;
@@ -147,8 +150,10 @@ export class Director {
     const table = Object.entries(LANDS.find(([r]) => r.test(land))?.[1] ?? LANDS[LANDS.length - 1][1]).filter(([k]) => tier >= (NEEDS_TIER[k] ?? 1) && (night || k !== 'mournwolf'));
     const kind = pick(table);
     const [few, many, escort, n] = GROUPS[kind];
-    this.group(kind, few + Math.floor(Math.random() * (many - few + 1)), at, tier);
-    if (escort && n) this.group(escort, n, at, tier);
+    // By night they are looking for you: the group's way leads past where you stand.
+    const p = player.pos, past = new THREE.Vector3(p.x + (Math.random() - 0.5) * 16, p.y, p.z + (Math.random() - 0.5) * 16), walk = (c: Creature) => { if (night) c.march = past.clone(); };
+    this.group(kind, few + Math.floor(Math.random() * (many - few + 1)), at, tier, walk);
+    if (escort && n) this.group(escort, n, at, tier, walk);
   }
 
   private beasts() {
@@ -156,7 +161,7 @@ export class Director {
     if (this.foxLeft <= 0) {
       this.foxLeft = 260 + Math.random() * 260;
       const at = this.place(15, 24);
-      if (at && ![...this.roamers].some((a) => a.kind === 'emberfox')) { this.group('emberfox', 1, at, 1); return; }
+      if (at && ![...this.roamers.keys()].some((a) => a.kind === 'emberfox')) { this.group('emberfox', 1, at, 1); return; }
     }
     if (this.beastLeft > 0 || this.count(true) >= (night ? 4 : 9)) return;
     this.beastLeft = 14 + Math.random() * 16;
@@ -171,7 +176,7 @@ export class Director {
       if (!spot) continue;
       const a = this.ctx.actors.spawn(kind, spot, { tier });
       if (!(a instanceof Creature)) continue;
-      this.roamers.add(a); each?.(a, i); out.push(a);
+      this.roamers.set(a, 0); each?.(a, i); out.push(a);
     }
     return out;
   }
