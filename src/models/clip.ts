@@ -10,7 +10,7 @@ export type Ease = 'lin' | 'in' | 'out' | 'io' | 'whip' | 'back' | 'snap';
 const EASE: Record<Ease, (t: number) => number> = {
   lin: (t) => t, in: (t) => t * t * t, out: (t) => 1 - (1 - t) ** 3, io: (t) => t * t * (3 - 2 * t),
   // Slow, violently fast in the middle, slow: the smear of a cut.
-  whip: (t) => { const a = t ** 2.6, b = (1 - t) ** 2.6; return a / (a + b); },
+  whip: (t) => { const a = t ** 2.25, b = (1 - t) ** 2.25; return a / (a + b); },
   back: (t) => 1 + 2.3 * (t - 1) ** 3 + 1.3 * (t - 1) ** 2,
   snap: (t) => (t >= 1 ? 1 : 1 - 2 ** (-9 * t)),
 };
@@ -167,20 +167,20 @@ export interface CutSpec {
   extra?: Key[]; def?: Partial<ClipDef>;
 }
 export function cut(o: CutSpec): ClipDef {
-  const ws = o.ws ?? 0.3, we = o.we ?? 0.66, tw = o.twist ?? 0.42, r0 = o.r0 ?? 0.42, r1 = o.r1 ?? 0.5, end = o.to + (o.to - o.from) * 0.06;
-  const cos = Math.cos(o.rho * DEG), sin = Math.sin(o.rho * DEG), bend = o.bend ?? 12, drop = o.drop ?? 0.08, reach = o.reach ?? 0.12, st = o.step ?? 1;
+  const ws = o.ws ?? 0.3, we = o.we ?? 0.66, tw = o.twist ?? 0.5, r0 = o.r0 ?? 0.42, r1 = o.r1 ?? 0.5, end = o.to + (o.to - o.from) * 0.06;
+  const cos = Math.cos(o.rho * DEG), sin = Math.sin(o.rho * DEG), bend = o.bend ?? 15, drop = o.drop ?? 0.11, reach = o.reach ?? 0.16, st = o.step ?? 1;
   const chest = (th: number, k = 1): Three => [bend + th * sin * 0.17 * k, th * cos * tw * k, th * cos * sin * -0.08 * k];
   const hr = (th: number, k = 1): Three => [bend * 0.3 + th * sin * 0.07 * k, th * cos * tw * 0.55 * k, 0];
   const head = (th: number): Three => [4, th * cos * 0.08, th * cos * 0.05];
   const c0 = o.c0, c1 = o.c1 ?? c0, l0 = o.lag0 ?? -38, l1 = o.lag1 ?? 34, L = o.oneHand;
   const stance = (front: number, k: number) => ({
-    FR: front > 0 ? [0.13, -0.32 * k, -14] : [0.16, 0.3 * k, -48, 0.02, 22], FL: front > 0 ? [-0.15, 0.32 * k, 34, 0.03, 24] : [-0.13, -0.32 * k, 12],
+    FR: front > 0 ? [0.14, -0.42 * k, -14] : [0.19, 0.36 * k, -48, 0.02, 24], FL: front > 0 ? [-0.19, 0.38 * k, 40, 0.03, 28] : [-0.14, -0.42 * k, 12],
   });
   const keys: Key[] = [
     { t: 0, R: sw(o.rho, o.from * 0.86, r0, l0 * 0.6, c0), chest: chest(o.from, 0.7), hr: hr(o.from, 0.6), head: head(o.from), hips: [0, -0.05, 0.03], grip: L ? 0 : 1, gripAt: o.gripAt ?? 0.19, ...stance(-st || -1, 0.7), fR: 'grip', fL: L ? 'claw' : 'grip', yaw: 0, L },
-    { t: ws, e: 'out', R: sw(o.rho, o.from, r0, l0, c0), chest: chest(o.from), hr: hr(o.from), hips: [0, -drop * 0.7, 0.05], ...stance(-st || -1, 0.8), yaw: 0 },
-    { t: we, e: 'whip', R: sw(o.rho, o.to, r1, l1, c1), chest: chest(o.to), hr: hr(o.to), head: head(o.to), hips: [0, -drop * 1.5, -reach], ...stance(st || 1, 1.05), yaw: o.spin ?? 0, L },
-    { t: 1, e: 'out', R: sw(o.rho, end, r1 * 0.94, l1 * 1.25, c1), chest: chest(end, 1.04), hr: hr(end), hips: [0, -drop, -reach * 0.9], ...stance(st || 1, 1), yaw: o.spin ?? 0 },
+    { t: ws, e: 'out', R: sw(o.rho, o.from, r0, l0, c0), chest: chest(o.from), hr: hr(o.from), hips: [cos * 0.05, -drop * 0.9, 0.06], ...stance(-st || -1, 0.8), yaw: 0 },
+    { t: we, e: 'whip', R: sw(o.rho, o.to, r1, l1, c1), chest: chest(o.to), hr: hr(o.to), head: head(o.to), hips: [-cos * 0.05, -drop * 1.5, -reach], ...stance(st || 1, 1.05), yaw: o.spin ?? 0, L },
+    { t: 1, e: 'out', R: sw(o.rho, end, r1 * 0.94, l1 * 1.25, c1), chest: chest(end, 1.04), hr: hr(end), hips: [-cos * 0.05, -drop * 1.15, -reach * 0.9], ...stance(st || 1, 1), yaw: o.spin ?? 0 },
   ];
   if (o.hop) keys.push({ t: (ws + we) / 2 - 0.08, e: 'out', hips: [0, o.hop, -0.02], FR: [0.12, -0.05, -10, o.hop + 0.12, 40], FL: [-0.12, 0.2, 10, o.hop + 0.05, 50] });
   return { dur: o.dur, keys: [...keys, ...(o.extra ?? [])].sort((a, b) => a.t - b.t), ...o.def };
