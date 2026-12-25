@@ -47,6 +47,8 @@ export class Shiora extends Boss {
   private spinning = 0;
   private hem: Cloth;
 
+  readonly faceAt = 0.6;
+
   constructor(ctx: Ctx, at: THREE.Vector3) {
     super(ctx, 'shiora', at, { hp: 7400, radius: 0.4, height: 2.2, speed: 4, damage: 23, poise: 260 }, { width: 3, height: 3.6 });
     this.range = 5.5;

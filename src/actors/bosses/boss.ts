@@ -78,6 +78,9 @@ export abstract class Boss extends Enemy {
   private ascending = false;
   private off: () => void;
 
+  /** Where the face is during the last scene, in body heights. */
+  readonly faceAt: number = 0.74;
+
   constructor(ctx: Ctx, readonly sovereign: SovereignId, at: THREE.Vector3, stats: Omit<EnemyStats, 'xp' | 'ash' | 'weight'>, aura: { width: number; height: number }) {
     super(ctx, sovereign, at, { ...stats, weight: 1, xp: 400, ash: 300 });
     const s = SOVEREIGNS[sovereign];
