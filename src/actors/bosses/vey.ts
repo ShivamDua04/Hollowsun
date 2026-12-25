@@ -101,7 +101,7 @@ export class Vey extends Boss {
       ctx.fx.explosion(this.centre(), { color: BLOOD, radius: 5, seconds: 0.8 }); ctx.audio.sfx('blood', { at: this.pos }); ctx.audio.sfx('nuke', { at: this.pos, volume: 0.6, pitch: 1.2 });
       this.double.root.visible = false; this.rig.root.visible = true; this.look.halo.visible = true;
       this.height = 3.5; this.radius = 0.55; this.stats.speed = 6; this.stats.damage = 28; this.range = 6;
-      this.skin.u.uGlow.value = 2.4; this.skin.u.uRimPower.value = 1.5; this.skin.u.uRim.value.set(0xff5a5a); this.aura.strength = 1;
+      this.skin.u.uGlow.value = 2.4; this.skin.u.uRimPower.value = 2.1; this.skin.u.uRim.value.set(0xffb8a4); this.skin.u.uTint.value.setScalar(1.25); this.aura.strength = 1;
       const { bone } = this.rig, bodies = [{ at: bone.hips, r: 0.2 }, { at: bone.chest, r: 0.32, y: 0.2 }, { at: bone.legL, r: 0.12, y: -0.4 }, { at: bone.legR, r: 0.12, y: -0.4 }];
       const cape = arc(0.38, 0.5, -1.35, 1.35, 13, 0.7), skirt = arc(0.19, -0.04, -2.3, 2.3, 15, 0.8);
       this.drape({ anchor: bone.chest, top: cape, hang: flare(cape, 0.5, 2.3), rows: 13, material: this.skin.cloth({ top: 0x14080c, hem: 0x4a000e, trim: BLOOD, trimGlow: 0.7, tatter: 0.45 }), bodies, behind: 0.05, gravity: 6, wind: 1.1 });
@@ -331,7 +331,7 @@ export class Vey extends Boss {
     yield* this.hold(1.2);
   }
   private *snap(at: THREE.Vector3, radius: number, delay: number, k: number): Script {
-    const t = new Teeth(16), dark = this.zone(at, radius, 'blood'); this.stage.add(t.mesh); this.warnCircle(at, radius, delay); this.ctx.audio.sfx('telegraph', { at, pitch: 0.6 });
+    const t = new Teeth(14), dark = this.zone(at, radius, 'blood'); this.stage.add(t.mesh); this.warnCircle(at, radius, delay); this.ctx.audio.sfx('telegraph', { at, pitch: 0.6 });
     try {
       yield* over(delay - 0.1, (q) => { t.set(at, radius, 2.4, 0.12 + 0.5 * q, -0.35 * q); dark.power = 0.5 + 0.5 * q; });
       yield* over(0.1, (q) => t.set(at, radius * (1 - 0.35 * q), 2.4, 0.62 + 0.38 * q, -0.35 + 1.15 * q));
