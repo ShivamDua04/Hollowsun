@@ -50,12 +50,12 @@ export function sculptRaijuna(rig: Rig, wear: (parent: THREE.Object3D, g: THREE.
   put('head', head);
   // The bridal hood: a wide white crescent, too heavy for one head.
   const hood = wear(rig.bone.head, new Sculpt()
-    .ball(0.205, { c: SILK, c2: SILK2, at: [0, 0.2, 0.05], scale: [1.18, 0.86, 1.05], detail: 2 })
-    .tube([[-0.25, 0.03, 0.0], [-0.24, 0.2, -0.09], [0, 0.335, -0.13], [0.24, 0.2, -0.09], [0.25, 0.03, 0.0]], 0.035, 0.035, { c: SILK, c2: SILK2, sides: 6, steps: 18 })
+    .ball(0.205, { c: SILK, c2: SILK2, at: [0, 0.2, 0.05], scale: [1.08, 0.98, 1.05], detail: 2 })
+    .tube([[-0.25, 0.03, 0.0], [-0.24, 0.2, -0.09], [0, 0.375, -0.13], [0.24, 0.2, -0.09], [0.25, 0.03, 0.0]], 0.035, 0.035, { c: SILK, c2: SILK2, sides: 6, steps: 18 })
     .tube([[-0.21, 0.06, -0.045], [-0.2, 0.19, -0.12], [0, 0.29, -0.165], [0.2, 0.19, -0.12], [0.21, 0.06, -0.045]], 0.008, 0.008, { c: GOLD, sides: 4, steps: 16 }).build());
   const horns = wear(rig.bone.head, new Sculpt().tube([[-0.07, 0.25, -0.06], [-0.15, 0.4, -0.1], [-0.12, 0.6, -0.02]], 0.03, 0.003, { c: BOLT, c2: 0x27408c, glow: 0.7, sides: 5 }).tube([[0.07, 0.25, -0.06], [0.15, 0.4, -0.1], [0.12, 0.6, -0.02]], 0.03, 0.003, { c: BOLT, c2: 0x27408c, glow: 0.7, sides: 5 }).build());
   horns.visible = false;
-  const eyes = wear(rig.bone.head, new Sculpt().ball(0.016, { c: 0x5ab0ff, glow: 1.5, at: [-0.044, 0.135, -0.13], scale: [1.5, 0.5, 0.5], rot: [0, 0, -0.18], detail: 1 }).ball(0.016, { c: 0x5ab0ff, glow: 1.5, at: [0.044, 0.135, -0.13], scale: [1.5, 0.5, 0.5], rot: [0, 0, 0.18], detail: 1 }).build());
+  const eyes = wear(rig.bone.head, new Sculpt().ball(0.016, { c: 0x5ab0ff, glow: 1.5, at: [-0.044, 0.125, -0.2], scale: [1.5, 0.5, 0.5], rot: [0, 0, -0.18], detail: 1 }).ball(0.016, { c: 0x5ab0ff, glow: 1.5, at: [0.044, 0.125, -0.2], scale: [1.5, 0.5, 0.5], rot: [0, 0, 0.18], detail: 1 }).build());
 
   for (const [s, k] of [['L', -1], ['R', 1]] as const) {
     put(`arm${s}`, new Sculpt().cone(0.085, 0.066, b.arm + 0.04, { c: SILK, c2: SILK2, at: [0, -b.arm / 2 + 0.01, 0], sides: 8 }).ball(0.07, { c: SILK, detail: 1 }));
@@ -75,7 +75,7 @@ export function sculptRaijuna(rig: Rig, wear: (parent: THREE.Object3D, g: THREE.
     s.cone(0.15, 0.15, 0.17, { c: 0xe8e0cc, rot: [Math.PI / 2, 0, 0], sides: 14 });
     wear(d, s.build());
     const mark = new Sculpt();
-    for (let k = 0; k < 3; k++) { const q = (k / 3) * Math.PI * 2; mark.tube([[Math.cos(q) * 0.03, Math.sin(q) * 0.03, -0.092], [Math.cos(q + 0.8) * 0.085, Math.sin(q + 0.8) * 0.085, -0.092], [Math.cos(q + 1.9) * 0.115, Math.sin(q + 1.9) * 0.115, -0.092]], 0.022, 0.003, { c: BOLT, glow: 0.9, sides: 4, flat: 0.4 }); }
+    for (const z of [-0.092, 0.092]) for (let k = 0; k < 3; k++) { const q = (k / 3) * Math.PI * 2; mark.tube([[Math.cos(q) * 0.03, Math.sin(q) * 0.03, z], [Math.cos(q + 0.8) * 0.085, Math.sin(q + 0.8) * 0.085, z], [Math.cos(q + 1.9) * 0.115, Math.sin(q + 1.9) * 0.115, z]], 0.022, 0.003, { c: BOLT, glow: 0.9, sides: 4, flat: 0.4 }); }
     skins.push(wear(d, mark.build()));
     d.position.set(Math.sin(a) * 1.02, Math.cos(a) * 1.02, 0); halo.add(d); drums.push(d);
   }

@@ -6,12 +6,15 @@ import { Duel } from './duel';
 import { Goroth } from './goroth';
 import { Echo, Kagerou } from './kagerou';
 import { Raijuna, Rod } from './raijuna';
+import { Shiora, Understudy } from './shiora';
 
 registerActor('kagerou', (ctx, at) => new Kagerou(ctx, at));
 registerActor('kagerou-echo', (ctx, at) => new Echo(ctx, at));
 registerActor('raijuna', (ctx, at) => new Raijuna(ctx, at));
 registerActor('raijuna-rod', (ctx, at) => new Rod(ctx, at));
 registerActor('goroth', (ctx, at) => new Goroth(ctx, at));
+registerActor('shiora', (ctx, at) => new Shiora(ctx, at));
+registerActor('shiora-understudy', (ctx, at) => new Understudy(ctx, at));
 
 const FIVE: SovereignId[] = ['kagerou', 'raijuna', 'goroth', 'shiora', 'nihil'];
 

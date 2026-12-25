@@ -142,26 +142,11 @@ export class Kagerou extends Boss {
     const a = this.feet(), d = this.forward();
     yield* this.swing(SWORD.backWind, SWORD.backCut, { wait: 0.3, k: 0.7, step: 0.8, roll: 2.5 });
     const s = this.side(d), c = a.addScaledVector(d, 2.2);
-    for (const k of [1, -1]) this.hazard(this.hang(c.clone().addScaledVector(s, 3 * k).addScaledVector(d, -1.6), c.clone().addScaledVector(s, -3 * k).addScaledVector(d, 1.6), 0.85, 0.9));
+    for (const k of [1, -1]) this.hazard(this.slit(c.clone().addScaledVector(s, 3 * k).addScaledVector(d, -1.6), c.clone().addScaledVector(s, -3 * k).addScaledVector(d, 1.6), 0.85, 0.9));
     // He steps back out of his own cut.
     this.rig.pose(SWORD.draw, 0.25);
     yield* this.rush(d.clone().negate(), 4, 0.25);
     yield* this.hold(0.95);
-  }
-
-  /** A cut that has been made but has not happened yet: a hanging thread that opens after `delay`. */
-  private *hang(a: THREE.Vector3, b: THREE.Vector3, delay: number, k: number, o: { high?: number; width?: number } = {}): Script {
-    const id = this.threads.take(), h = o.high ?? 1, up = v3(0, h, 0), p = a.clone().add(up), q = b.clone().add(up), dir = v3().subVectors(b, a).setY(0), len = dir.length(), mid = v3();
-    dir.normalize();
-    this.warnLine(a, dir, len, 0.5, delay);
-    try {
-      yield* over(delay, (t) => { mid.lerpVectors(p, q, Math.min(1, t * 4)); this.threads.set(id, p, mid, 0.018 + 0.02 * t, 0.7 + (t > 0.75 ? 5 : t * 1.5)); });
-      this.ctx.fx.beam(p, q, { color: RED, width: 0.3, seconds: 0.22 });
-      this.ctx.fx.slash(mid.lerpVectors(p, q, 0.5), dir, { color: 0xffffff, size: len * 0.32, roll: 1.57, seconds: 0.18 });
-      this.ctx.audio.sfx('cleave', { at: mid, volume: 0.55, pitch: 1.2 + Math.random() * 0.3 });
-      this.lance(p, q, o.width ?? 0.45, k);
-      yield* over(0.12, (t) => { this.threads.set(id, p, q, 0.16 * (1 - t), 6 * (1 - t)); });
-    } finally { this.threads.free(id); }
   }
 
   /** Sheathes, vanishes along a line, and the line opens behind him. */
@@ -187,7 +172,7 @@ export class Kagerou extends Boss {
       yield* this.rush(d, len, 0.17, () => { if (!struck && this.distTo(this.target) < 1.9) { struck = true; this.ctx.actors.damageArea(this.team, this.centre(), 1.9, this.blow(1.25, { push: 6 }, d)); } });
       const to = this.feet();
       this.ctx.fx.beam(from.clone().setY(from.y + 1), to.clone().setY(to.y + 1), { color: 0xffffff, width: 0.06, seconds: 0.3 });
-      this.hazard(this.hang(from, to, 0.8, 0.9, { width: 0.8 }));
+      this.hazard(this.slit(from, to, 0.8, 0.9, { width: 0.8 }));
       yield* this.hold(i < times - 1 ? 0.4 : this.parried ? 1.1 : 0.75);
     }
   }
@@ -203,7 +188,7 @@ export class Kagerou extends Boss {
       // Every third cut aims beside the player, so standing still is not always wrong.
       if (i % 3 === 2) c.addScaledVector(this.side(d), 2.2);
       c.y = this.arena.floor(c.x, c.z);
-      this.hazard(this.hang(c.clone().addScaledVector(d, -4.5), c.clone().addScaledVector(d, 4.5), 1.05, 0.75));
+      this.hazard(this.slit(c.clone().addScaledVector(d, -4.5), c.clone().addScaledVector(d, 4.5), 1.05, 0.75));
       yield* this.hold(i % 4 === 3 ? 0.42 : 0.2);
     }
     this.rig.pose(SWORD.draw, 0.4);
@@ -352,7 +337,7 @@ export class Kagerou extends Boss {
     const tilt = Math.random() * Math.PI, d = dirOf(tilt), s = this.side(d), R = this.arena.radius - 2;
     for (let i = 0; i < n; i++) {
       const off = (i - (n - 1) / 2) * (R * 2 / n), half = Math.sqrt(Math.max(4, R * R - off * off)), m = c.clone().addScaledVector(s, off);
-      this.hazard(this.hang(m.clone().addScaledVector(d, -half), m.clone().addScaledVector(d, half), 1.4 + i * 0.12, 1, { width: 0.7 }));
+      this.hazard(this.slit(m.clone().addScaledVector(d, -half), m.clone().addScaledVector(d, half), 1.4 + i * 0.12, 1, { width: 0.7 }));
     }
     yield* this.hold(1.4 + n * 0.12);
   }
@@ -383,7 +368,7 @@ export class Kagerou extends Boss {
           if (i === safe) continue;
           for (const e of [-0.28, 0.28]) {
             const off = -R + (i + 0.5 + e) * gap, half = Math.sqrt(Math.max(2, R * R - off * off)), m = arena.centre.clone().addScaledVector(s, off);
-            this.hazard(this.hang(m.clone().addScaledVector(d, -half), m.clone().addScaledVector(d, half), 1.3, 0.8, { width: gap * 0.24, high: 0.8 + Math.random() * 0.7 }));
+            this.hazard(this.slit(m.clone().addScaledVector(d, -half), m.clone().addScaledVector(d, half), 1.3, 0.8, { width: gap * 0.24, high: 0.8 + Math.random() * 0.7 }));
           }
         }
         yield* this.hold(1.3 + (w === waves - 1 ? 0.7 : 0.28));

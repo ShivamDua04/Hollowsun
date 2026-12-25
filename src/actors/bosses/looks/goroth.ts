@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Bone, Build, Rig } from '../kit/rig';
 import { Sculpt } from '../kit/sculpt';
 
-const IRON = 0x35333a, IRON2 = 0x17151a, RUST = 0x5a3526, BRASS = 0x9a6a2c, MOLTEN = 0xff5a10, HOT = 0xffa030, SLAG = 0x2a1410, STONE = 0x6c6460;
+const IRON = 0x55505a, IRON2 = 0x242028, RUST = 0x5a3526, BRASS = 0x9a6a2c, MOLTEN = 0xff3c06, HOT = 0xff7a18, SLAG = 0x3a1c14, STONE = 0x6c6460;
 type V3 = [number, number, number];
 
 export const GOROTH_BUILD: Build = { hip: 1.62, spine: 0.55, chest: 1.35, neck: 0.1, shoulder: 1.12, shoulderY: 0.98, arm: 1.1, fore: 1.15, hipWidth: 0.52, thigh: 0.78, shin: 0.78 };
@@ -80,6 +80,7 @@ export function sculptGoroth(rig: Rig, wear: (parent: THREE.Object3D, g: THREE.B
   helm.ball(0.11, { c: IRON, c2: IRON2, at: [0, 0.75, -0.03], detail: 1 });
   helm.both((s) => helm.plate([[0, 0.12], [0.06, 0.05], [0.055, -0.18], [0.02, -0.22], [0, -0.05]], 0.07, { c: IRON, at: [s * 0.33, 0.24, 0], rot: [0, s * 1.3, 0], scale: [s, 1, 1] }));
   put('head', helm);
+  put('head', new Sculpt().ball(0.27, { c: HOT, c2: MOLTEN, glow: 0.9, at: [0, 0.3, -0.24], scale: [0.85, 1, 0.75], detail: 2 }).ball(0.055, { c: 0x140604, at: [-0.11, 0.34, -0.43], detail: 1 }).box(0.1, 0.03, 0.05, { c: 0x140604, at: [-0.08, 0.16, -0.42] }));
   const halfFace = (s: 1 | -1) => new Sculpt()
     .plate([[0, -0.2], [0.13, -0.15], [0.24, 0], [0.26, 0.16], [0.2, 0.3], [0, 0.35]], 0.06, { c: 0x8c8078, c2: 0x514842, at: [0, 0.24, -0.4], rot: [0, -s * 0.3, 0], scale: [s, 1, 1], bevel: 0.025 })
     .tube([[s * 0.045, 0.37, -0.475], [s * 0.115, 0.335, -0.475], [s * 0.2, 0.365, -0.42]], 0.016, 0.01, { c: 0x1a1210, sides: 4 })

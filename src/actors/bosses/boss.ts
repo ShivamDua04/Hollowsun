@@ -321,11 +321,12 @@ export abstract class Boss extends Enemy {
 
   /** The glint before a blow. White can be parried, the boss's own colour (with a low bell) must be dodged. */
   protected glint(parry = true, at?: THREE.Vector3) {
-    const p = at ?? this.rig.bone.handR.getWorldPosition(v3());
+    const p = at ?? this.handAt();
     this.ctx.audio.sfx('telegraph', { at: this.pos, pitch: parry ? 1.5 : 0.75 });
     this.ctx.fx.burst(p, { color: parry ? 0xffffff : this.color, count: parry ? 8 : 18, speed: parry ? 2.5 : 4, size: parry ? 0.1 : 0.16, seconds: 0.3 });
     this.ctx.fx.light(p, { color: parry ? 0xffffff : this.color, intensity: parry ? 2 : 4, radius: 5, seconds: 0.35 });
   }
+  protected handAt(): THREE.Vector3 { return this.rig.bone.handR.getWorldPosition(v3()); }
   protected warnCircle(at: THREE.Vector3, radius: number, seconds: number, color = this.color) { this.ctx.fx.telegraph(at, { color, radius, seconds }); }
   protected warnLine(from: THREE.Vector3, dir: THREE.Vector3, length: number, width: number, seconds: number, color = this.color) { this.ctx.fx.telegraph(from, { color, radius: width, seconds, dir, length }); }
   protected warnCone(range: number, angle: number, seconds: number, color = this.color) { this.ctx.fx.telegraph(this.feet(), { color, radius: range, seconds, dir: this.forward(), angle }); }
@@ -395,6 +396,21 @@ export abstract class Boss extends Enemy {
         if (was < d && r >= d && t.pos.y - this.arena.floor(t.pos.x, t.pos.z) < (o.height ?? 0.6)) t.takeDamage({ ...this.blow(o.k ?? 1, { parry: false, ...o.hit }, v3(t.pos.x - at.x, 0, t.pos.z - at.z).normalize()), kind: 'rite' });
       }
     } finally { this.drop(z); }
+  }
+
+  /** A cut that has been made but has not happened yet: a hanging thread that opens after `delay`. */
+  protected *slit(a: THREE.Vector3, b: THREE.Vector3, delay: number, k: number, o: { high?: number; width?: number; color?: number } = {}): Script {
+    const id = this.threads.take(), h = o.high ?? 1, color = o.color ?? this.color, up = v3(0, h, 0), p = a.clone().add(up), q = b.clone().add(up), dir = v3().subVectors(b, a).setY(0), len = dir.length(), mid = v3();
+    this.warnLine(a, dir.normalize(), len, 0.5, delay, color);
+    try {
+      yield* over(delay, (t) => { mid.lerpVectors(p, q, Math.min(1, t * 4)); this.threads.set(id, p, mid, 0.018 + 0.02 * t, 0.7 + (t > 0.75 ? 5 : t * 1.5)); });
+      mid.lerpVectors(p, q, 0.5);
+      this.ctx.fx.beam(p, q, { color, width: 0.3, seconds: 0.22 });
+      this.ctx.fx.slash(mid, dir, { color: 0xffffff, size: len * 0.32, roll: 1.57, seconds: 0.18 });
+      this.ctx.audio.sfx('cleave', { at: mid, volume: 0.55, pitch: 1.2 + Math.random() * 0.3 });
+      this.lance(p, q, o.width ?? 0.45, k);
+      yield* over(0.12, (t) => { this.threads.set(id, p, q, 0.16 * (1 - t), 6 * (1 - t)); });
+    } finally { this.threads.free(id); }
   }
 
   /** Marked circle that goes off after `delay`. */
