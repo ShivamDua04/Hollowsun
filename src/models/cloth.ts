@@ -57,22 +57,22 @@ export class Cloth {
         }
         // Back into the root's space for collisions with the legs and to pose the bone.
         _want.copy(d).applyQuaternion(_inv);
-        if (c.skirt) this.collide(_want, c.skirt, i, d);
+        if (c.skirt) this.collide(_want, c.skirt, i, d, _o.subVectors(c.points[i + 1], c.points[i]).normalize().dot(c.skirt));
         s.q[b].setFromUnitVectors(_rest, _want).multiply(_base);
       }
     }
     this.started = true;
   }
 
-  private collide(dir: THREE.Vector3, outward: THREE.Vector3, segment: number, world: THREE.Vector3) {
+  private collide(dir: THREE.Vector3, outward: THREE.Vector3, segment: number, world: THREE.Vector3, rest: number) {
     const s = this.s;
     _o.copy(outward).applyQuaternion(s.q[B.hips]);
-    let need = 0.02;
+    let need = rest * 0.6;
     for (const [leg, side] of [[B.legR, 1], [B.legL, -1]] as const) {
       const near = 0.55 + 0.45 * Math.sign(outward.x * side) * Math.min(1, Math.abs(outward.x) * 2.5);
       if (near <= 0.12) continue;
       _thigh.set(0, -1, 0).applyQuaternion(s.q[segment ? leg + 1 : leg]);
-      need = Math.max(need, _thigh.dot(_o) * near + 0.05);
+      need = Math.max(need, _thigh.dot(_o) * near + 0.09);
     }
     const out = dir.dot(_o);
     if (out < need) { dir.addScaledVector(_o, need - out).normalize(); world.copy(dir).applyQuaternion(_rootQ); }

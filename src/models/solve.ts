@@ -115,7 +115,7 @@ export class Solver {
     at[clav].add(_d); at[up].add(_d);
     for (let pass = 0; pass < 2; pass++) {
       _t.set(D.gripX * side, 0, -D.gripZ).applyQuaternion(q[hand]).add(grip);
-      _pole.set(side * 0.6, -0.75, 0.42).applyQuaternion(this.frame.axes);
+      _pole.set(side * 0.34, -0.75, 0.6).applyQuaternion(this.frame.axes);
       if (swivel) _pole.applyAxisAngle(_s.subVectors(_t, at[up]).normalize(), swivel * -side);
       reach(at[up], _t, D.upper, D.fore, _pole);
       _s.subVectors(_t, _elbow).normalize();

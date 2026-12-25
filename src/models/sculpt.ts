@@ -44,6 +44,10 @@ export interface BladeSection {
 const _v = new THREE.Vector3(), _n = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
 const spow = (v: number, e: number) => Math.sign(v) * Math.pow(Math.abs(v), e);
 const HALF_PI = Math.PI / 2;
+const mixRing = (a: Ring, b: Ring, t: number): Ring => {
+  const m = (x = 0, y = 0) => x + (y - x) * t;
+  return { ...b, y: m(a.y, b.y), rx: m(a.rx, b.rx), rz: m(a.rz, b.rz), x: m(a.x, b.x), z: m(a.z, b.z), tilt: m(a.tilt, b.tilt) };
+};
 
 export class Sculpt {
   private pos: number[] = []; private nor: number[] = []; private hull: number[] = [];
@@ -191,23 +195,32 @@ export class Sculpt {
    * `hem` lengthens or shortens the lower edge per column, which is how torn edges are made.
    */
   wrap(rings: Ring[], o: { a0: number; a1: number; nu: number; out: Paint; inn: Paint; thick?: number; hem?: (u: number) => number; w?: (a: number, v: number, p: THREE.Vector3) => Weights; trim?: Paint }) {
-    const rad = THREE.MathUtils.DEG2RAD, th = o.thick ?? 0.008, last = rings.length - 1;
-    const angle = (u: number) => (o.a0 + ((o.a1 - o.a0) * u) / (o.nu - 1)) * rad;
+    const rad = THREE.MathUtils.DEG2RAD, th = o.thick ?? 0.008, bands = rings.length - 1, closed = o.a1 - o.a0 >= 360;
+    // A trim gets its own narrow row and columns; doubling them where the colour changes keeps its border crisp.
+    const us = Array.from({ length: o.nu }, (_, u) => u), rowOf = rings.map((_, v) => v);
+    if (o.trim) {
+      const f = o.hem ? 0.06 : Math.min(0.5, 0.02 / Math.max(0.02, Math.abs(rings[bands].y - rings[bands - 1].y)));
+      const line = mixRing(rings[bands - 1], rings[bands], 1 - f);
+      rings = [...rings.slice(0, bands), line, line, rings[bands]]; rowOf.splice(bands, 0, bands, bands);
+      if (!closed) { us.splice(1, 0, 0.35, 0.35); us.splice(us.length - 1, 0, o.nu - 1.35, o.nu - 1.35); }
+    }
+    const nu = us.length, last = rings.length - 1, hem = o.hem && ((u: number) => { const i = Math.floor(us[u]), t = us[u] - i; return o.hem!(i) * (1 - t) + o.hem!(Math.min(o.nu - 1, i + 1)) * t; });
+    const angle = (u: number) => (o.a0 + ((o.a1 - o.a0) * us[u]) / (o.nu - 1)) * rad;
     const outer: THREE.Vector3[][] = [], inner: THREE.Vector3[][] = [];
     for (let v = 0; v <= last; v++) {
       const a: THREE.Vector3[] = [], b: THREE.Vector3[] = [];
-      for (let u = 0; u < o.nu; u++) {
+      for (let u = 0; u < nu; u++) {
         const p = Sculpt.ringPoint(rings[v], angle(u));
-        if (o.hem && v === last) p.lerpVectors(Sculpt.ringPoint(rings[v - 1], angle(u)), p, o.hem(u));
+        if (hem && rowOf[v] === bands) p.lerpVectors(Sculpt.ringPoint(rings[bands - 1], angle(u)), p, hem(u));
         a.push(p);
         b.push(new THREE.Vector3(p.x - Math.sin(angle(u)) * th, p.y, p.z + Math.cos(angle(u)) * th));
       }
       outer.push(a); inner.push(b);
     }
-    const w = o.w ? (u: number, v: number) => o.w!(angle(u) / rad, v, outer[v][u]) : (_u: number, v: number) => rings[v].w;
-    const edge = (u: number, v: number) => o.trim && (u === 0 || u === o.nu - 1 || v === last);
-    this.grid(outer, { p: (u, v) => (edge(u, v) ? o.trim! : rings[v].p ?? o.out), w, edges: true });
-    this.grid(inner.map((r) => [...r].reverse()), { p: () => o.inn, w: (u, v) => w(o.nu - 1 - u, v), edges: true });
+    const w = o.w ? (u: number, v: number) => o.w!(angle(u) / rad, rowOf[v], outer[v][u]) : (_u: number, v: number) => rings[v].w;
+    const rim = (u: number, v: number) => o.trim && (v >= last - 1 || (!closed && (u <= 1 || u >= nu - 2)));
+    this.grid(outer, { p: (u, v) => (rim(u, v) ? o.trim! : rings[v].p ?? o.out), w, edges: true });
+    this.grid(inner.map((r) => [...r].reverse()), { p: () => o.inn, w: (u, v) => w(nu - 1 - u, v), edges: true });
   }
 
   /** Two-sided cloth through explicit rows of points, seen from the side where u x v points. */

@@ -42,7 +42,7 @@ void main() {
   vec4 w = modelMatrix * vec4(transformed, 1.0);
   vN = normalize(mat3(modelMatrix) * objectNormal);
   #ifdef INK
-    w.xyz += vN * clamp(distance(w.xyz, cameraPosition) * 0.0021, 0.0025, 0.035) * aFx.w;
+    w.xyz += vN * clamp(distance(w.xyz, cameraPosition) * 0.00125, 0.0022, 0.02) * aFx.w;
   #endif
   #ifdef SHIMMER
     float wave = 0.5 + 0.5 * sin(position.y * 9.0 - uTime * 7.0 + position.z * 14.0);
@@ -91,7 +91,7 @@ void main() {
   float ndl = dot(n, key);
   float lit = smoothstep(-0.03, 0.05, ndl) * 0.62 + smoothstep(0.42, 0.5, ndl) * 0.2;
   float up = 0.5 + 0.5 * n.y;
-  vec3 light = uLight * (mix(vec3(0.4, 0.34, 0.5), vec3(1.12, 1.08, 1.04), lit) + 0.12 * up);
+  vec3 light = uLight * (mix(vec3(0.5, 0.43, 0.6), vec3(1.12, 1.08, 1.04), lit) + 0.12 * up);
   vec3 c = base * light * mix(0.35, 1.0, vColor.a);
 
   float power = dot(uLight, vec3(0.33)), ndv = max(dot(n, eye), 0.0);
@@ -99,7 +99,7 @@ void main() {
   c += (base * 0.8 + 0.2) * uLight * shine * vFx.z;
   c += base * uLight * vFx.z * 0.55 * smoothstep(0.35, 0.95, abs(sin(dot(reflect(-eye, n), vec3(2.1, 5.3, 1.7)))));
   float rim = smoothstep(0.6, 0.78, 1.0 - ndv) * (0.35 + 0.65 * up) * mix(0.25, 1.0, vColor.a);
-  c += uRim * rim * (0.09 + 0.5 * min(power, 1.4));
+  c += uRim * rim * (0.1 + 0.42 * min(power, 1.4));
 
   c = mix(c, base * (1.6 + 1.2 * glow), glow);
   c += uTint * tint * uTintGlow * (0.9 + 0.35 * sin(uTime * 5.0 + vL.y * 8.0));

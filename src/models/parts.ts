@@ -31,7 +31,7 @@ export class Tailor {
     this.rand = rng(look.primary * 31 + look.hair * 7 + look.accent + look.height * 1000);
     const c = (v: number, k = 1, o: Omit<Paint, 'c'> = {}) => paint(k === 1 ? v : shade(v, k), o);
     this.skin = c(look.skin); this.hair = c(look.hair); this.hairLit = c(shade(look.hair, 1.16));
-    const plate = look.outfit === 'armor' ? { metal: 0.8 } : {};
+    const plate = look.outfit === 'armor' ? { metal: 0.5 } : {};
     this.main = c(look.primary, 1, plate); this.mainDark = c(look.primary, 0.62, plate);
     this.second = c(look.secondary); this.secondDark = c(look.secondary, 0.62);
     this.trim = c(look.accent); this.trimDark = c(look.accent, 0.55);
@@ -95,7 +95,7 @@ export class Tailor {
 
   // --- Body under the clothes ---
 
-  torso(p: Paint, upTo = 1.485) {
+  torso(p: Paint, below?: Paint) {
     const k = this.bulk, w = this.soft ? 0.9 : 1, bust = this.soft ? 0.018 : 0;
     const rows: Ring[] = [
       { y: 1.49, rx: 0.056 * k, rz: 0.05 * k, z: 0.012 }, { y: 1.468, rx: 0.1 * k, rz: 0.066 * k, z: 0.012, sq: 2.3 },
@@ -103,7 +103,11 @@ export class Tailor {
       { y: 1.29, rx: 0.152 * k, rz: 0.106 * k + bust, z: 0.004 - bust * 0.8, sq: 2.5 }, { y: 1.19, rx: 0.128 * k * w, rz: 0.09 * k, z: 0, sq: 2.4 },
       { y: 1.08, rx: 0.112 * k * w, rz: 0.08 * k, sq: 2.3 }, { y: 1.0, rx: 0.13 * k, rz: 0.09 * k, sq: 2.3 }, { y: 0.9, rx: 0.142 * k, rz: 0.098 * k, sq: 2.3 }, { y: 0.84, rx: 0.1 * k, rz: 0.08 * k },
     ];
-    this.s.skin(this.torsoW, () => this.s.loft(rows.filter((r) => r.y <= upTo), { p, n: 16 }));
+    this.s.skin(this.torsoW, () => {
+      const waist = rows.findIndex((r) => r.y < 1.1);
+      this.s.loft(rows.slice(0, waist + 1), { p, n: 16, cap: 'top' });
+      this.s.loft(rows.slice(waist), { p: below ?? p, n: 16, cap: 'bottom' });
+    });
   }
   neck() {
     this.s.skin(this.neckW, () => this.s.loft([
@@ -111,12 +115,12 @@ export class Tailor {
     ], { p: this.skin, n: 10 }));
   }
   /** Trousers down to the ankle, or bare legs if painted so. */
-  legs(p: Paint, wide = 1) {
+  legs(p: Paint, wide = 1, top = 1) {
     const k = this.bulk;
     for (const s of [1, -1]) this.s.skin(this.legW(s), () => this.tube([
       [0.96, 0.07 * k, 0.082 * k], [0.88, 0.079 * k * wide, 0.09 * k * wide], [0.7, 0.068 * k * wide, 0.076 * k * wide, -0.004], [0.56, 0.053 * k * wide, 0.06 * k * wide, -0.006],
       [0.49, 0.049 * k * wide, 0.056 * k * wide, -0.006], [0.38, 0.05 * k * wide, 0.058 * k * wide, 0.01], [0.24, 0.041 * k * wide, 0.046 * k * wide, 0.008], [0.1, 0.034 * k, 0.038 * k, 0.004],
-    ], D.hipX * s, p));
+    ].filter((r) => r[0] < top) as [number, number, number, number?][], D.hipX * s, p));
   }
   foot(s: number, p: Paint, sole: Paint, o: { heel?: number; toe?: number } = {}) {
     const k = this.bulk, x = D.hipX * s, h = o.heel ?? 0.018, t = o.toe ?? 1;
