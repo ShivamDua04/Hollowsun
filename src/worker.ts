@@ -10,7 +10,7 @@ export type Result =
   | { type: 'gen'; seed: number; cx: number; cz: number; blocks: Uint8Array<ArrayBuffer> }
   | {
     type: 'mesh'; seed: number; cx: number; cz: number; chunks: Uint8Array<ArrayBuffer>;
-    solid: MeshData | null; cutout: MeshData | null; water: MeshData | null; light: Uint8Array; top: number;
+    solid: MeshData | null; cutout: MeshData | null; water: MeshData | null; deep: MeshData | null; inner: MeshData | null; light: Uint8Array; top: number;
   };
 
 let gen: WorldGen;
@@ -26,7 +26,7 @@ self.onmessage = (e: MessageEvent<Job>) => {
   } else {
     const m = buildMesh(job.chunks, job.cx, job.cz, gen);
     const transfer: Transferable[] = [job.chunks.buffer, m.light.buffer];
-    for (const d of [m.solid, m.cutout, m.water]) {
+    for (const d of [m.solid, m.cutout, m.water, m.deep, m.inner]) {
       if (d) for (const a of [d.position, d.normal, d.tex, d.light, d.tint]) transfer.push(a.buffer as ArrayBuffer);
     }
     post({ type: 'mesh', seed: gen.seed, cx: job.cx, cz: job.cz, chunks: job.chunks, ...m }, transfer);

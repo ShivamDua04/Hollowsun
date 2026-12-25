@@ -506,6 +506,7 @@ class Game {
     this.debris.update(dt);
     c.cam.update(screen === 'title' ? real : dt);
     c.sky.update(running ? dt : 0, c.camera.position);
+    c.world.cull(c.camera.position, c.sky.light);
     this.build(dt);
     const e = c.camera.position, under = screen !== 'title' && B.waterLevel(c.world.get(Math.floor(e.x), Math.floor(e.y + 0.12), Math.floor(e.z))) > 0;
     shared.uUnder.value = under ? 1 : 0;

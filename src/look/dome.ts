@@ -5,7 +5,7 @@ export interface DomeUniforms {
   [name: string]: THREE.IUniform;
   uCorona: THREE.IUniform<THREE.Color>; uSmoke: THREE.IUniform<THREE.Color>; uSmokeLit: THREE.IUniform<THREE.Color>; uVeil: THREE.IUniform<THREE.Color>;
   uReach: THREE.IUniform<number>; uCover: THREE.IUniform<number>; uStars: THREE.IUniform<number>; uShards: THREE.IUniform<number>;
-  uFlash: THREE.IUniform<number>; uInvert: THREE.IUniform<number>; uBleed: THREE.IUniform<number>; uRush: THREE.IUniform<number>;
+  uFlash: THREE.IUniform<number>; uInvert: THREE.IUniform<number>; uBleed: THREE.IUniform<number>; uSun: THREE.IUniform<number>; uRush: THREE.IUniform<number>;
 }
 
 /** The whole sky: gradient, stars, the eclipse and the ink clouds in front of it. Drawn after the terrain so hidden pixels cost nothing. */
@@ -14,7 +14,7 @@ export function makeDome(): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMateria
   const uniforms: DomeUniforms = {
     ...shared,
     uCorona: color(), uSmoke: color(), uSmokeLit: color(), uVeil: color(),
-    uReach: num(1), uCover: num(0.5), uStars: num(), uShards: num(), uFlash: num(), uInvert: num(), uBleed: num(), uRush: num(),
+    uReach: num(1), uCover: num(0.5), uStars: num(), uShards: num(), uFlash: num(), uInvert: num(), uBleed: num(), uSun: num(), uRush: num(),
   };
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, uniforms,
@@ -22,7 +22,7 @@ export function makeDome(): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMateria
     fragmentShader: /* glsl */ `
       varying vec3 vDir;
       uniform sampler2D uNoise;
-      uniform float uTime, uReach, uCover, uStars, uShards, uFlash, uInvert, uBleed, uRush, uUnder;
+      uniform float uTime, uReach, uCover, uStars, uShards, uFlash, uInvert, uBleed, uSun, uRush, uUnder;
       uniform vec3 uCorona, uSmoke, uSmokeLit, uVeil, uLimb, uSkyLight, uWaterFog;
       ${SKY_GLSL}
       const float TAU = 6.2831853;
@@ -87,6 +87,7 @@ export function makeDome(): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMateria
           float heart = smoothstep(1.0 - open * 3.2, 1.0, crack * (0.86 + 0.22 * grain));
           vec3 dark = vec3(0.0035, 0.0018, 0.005) + uCorona * 0.028 * smoothstep(0.62, 1.0, r) * (0.4 + bite) * grain;
           vec3 face = dark + (uLimb * split * (0.35 + 0.3 * uShards) + uCorona * heart * 0.055 * uShards) * (0.8 + 0.2 * sin(t * 1.3 + r * 3.0));
+          face = mix(face, uLimb * (0.55 + 0.1 * grain), uSun);
           c = mix(c, mix(face, uLimb * (0.16 + 0.05 * grain), uInvert), disc);
         }
 

@@ -178,7 +178,7 @@ export const smallsun: Rite = {
       props.set('sun', fx.sun(over_, { color: k.color, radius: 1, seconds: 10 }));
       props.set('mark', fx.circle(at, UP, { color: k.color, size: 9, seconds: 10, sides: 3, ink: 0.7 }));
       fx.sigil(k.feet, { color: k.color, radius: 6, seconds: 4.6, sides: 3 });
-      ctx.sky.setMood('goroth');
+      ctx.sky.setCastMood('goroth');
     }
     (props.get('sun') as Handle).move(over_).set(12, r).hold(0.4);
     (props.get('mark') as Handle).set(0, at.x, at.y + 0.3, at.z).set(12, lerp(3, 13, charge)).hold(0.3);
@@ -217,7 +217,7 @@ export const smallsun: Rite = {
     // Far back and low, so the column towers over a very small swordsman.
     k.shot([2.5, 1.8, 11], [4, 5, 21], () => at.clone().setY(at.y + 15), 2.7, 84);
     yield* aftermath(k, at);
-    ctx.sky.setMood(null);
+    ctx.sky.setCastMood(null);
   },
 };
 

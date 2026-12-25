@@ -1,4 +1,4 @@
-import type { SovereignId } from '../core/contract';
+import type { SkyMood, SovereignId } from '../core/contract';
 
 type C = [number, number, number];
 
@@ -20,6 +20,8 @@ export interface Mood {
   wind: C;
   /** Special weather: silent lightning, a sky turned inside out, blood running down it. */
   storm: number; invert: number; bleed: number;
+  /** 0 eaten, 1 whole: fills the black disc with light again. */
+  sun: number;
 }
 
 const DUSK: Mood = {
@@ -30,7 +32,7 @@ const DUSK: Mood = {
   veil: [0, 0, 0], stars: 0.12,
   mist: [0.17, 0.04, 0.062], mistiness: 0.8, rim: [1.5, 0.42, 0.2],
   petal: [0.75, 0.05, 0.07], petals: 0.25, embers: 0.4, ash: 0.8, snow: 0, souls: 0,
-  wind: [1.1, 0, 0.5], storm: 0, invert: 0, bleed: 0,
+  wind: [1.1, 0, 0.5], storm: 0, invert: 0, bleed: 0, sun: 0,
 };
 const NIGHT: Mood = {
   ...DUSK,
@@ -96,6 +98,18 @@ const ARENAS: Record<SovereignId, Mood> = {
   },
 };
 
+/** The sun is back. Low, clean and warm, with the last of the night draining out overhead. */
+const DAWN: Mood = {
+  ...DUSK,
+  zenith: [0.1, 0.17, 0.4], horizon: [0.95, 0.5, 0.27], glow: [1.5, 0.72, 0.24],
+  ambient: [0.36, 0.34, 0.46], key: [3.0, 1.95, 1.1],
+  limb: [26, 19, 11], corona: [7, 3.6, 1.3], reach: 1.6,
+  smoke: [0.3, 0.22, 0.3], smokeLit: [1.5, 0.75, 0.42], cover: 0.3, rush: 0.35,
+  veil: [0, 0, 0], stars: 0.1,
+  mist: [0.68, 0.42, 0.3], mistiness: 0.75, rim: [1.9, 1.15, 0.55],
+  petal: [0.95, 0.7, 0.72], petals: 0.5, embers: 0, ash: 0, snow: 0, souls: 0.4, wind: [0.7, 0, 0.3], sun: 1,
+};
+
 const KEYS = Object.keys(DUSK) as (keyof Mood)[];
 
 /** out = a + (b - a) * t for every value. `out` may be `a`. */
@@ -108,7 +122,8 @@ export function blendMood(out: Mood, a: Mood, b: Mood, t: number) {
 }
 export const newMood = (): Mood => structuredClone(DUSK);
 
-export function moodFor(id: SovereignId | 'calm' | null, night: number, out: Mood) {
+export function moodFor(id: SkyMood | null, night: number, out: Mood) {
+  if (id === 'dawn') return blendMood(out, DAWN, DAWN, 0);
   if (id && id !== 'calm') return blendMood(out, ARENAS[id], ARENAS[id], 0);
   blendMood(out, DUSK, NIGHT, night);
   if (id === 'calm') blendMood(out, out, CALM, 0.75);

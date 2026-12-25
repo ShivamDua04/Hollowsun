@@ -101,7 +101,7 @@ export class Figure {
 
     this.blinkAt -= dt;
     if (this.blinkAt < -0.13) this.blinkAt = 1.8 + Math.random() * 3.6;
-    this.uniforms.uBlink.value = this.blinkAt < 0 || (a.current === 'death' && a.u > 0.6) ? 1 : 0;
+    this.uniforms.uBlink.value = this.look.blind || this.blinkAt < 0 || (a.current === 'death' && a.u > 0.6) ? 1 : 0;
   }
 
   /** First person: only the arms, hanging from shoulders the caller placed through the chest bone and `solver.frame`. */

@@ -4,60 +4,53 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>HOLLOWSUN</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill='%235fae3c' d='M0 0h16v6H0z'/><path fill='%2386603f' d='M0 6h16v10H0z'/><path fill='%236d4c31' d='M3 9h3v3H3zM10 11h3v3h-3z'/></svg>">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%2307050a'/><path fill='none' stroke='%23e3122c' stroke-width='4' d='M7 8a12 12 0 1 1-2 14'/><path stroke='%23f1e8d6' stroke-width='2' d='M3 24 29 11'/></svg>">
   <link rel="stylesheet" href="/src/style.css">
 </head>
 <body data-screen="title">
   <canvas id="view"></canvas>
   <div id="wet"></div>
 
-  <div id="hud">
-    <div id="crosshair"></div>
-    <div id="itemname"></div>
-    <div id="hotbar" class="bar"></div>
-  </div>
-  <pre id="debug" hidden></pre>
+  <div id="numbers" aria-hidden="true"></div>
+  <div id="hud"></div>
+  <div id="bars" aria-hidden="true"><i></i><i></i></div>
+  <div id="banner" role="status"></div>
+  <div id="subtitle" role="status"></div>
+  <div id="notices" role="status"></div>
   <div id="toast" role="status"></div>
-  <button id="capture" hidden>Click to keep playing</button>
 
-  <div id="vitals"><i id="hp"></i><i id="dread"></i><i id="stamina"></i></div>
-  <div id="bossbar" hidden><b></b><i></i></div>
-  <div id="banner"></div><div id="subtitle"></div><div id="prompt"></div><div id="talk" hidden></div><div id="numbers"></div>
-  <button id="respawn" hidden>Rise again</button>
-  <div id="inventory">
-    <section>
-      <header><h2>Blocks</h2><span id="hovername"></span></header>
-      <div id="blocks"></div>
-      <div id="invbar" class="bar"></div>
-      <p>Press Tab to close.</p>
-    </section>
+  <section id="panel" aria-label="Menu"></section>
+  <div id="void"></div>
+  <div id="choices"></div>
+  <div id="talk" hidden></div>
+
+  <main id="menu" data-page="main">
+    <div id="ink" aria-hidden="true"></div>
+    <div id="logo"></div>
+    <div id="heading"></div>
+    <p id="tagline">The sun was eaten. Eat it back.</p>
+    <nav class="page" data-name="main">
+      <button id="play" type="button" disabled><span>Waking the world</span><i></i></button>
+      <button type="button" data-open="new"><span>New world</span></button>
+      <button type="button" data-open="settings"><span>Settings</span></button>
+      <button type="button" data-open="controls"><span>Controls</span></button>
+      <button type="button" id="quit"><span>Save and leave</span></button>
+    </nav>
+    <div class="page" data-name="settings"><div id="options"></div></div>
+    <div class="page" data-name="controls"></div>
+    <div class="page" data-name="new"></div>
+    <aside id="standing"></aside>
+  </main>
+  <canvas id="embers" aria-hidden="true"></canvas>
+
+  <div id="dead" role="alertdialog" aria-label="You died">
+    <div id="deadword"></div>
+    <p id="deadline"></p>
+    <button id="respawn" type="button" class="act"><span>Rise again</span></button>
   </div>
 
-  <main id="menu" data-panel="main">
-    <h1 id="headline">HOLLOWSUN</h1>
-    <p id="tagline">The sun was eaten. Eat it back.</p>
-
-    <div class="panel" data-name="main">
-      <button id="play" class="primary" disabled>Building world 0%</button>
-      <button data-open="settings">Settings</button>
-      <button data-open="new">New world</button>
-      <button id="quit">Quit to title</button>
-      
-    </div>
-
-    <div class="panel" data-name="settings">
-      <div id="options"></div>
-      <button data-open="main" class="primary">Done</button>
-    </div>
-
-    <div class="panel" data-name="new">
-      <p>A new world replaces the one you have now. Everything you built in it will be gone.</p>
-      <label class="seed"><span>Seed (optional)</span><input id="seed" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Any word or number"></label>
-      <label class="seed"><span>Mode</span><select id="mode"><option value="story">Story</option><option value="builder">Builder (no enemies, all blocks)</option></select></label>
-      <button id="create" class="danger">Replace my world</button>
-      <button data-open="main">Keep my world</button>
-    </div>
-  </main>
+  <button id="capture" type="button" class="act" hidden><span>Click to keep fighting</span></button>
+  <pre id="debug" hidden></pre>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
