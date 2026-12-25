@@ -75,7 +75,7 @@ export class Hero implements HeroApi {
       f.prop = id === null ? null : b;
       if (id === null) continue;
       b.geometry = itemGeometry(id);
-      b.scale.setScalar(isFlat(id) ? 0.27 : 0.21);
+      b.scale.setScalar(isFlat(id) ? 0.24 : 0.15);
       b.rotation.set(0.08, 0.6, 0);
     }
     this.carry();

@@ -3,7 +3,7 @@ import { at, cut, sw, type ClipDef, type HandKey, type Key } from './clip';
 import { KNEEL, LUNGE_L, LUNGE_R, plunge, WIDE } from './moves';
 import type { Style } from './stance';
 
-export type AttackAnim = Extract<HeroAnim, 'slash1' | 'slash2' | 'slash3' | 'slash4' | 'heavyCharge' | 'heavy' | 'airSlash' | 'plunge' | 'guard' | 'parry' | 'dashSlash' | 'execute'>;
+type AttackAnim = Extract<HeroAnim, 'slash1' | 'slash2' | 'slash3' | 'slash4' | 'heavyCharge' | 'heavy' | 'airSlash' | 'plunge' | 'guard' | 'parry' | 'dashSlash' | 'execute'>;
 type AttackSet = Record<AttackAnim, ClipDef>;
 
 /** Holds a pose with a quick settle. */

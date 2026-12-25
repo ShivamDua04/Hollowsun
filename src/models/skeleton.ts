@@ -9,7 +9,6 @@ export const BONE = {
   fingersR: 19, fingersL: 26,
 } as const;
 const CORE = 33;
-export const FINGER_BONES = 7;
 
 export const DIM = {
   hip: 0.93, thigh: 0.43, shin: 0.41, ankle: 0.09, hipX: 0.092,

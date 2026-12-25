@@ -1,6 +1,6 @@
 import type { HumanoidAnim } from '../core/contract';
 import { Clip, type ClipDef } from './clip';
-import { blend, newPose, P, unwind, type Pose } from './pose';
+import { blend, newPose, P, unwind } from './pose';
 import { Gait, type GaitInput } from './gait';
 import { COMMON } from './moves';
 import { ATTACKS } from './attacks';
@@ -8,7 +8,7 @@ import { type Style } from './stance';
 
 const clips = new Map<string, Clip>();
 /** The clip for a move, preferring the weapon's own version. */
-export function clipFor(anim: HumanoidAnim, style: Style): Clip {
+function clipFor(anim: HumanoidAnim, style: Style): Clip {
   const key = `${style}:${anim}`, hit = clips.get(key);
   if (hit) return hit;
   const set = ATTACKS[style === 'block' ? 'unarmed' : style], def = (set as Partial<Record<HumanoidAnim, ClipDef>>)[anim] ?? COMMON[anim] ?? ATTACKS.unarmed.slash1!;
@@ -16,7 +16,7 @@ export function clipFor(anim: HumanoidAnim, style: Style): Clip {
   clips.set(key, clip);
   return clip;
 }
-export interface PlayOptions { speed?: number; loop?: boolean; onHit?: () => void }
+interface PlayOptions { speed?: number; loop?: boolean; onHit?: () => void }
 
 /**
  * Plays moves over the walk cycle. A new move starts from a snapshot of whatever the body is doing,
@@ -97,4 +97,3 @@ export class Animator {
     this.current = null;
   }
 }
-export type { Pose };

@@ -4,7 +4,7 @@ import { Figure, RIG_HEIGHT } from './figure';
 import type { GaitInput } from './gait';
 
 const FIGHTING = /^(slash|heavy|airSlash|plunge|guard|parry|dash|execute|cast|taunt|spin)/;
-const _p = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quaternion();
+const _p = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quaternion(), _rot = new THREE.Matrix4();
 
 /** An anime-proportioned figure for NPCs, enemies and bosses. Faces -Z, feet at the origin of `root`. */
 export function makeHumanoid(look: HumanoidLook): Humanoid {
@@ -39,4 +39,3 @@ export function makeHumanoid(look: HumanoidLook): Humanoid {
     dispose() { f.dispose(); },
   };
 }
-const _rot = new THREE.Matrix4();

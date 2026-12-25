@@ -126,7 +126,8 @@ export class FirstPersonView {
     p[hand + 2] = p[hand + 2] > -0.46 ? -0.46 + (p[hand + 2] + 0.46) * 0.14 : p[hand + 2];
     _q.fromArray(p, quat);
     _v.set(0, 1, 0).applyQuaternion(_q);
-    _w.copy(_v); _w.y += 0.55; _w.z -= 1.05;
+    // A blade hanging down behind the back would push the other hand into the camera, so it stands up instead.
+    _w.copy(_v); _w.y += 0.55 + 2 * Math.max(0, -_v.y) * THREE.MathUtils.clamp(_v.z * 3, 0, 1); _w.z -= 1.05;
     _q.premultiply(_q2.setFromUnitVectors(_v, _w.normalize())).toArray(p as unknown as number[], quat);
   }
 
