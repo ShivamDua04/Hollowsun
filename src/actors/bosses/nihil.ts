@@ -71,7 +71,7 @@ export class Nihil extends Boss {
     this.stage.add(this.look.crown);
     this.lids = this.look.eyes.map(() => 1);
     const bodies = [{ at: rig.bone.hips, r: 0.38, y: 0.1 }, { at: rig.bone.hips, r: 0.42, y: -0.45 }, { at: rig.bone.hips, r: 0.42, y: -0.95 }];
-    const robe = this.skin.cloth({ top: 0x1c1230, hem: 0x06030c, trim: VIOLET, trimGlow: 1.1, tatter: 0.2, pattern: 2 }), inner = this.skin.cloth({ top: 0x3a2166, hem: 0x0a0614, trim: 0xb8954a, tatter: 0.35 });
+    const robe = this.skin.cloth({ top: 0x1c1230, hem: 0x06030c, trim: 0x6a24c8, trimGlow: 0.35, tatter: 0.2, pattern: 2 }), inner = this.skin.cloth({ top: 0x3a2166, hem: 0x0a0614, trim: 0xb8954a, tatter: 0.35 });
     const outer = arc(0.56, 0.3, -2.75, 2.75, 23, 0.74);
     this.drape({ anchor: rig.bone.chest, top: outer, hang: flare(outer, 0.5, 2.5), rows: 13, material: robe, bodies, gravity: 7, wind: 0.5 });
     const front = arc(0.42, 0.3, Math.PI - 0.62, Math.PI + 0.62, 7, 0.85);
