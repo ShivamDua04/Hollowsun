@@ -109,6 +109,8 @@ export class Vey extends Boss {
     }
   }
 
+  engage(phase = 1) { super.engage(phase); this.maw = 0; }
+
   *entrance(): Script {
     this.double.play('rise', { speed: 0.6 });
     yield 1.5;
@@ -456,7 +458,7 @@ export class Vey extends Boss {
       const want = Math.max(m.open, 0.25 + 0.25 * Math.max(0, Math.sin(t * 5 + i * 1.9))), y = m.upper.position.y + (want * 0.1 - 0.05 - m.upper.position.y) * (1 - Math.exp(-14 * dt)); m.upper.position.y = y; m.lower.position.y = -y;
     });
     this.crystals.update(dt);
-    if (this.alive && dt && Math.random() < dt * (4 + this.phase * 5)) this.ctx.fx.burst(v3(chest.x + (Math.random() - 0.5) * 0.6, chest.y, chest.z + (Math.random() - 0.5) * 0.6), { color: Math.random() < 0.6 ? 0x3a000a : BLOOD, count: 1, speed: 0.8, size: 0.12, gravity: -3, seconds: 0.9 });
+    if (this.alive && dt && Math.random() < dt * (2 + this.phase * 2)) this.ctx.fx.burst(v3(chest.x + (Math.random() - 0.5) * 0.6, chest.y, chest.z + (Math.random() - 0.5) * 0.6), { color: Math.random() < 0.6 ? 0x3a000a : BLOOD, count: 1, speed: 0.8, size: 0.12, gravity: -3, seconds: 0.9 });
   }
 }
 const _f = v3(), _c = v3(), _s = v3(), _t = v3(), _up = v3(0, 1, 0);
