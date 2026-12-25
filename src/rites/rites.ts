@@ -182,7 +182,7 @@ export class Rites implements RitesApi, DomainHost {
     if (c.time >= full && !c.full) {
       c.full = true;
       ctx.audio.sfx('ready'); ctx.cam.punch(-3);
-      cast.fx.flare(cast.hand(), { color: cast.color, size: 2.2, seconds: 0.3 }); cast.fx.ring(cast.feet, { color: cast.color, radius: 3.5, seconds: 0.4 });
+      cast.fx.flare(cast.hand(), { color: cast.color, size: 2.2, seconds: 0.3 }); cast.fx.ring(cast.feet, { color: cast.color, radius: 2.4, seconds: 0.35, strength: 0.6 });
     }
     rite.charging?.(cast, cast.charge, dt);
     if (!c.released) return;

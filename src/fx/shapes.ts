@@ -55,7 +55,7 @@ const PARTICLE = {
         vec2 q = mat2(c, s, -s, c) * position.xy;
         if (vKind > 1.5 && vKind < 2.5) { q.x *= cos(age * (6.0 + 9.0 * iC.w)); size *= 1.0 - t * t * t; }
         if (vKind > 0.5 && vKind < 1.5) size *= sin(3.1416 * sqrt(t)) * (0.75 + 0.25 * sin(age * 21.0 + iC.w * 40.0));
-        size *= 1.0 + iQ.w * ease(t);
+        size *= (1.0 + iQ.w * ease(t)) * smoothstep(0.2, 2.5, -mv.z);
         mv.xy += q * size;
       }
       gl_Position = projectionMatrix * mv;
@@ -209,7 +209,7 @@ export const beams = (c: Clock) => new Batch(c, {
         float hole = smoothstep(0.3, 0.55, f + (swirl - 0.5) * 0.3);
         return vec4(vC.rgb * ((1.0 - hole) * pow(f + 0.35, 1.5) * 4.0 + smoothstep(0.62, 0.8, swirl) * hole * 0.6) * ends, hole * ends);
       }
-      vec3 col = mix(vC.rgb, vec3(1.0), 0.8) * core * 1.8 + vC.rgb * (shell * 1.15 + rim * 0.4);
+      vec3 col = mix(vC.rgb, vec3(1.0), 0.58) * core * 1.9 + vC.rgb * (shell * 1.15 + rim * 0.4);
       return vec4(col * ends * vQ.z, core * ends * 0.6);
     }`,
 });
@@ -227,7 +227,7 @@ export const balls = (c: Clock) => new Batch(c, {
       vec3 q = position * iQ.y + iC.w * 60.0 - vec3(0.0, age * iQ.w, 0.0);
       vBump = fbm3(q);
       float swell = ease(t * 5.0) * (1.0 + iP.w * t);
-      vec3 p = position * iP.x * swell * (0.55 + 0.95 * vBump);
+      vec3 p = position * iP.x * swell * (0.55 + 0.95 * vBump) * smoothstep(0.5, 3.0 + iP.x, distance(cameraPosition, c));
       vPos = q; vN = normalize(position); vQ = iQ;
       vec4 w = vec4(c + p, 1.0); vEye = cameraPosition - w.xyz;
       gl_Position = projectionMatrix * viewMatrix * w;
@@ -294,7 +294,7 @@ export const glows = (c: Clock) => new Batch(c, {
         float w = abs(fract((a / 6.2832 + 0.5) * n * 2.0) - 0.5) * 2.0, reach = len * ease(vT * 4.0);
         float hollow = smoothstep(0.0, 1.0, (vT - 0.15) * 1.5), spike = step(w, 1.0 - r / max(reach, 0.01)) * step(hollow * reach, r);
         float isInk = step(0.55, h11(s * 1.7 + vC.w * 300.0)) * vQ.z;
-        float centre = smoothstep(0.34, 0.2, r) * (1.0 - smoothstep(0.1, 0.35, vT));
+        float centre = smoothstep(0.2, 0.1, r) * (1.0 - smoothstep(0.1, 0.35, vT));
         return vec4(mix(white * 1.7, vec3(0.0), isInk) * spike * b + white * 2.2 * centre * b, max(spike, centre));
       }
       if (k < 3.5) {
@@ -377,7 +377,7 @@ export const shells = (c: Clock) => new Batch(c, {
 
 /** Six-sided crystal pointing up, one block tall, with flat faces. */
 function spikeGeometry() {
-  const g = new THREE.CylinderGeometry(0.32, 0.5, 0.62, 6, 1, true).translate(0, 0.31, 0).toNonIndexed();
+  const g = new THREE.CylinderGeometry(0.32, 0.5, 0.62, 6, 1).translate(0, 0.31, 0).toNonIndexed();
   const tip = new THREE.ConeGeometry(0.32, 0.38, 6, 1, true).translate(0, 0.81, 0).toNonIndexed();
   const merge = (k: string, n: number) => new THREE.Float32BufferAttribute([...g.getAttribute(k).array, ...tip.getAttribute(k).array], n);
   const out = new THREE.BufferGeometry();
@@ -441,6 +441,7 @@ export const rocks = (c: Clock) => new Batch(c, {
         if (p.y < iQ.y + size * 0.5) { p.y = iQ.y + size * 0.5; spin = floor(spin); }
         size *= 1.0 - smoothstep(0.8, 1.0, t);
       }
+      size *= smoothstep(1.0, 3.5, distance(cameraPosition, p)); // never fills the screen
       vec3 axis = normalize(vec3(iC.w - 0.5, 0.6, fract(iC.w * 7.0) - 0.5));
       vN = turn(normal, axis, spin);
       gl_Position = projectionMatrix * viewMatrix * vec4(p + turn(position, axis, spin) * size, 1.0);

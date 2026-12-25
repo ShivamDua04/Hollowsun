@@ -128,7 +128,7 @@ export class Fx implements FxApi {
 
   light(at: V3, o: { color: number; intensity: number; radius: number; seconds: number }): void {
     this.ground.paint({ kind: DECAL.pool, at, radius: Math.min(26, o.radius), seconds: o.seconds, color: this.color(o.color, o.intensity * 0.8) });
-    this.glow(at, { color: o.color, size: o.radius * 0.75, seconds: o.seconds, bright: o.intensity * 0.35 });
+    this.glow(at, { color: o.color, size: Math.min(5, o.radius * 0.5), seconds: o.seconds, bright: o.intensity * 0.28 });
   }
 
   smoke(at: V3, o: { color: number; count?: number; size?: number; seconds?: number; rise?: number; spread?: number; opacity?: number; vel?: V3 }): void {
@@ -153,7 +153,7 @@ export class Fx implements FxApi {
   /** Comic-book burst of light and ink spikes. */
   impact(at: V3, o: { color: number; size: number; seconds?: number; ink?: number; delay?: number }) { return this.flat(at, ZERO, 'impact', { seconds: 0.22, bright: 1, ink: 1, detail: Math.random() * 6, ...o }); }
   /** Ring that expands in the air, facing `dir`. */
-  halo(at: V3, dir: V3, o: { color: number; size: number; seconds?: number; bright?: number; delay?: number }) { return this.flat(at, dir, 'halo', { seconds: 0.4, grow: 5, ...o, bright: (o.bright ?? 1) * 1.6, size: o.size / 5 }); }
+  halo(at: V3, dir: V3, o: { color: number; size: number; seconds?: number; bright?: number; delay?: number }) { return this.flat(at, dir, 'halo', { seconds: 0.4, grow: 5, ...o, bright: o.bright ?? 1, size: o.size / 6 }); }
   /** Rite circle floating in the air. `sides` picks its polygon. */
   circle(at: V3, dir: V3, o: { color: number; size: number; seconds: number; sides?: number; ink?: number; bright?: number; delay?: number }) { return this.flat(at, dir, 'sigil', { bright: 1.1, ink: 0.35, detail: o.sides ?? 6, ...o }); }
   /** Rite circle painted on the ground. */
