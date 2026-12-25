@@ -1,5 +1,5 @@
 import type { Bar, Track } from '../score';
-import { CHORD, FRAGMENT, line, THEME, THEME_CHORDS, type Note } from '../theme';
+import { CHORD, FRAGMENT, harmony, line, THEME, THEME_CHORDS, type Note } from '../theme';
 
 const D = 38, F = 41, C = 36;
 /** Root, fifth, tenth: wide enough to stay clear in a low register. */
@@ -27,14 +27,14 @@ export const title: Track = {
     } else if (form === 1) {
       b.sing('shaku', THEME, k, 24, 0.66);
       ripple(b, chord, 0.5, 0.85);
-      b.chord('strings', 0, open(chord), 4, 0.4, { attack: 0.9, release: 0.9, cut: 1500 });
+      for (const h of harmony(k)) b.chord('strings', h.beat, open(h.chord), h.beats, 0.4, { attack: 0.9, release: 0.9, cut: 1500 });
       b.play('sub', 0, chord[0] > 5 ? chord[0] - 12 : chord[0], 3.8, 0.3);
       if (k === 7) b.riseTo(0.5);
     } else if (form === 2) {
       // The theme at full height: everyone, once.
       b.sing('strings', THEME, k, 36, 0.62, { attack: 0.09, release: 0.3 }); b.sing('horn', THEME, k, 12, 0.62, { cut: [700, 2200] });
       b.sing('ah', THEME, k, 24, 0.55, { attack: 0.1 });
-      b.chord('oo', 0, chord.map((s) => s + 12), 4, 0.5, { attack: 0.3 }); b.chord('strings', 0, open(chord), 4, 0.55, { attack: 0.3 });
+      for (const h of harmony(k)) { b.chord('oo', h.beat, h.chord.map((s) => s + 12), h.beats, 0.5, { attack: 0.3 }); b.chord('strings', h.beat, open(h.chord), h.beats, 0.55, { attack: 0.3 }); }
       b.play('sub', 0, chord[0] > 5 ? chord[0] - 12 : chord[0], 3.8, 0.45);
       ripple(b, chord, 0.4, 1);
       b.drum('odaiko', k % 2 ? 'X.....x.X...x.x.' : 'X.......x.....o.', 0.6);
@@ -156,8 +156,8 @@ export const dialogue: Track = {
   tempo: 60, meter: 4, tonic: D, trim: 5, space: 'open', enter: 2, leave: 1.6, resume: 4,
   band: ['strings', 'felt', 'oo', 'sub', 'koto'],
   write(b) {
-    const k = b.n % 8, chord = CHORD[(['i', 'i', 'VI', 'VI', 'iv', 'iv', 'v', 'v'] as const)[k]];
-    if (k % 2 === 0) { b.chord('strings', 0, [...open(chord), chord[0] + 14], 8, 0.38, { attack: 1.6, release: 2, cut: 1200 }); b.play('sub', 0, chord[0] > 5 ? chord[0] - 12 : chord[0], 7, 0.2, { attack: 1 }); }
+    const k = b.n % 8, chord = CHORD[(['i', 'i', 'VI', 'VI', 'iv', 'iv', 'v', 'v'] as const)[k]], color = [26, 34, 31, 29][k >> 1];
+    if (k % 2 === 0) { b.chord('strings', 0, [...open(chord), color], 8, 0.38, { attack: 1.6, release: 2, cut: 1200 }); b.play('sub', 0, chord[0] > 5 ? chord[0] - 12 : chord[0], 7, 0.2, { attack: 1 }); }
     if (k === 0 || (k === 1 && b.n > 1)) b.sing('felt', FRAGMENT, k, 24, 0.42, { hold: 1.6 });
     else if (b.chance(0.6)) b.play('felt', b.pick([0, 1, 1.5]), b.pick(chord) + 24, 3, 0.34);
     if (k % 4 === 3 && b.chance(0.6)) b.play('koto', 2, b.pick([12, 19, 24]), 0, 0.3);

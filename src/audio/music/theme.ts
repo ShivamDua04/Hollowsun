@@ -37,6 +37,11 @@ export const CHORD = {
 export type ChordName = keyof typeof CHORD;
 /** The harmony under the theme, one chord per bar. */
 export const THEME_CHORDS: ChordName[] = ['i', 'VII', 'iv', 'V', 'VI', 'iv', 'V', 'i'];
+/** Sustained chords for bar `k` of the theme. The seventh bar leans on the tonic before it gives way to the dominant. */
+export function harmony(k: number): { beat: number; beats: number; chord: readonly number[] }[] {
+  if (k !== 6) return [{ beat: 0, beats: 4, chord: CHORD[THEME_CHORDS[k]] }];
+  return [{ beat: 0, beats: 2, chord: [7, 12, 15] }, { beat: 2, beats: 2, chord: CHORD.V }];
+}
 
 /** The first two bars alone, for places that only remember a piece of it. */
 export const FRAGMENT: Line = THEME.slice(0, 2);

@@ -142,7 +142,7 @@ const shiora: Track = {
   write(b) {
     const k = b.n % 8, part = Math.floor(b.n / 8) % 4, h = b.heat, c = CHORD[SHIORA_CHORDS[k]], low = c[0] - 12;
     clockwork(b, c, part === 2 ? 0.45 : 0.62);
-    if (k % 2 === 0) b.chord('glass', 0, [c[0] + 24, c[1] + 24], 7, 0.5, { attack: 0.5 });
+    b.chord('glass', 0, [c[0] + 24, c[1] + 24], 3.5, 0.5, { attack: 0.35, release: 0.5 });
     b.sing(part === 0 ? 'oo' : 'ah', SHIORA, k, 24, part === 0 ? 0.66 : 0.72, { attack: 0.07, release: 0.35 });
     b.play('sub', 0, low, 3.3, 0.34);
     if (part === 0 && k < 4 && b.n < 8) { if (k === 0) b.strike('boom', 0, 0.6); return; }

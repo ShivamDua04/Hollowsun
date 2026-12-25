@@ -174,13 +174,20 @@ export class Orchestra {
     for (const id of ids) {
       if (this.ordered.has(id)) continue;
       this.ordered.add(id);
-      const d = INSTRUMENTS[id], step = d.seconds + 0.02;
-      this.bakery.add({
-        id: `music-${id}`, seconds: step * d.roots.length, channels: d.stereo ? 2 : 1,
-        build: (l) => d.roots.forEach((m, i) => { l.origin = i * step; d.make(l, m); }),
-        // Every note of every instrument leaves here equally loud; `volume` and the score do the rest.
-        done: (b) => this.notes.set(id, d.roots.map((_, i) => { const n = slice(b, i * step, d.seconds); return level(d.loop ? seamless(n, 0.6) : n, -14); })),
-      });
+      const d = INSTRUMENTS[id], step = d.seconds + 0.02, notes: AudioBuffer[] = [];
+      // Two notes per job, because finishing a job happens between two frames of the game.
+      for (let from = 0; from < d.roots.length; from += 2) {
+        const roots = d.roots.slice(from, from + 2);
+        this.bakery.add({
+          id: `music-${id}`, seconds: step * roots.length, channels: d.stereo ? 2 : 1,
+          build: (l) => roots.forEach((m, i) => { l.origin = i * step; d.make(l, m); }),
+          // Every note of every instrument leaves here equally loud; `volume` and the score do the rest.
+          done: (b) => {
+            roots.forEach((_, i) => { const n = slice(b, i * step, d.seconds); notes[from + i] = level(d.loop ? seamless(n, 0.6) : n, -14); });
+            if (notes.filter(Boolean).length === d.roots.length) this.notes.set(id, notes);
+          },
+        });
+      }
     }
     if (now) this.bakery.hurry(ids.map((id) => `music-${id}`));
   }
