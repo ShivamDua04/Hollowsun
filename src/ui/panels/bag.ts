@@ -2,7 +2,6 @@ import { BLOCKS } from '../../blocks';
 import type { Ctx, ItemStack } from '../../core/contract';
 import { button, el } from '../dom';
 import { itemCard } from './items';
-import { rpgOf } from '../rpg';
 import { Recipes } from './craft';
 
 type Cell = { kind: 'slot' | 'charm'; i: number };
@@ -102,21 +101,21 @@ export class Bag {
     this.paint();
   }
 
-  private sort() { this.drop(); rpgOf(this.ctx).sort?.(); this.ctx.audio.sfx('equip', { volume: 0.6 }); this.paint(); }
+  private sort() { this.drop(); this.ctx.rpg.sort(); this.ctx.audio.sfx('equip', { volume: 0.6 }); this.paint(); }
 
   /** Rare things ask twice. */
   private salvage() {
-    const r = rpgOf(this.ctx), c = this.chosen, s = this.at(c), def = s && r.items.get(s.id);
-    if (!def || c.kind !== 'slot' || (r.salvageValue?.(c.i) ?? -1) < 0) { this.ctx.audio.sfx('denied'); return; }
+    const r = this.ctx.rpg, c = this.chosen, s = this.at(c), def = s && r.items.get(s.id);
+    if (!def || c.kind !== 'slot' || r.salvageValue(c.i) < 0) { this.ctx.audio.sfx('denied'); return; }
     if (!this.sure && (def.kind === 'weapon' || def.kind === 'charm')) { this.sure = true; this.describe(); return; }
     this.sure = false;
-    if (r.salvage?.(c.i)) { this.ctx.audio.sfx('coin'); this.paint(); this.redraw(); }
+    if (r.salvage(c.i)) { this.ctx.audio.sfx('coin'); this.paint(); this.redraw(); }
   }
 
   private describe(over = this.chosen) {
-    const s = this.at(over), r = rpgOf(this.ctx), def = s && r.items.get(s.id);
+    const s = this.at(over), r = this.ctx.rpg, def = s && r.items.get(s.id);
     if (!s || !def) { if (over === this.chosen) this.info.replaceChildren(el('p', 'empty', 'Choose something to look at it.')); return; }
-    const slot = over.kind === 'slot' ? over.i : -1, worth = slot >= 0 ? r.salvageValue?.(slot) ?? -1 : -1, acts = el('div', 'acts');
+    const slot = over.kind === 'slot' ? over.i : -1, worth = slot >= 0 ? r.salvageValue(slot) : -1, acts = el('div', 'acts');
     if (def.kind === 'consumable' && slot >= 0 && s.count > 0) acts.append(button(el('span', {}, 'Use'), 'small', () => { if (r.use(slot)) this.paint(); }));
     if (def.kind === 'charm') acts.append(button(el('span', {}, slot < 0 ? 'Take off' : 'Wear'), 'small', () => this.quick(over)));
     if (worth >= 0) acts.append(button([el('span', {}, this.sure && over === this.chosen ? `Really? It is gone for good` : `Salvage for ${worth} ash`), el('kbd', {}, 'X')], `small${this.sure ? ' danger' : ''}`, () => { this.chosen = over; this.salvage(); }));
@@ -131,7 +130,7 @@ export class Bag {
       e.dataset.rarity = s ? r.items.get(s.id)?.rarity ?? 'common' : '';
       e.setAttribute('aria-label', s ? `${r.items.get(s.id)?.name ?? s.id}, ${s.count}` : at.kind === 'charm' ? 'Empty charm slot' : 'Empty slot');
       e.replaceChildren(...(s ? [el('img', { attr: { src: r.icon(s.id), alt: '', draggable: 'false' } }), ...(s.count !== 1 ? [el('b', {}, String(s.count))] : [])] : []), ...(at.kind === 'slot' && at.i < 9 ? [el('kbd', {}, String(at.i + 1))] : []));
-      e.classList.toggle('empty', s?.count === 0);
+      e.classList.toggle('empty', s?.count === 0); e.classList.toggle('bare', !s);
       e.classList.toggle('on', at.kind === 'slot' && at.i === r.selected);
     }
     this.craft.paint();
