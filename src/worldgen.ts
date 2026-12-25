@@ -1,5 +1,6 @@
 import { Noise, clamp, hash3, lerp, rng, smoothstep } from './noise';
 import * as B from './blocks';
+import { Places } from './structures/places';
 
 export const CS = 16;
 export const CH = 128;
@@ -10,6 +11,7 @@ export const cellIndex = (x: number, y: number, z: number) => (y << 8) | (z << 4
 export const BIOMES = ['Ocean', 'Beach', 'Plains', 'Forest', 'Birch Forest', 'Desert', 'Snowfields', 'Mountains'] as const;
 export const OCEAN = 0, BEACH = 1, PLAINS = 2, FOREST = 3, BIRCH = 4, DESERT = 5, SNOWFIELD = 6, MOUNTAIN = 7;
 
+/** Site and marker lookups live in structures/, so terrain stays separate from places. */
 export interface Column { h: number; biome: number; temp: number; moist: number }
 
 /** How far a tree's leaves can reach outside its trunk column. */
@@ -29,6 +31,10 @@ export class WorldGen {
     this.c = new Noise(seed ^ 0x2be5);
     this.d = new Noise(seed ^ 0x590d);
   }
+
+  private places: Places | null = null;
+  /** Shrines, arenas, dungeons and everything placed in them. */
+  get structures(): Places { return (this.places ??= new Places(this)); }
 
   climate(x: number, z: number): [temp: number, moist: number] {
     return [
@@ -103,6 +109,7 @@ export class WorldGen {
     }
     this.placeOres(out, cx, cz);
     this.placeTrees(out, ox, oz);
+    this.structures.build(out, cx, cz);
     return out;
   }
 

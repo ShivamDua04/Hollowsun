@@ -1,9 +1,9 @@
 export interface Settings {
-  distance: number; fov: number; sensitivity: number; volume: number;
+  distance: number; fov: number; sensitivity: number; volume: number; music: number;
   fancy: boolean; autoJump: boolean; bobbing: boolean;
 }
-const DEFAULTS: Settings = { distance: 12, fov: 75, sensitivity: 50, volume: 70, fancy: true, autoJump: false, bobbing: true };
-const KEY = 'voxel-settings';
+const DEFAULTS: Settings = { distance: 12, fov: 75, sensitivity: 50, volume: 70, music: 60, fancy: true, autoJump: false, bobbing: true };
+const KEY = 'hollowsun-settings';
 
 export function loadSettings(): Settings {
   try {

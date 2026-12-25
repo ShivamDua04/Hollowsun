@@ -1,12 +1,15 @@
 import type { Edits } from './world';
+import type { GameMode } from './core/contract';
 
 export interface SaveState {
-  seed: number; time: number;
+  seed: number; time: number; mode: GameMode;
   player: { x: number; y: number; z: number; yaw: number; pitch: number; flying: boolean };
-  hotbar: number[]; slot: number;
+  spawn: [number, number, number]; flags: string[];
+  /** Each system's own data, keyed by name. */
+  systems: Record<string, unknown>;
 }
 
-const DB = 'voxel-sandbox', STORE = 'world';
+const DB = 'hollowsun', STORE = 'world';
 
 /** IndexedDB storage. Only changed blocks are saved, since terrain can be regenerated from the seed. */
 export class SaveStore {

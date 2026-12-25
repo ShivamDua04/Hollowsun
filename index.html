@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Blockhaven</title>
+  <title>HOLLOWSUN</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill='%235fae3c' d='M0 0h16v6H0z'/><path fill='%2386603f' d='M0 6h16v10H0z'/><path fill='%236d4c31' d='M3 9h3v3H3zM10 11h3v3h-3z'/></svg>">
   <link rel="stylesheet" href="/src/style.css">
 </head>
@@ -20,38 +20,29 @@
   <div id="toast" role="status"></div>
   <button id="capture" hidden>Click to keep playing</button>
 
+  <div id="vitals"><i id="hp"></i><i id="dread"></i><i id="stamina"></i></div>
+  <div id="bossbar" hidden><b></b><i></i></div>
+  <div id="banner"></div><div id="subtitle"></div><div id="prompt"></div><div id="talk" hidden></div><div id="numbers"></div>
+  <button id="respawn" hidden>Rise again</button>
   <div id="inventory">
     <section>
       <header><h2>Blocks</h2><span id="hovername"></span></header>
       <div id="blocks"></div>
       <div id="invbar" class="bar"></div>
-      <p>Click a block to put it in the selected slot, or hover and press 1–9. Press E to close.</p>
+      <p>Press Tab to close.</p>
     </section>
   </div>
 
   <main id="menu" data-panel="main">
-    <h1 id="headline">Blockhaven</h1>
-    <p id="tagline">Dig it up. Build it better.</p>
+    <h1 id="headline">HOLLOWSUN</h1>
+    <p id="tagline">The sun was eaten. Eat it back.</p>
 
     <div class="panel" data-name="main">
       <button id="play" class="primary" disabled>Building world 0%</button>
       <button data-open="settings">Settings</button>
       <button data-open="new">New world</button>
       <button id="quit">Quit to title</button>
-      <dl>
-        <div><dt>W A S D</dt><dd>Move</dd></div>
-        <div><dt>Space</dt><dd>Jump, swim up</dd></div>
-        <div><dt>Shift</dt><dd>Sprint</dd></div>
-        <div><dt>C</dt><dd>Sneak, fly down</dd></div>
-        <div><dt>Click, hold</dt><dd>Break</dd></div>
-        <div><dt>Right-click or F</dt><dd>Place</dd></div>
-        <div><dt>1–9, scroll</dt><dd>Choose block</dd></div>
-        <div><dt>E</dt><dd>All blocks</dd></div>
-        <div><dt>Q</dt><dd>Copy block</dd></div>
-        <div><dt>Space twice</dt><dd>Fly on or off</dd></div>
-        <div><dt>V</dt><dd>Change camera</dd></div>
-        <div><dt>T</dt><dd>Change time of day</dd></div>
-      </dl>
+      
     </div>
 
     <div class="panel" data-name="settings">
@@ -62,6 +53,7 @@
     <div class="panel" data-name="new">
       <p>A new world replaces the one you have now. Everything you built in it will be gone.</p>
       <label class="seed"><span>Seed (optional)</span><input id="seed" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Any word or number"></label>
+      <label class="seed"><span>Mode</span><select id="mode"><option value="story">Story</option><option value="builder">Builder (no enemies, all blocks)</option></select></label>
       <button id="create" class="danger">Replace my world</button>
       <button data-open="main">Keep my world</button>
     </div>

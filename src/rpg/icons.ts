@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { BLOCKS } from './blocks';
-import { itemLayer } from './debris';
-import { tileCanvas } from './textures';
+import { BLOCKS } from '../blocks';
+import { itemLayer } from '../debris';
+import { tileCanvas } from '../textures';
 
 const GRASS_TINT = [140, 192, 98];
 const LEAF: Record<string, number[]> = { grass: GRASS_TINT, oak: [112, 164, 70], birch: [142, 190, 82], spruce: [86, 140, 88] };

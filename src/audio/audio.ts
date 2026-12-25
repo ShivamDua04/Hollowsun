@@ -1,4 +1,5 @@
-import type { SoundKind } from './blocks';
+import type * as THREE from 'three';
+import type { AudioApi, BlockSound as SoundKind, MusicMood, SfxName } from '../core/contract';
 
 /** All sound effects are synthesised, so the game ships no audio files. */
 interface Voice { freq: number; q: number; decay: number; gain: number; grains: number; tone?: number }
@@ -12,7 +13,16 @@ const VOICES: Record<SoundKind, Voice> = {
   cloth: { freq: 700, q: 0.6, decay: 0.06, gain: 0.45, grains: 2 },
 };
 
-export class Sound {
+/** STUB: block sounds work, everything else is a simple blip. Owned by the audio agent. */
+export class Sound implements AudioApi {
+  setMusicVolume(_v: number) {}
+  music(_m: MusicMood) {}
+  intensity(_v: number) {}
+  update(_dt: number, _at: THREE.Vector3, _yaw: number) {}
+  sfx(name: SfxName, o: { at?: THREE.Vector3; volume?: number; pitch?: number } = {}) {
+    if (name === 'click') return this.click();
+    if (this.ctx) this.burst(this.ctx.currentTime, 700 * (o.pitch ?? 1), 0.8, 0.12, 0.3 * (o.volume ?? 1));
+  }
   volume = 0.7;
   private ctx: AudioContext | null = null;
   private out!: GainNode;

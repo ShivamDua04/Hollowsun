@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { shared, SKY_GLSL } from './materials';
 import { Noise, smoothstep } from './noise';
+import type { SkyApi, SovereignId } from './core/contract';
 
 /** Real seconds for a full day and night. */
 export const DAY_SECONDS = 1200;
@@ -16,7 +17,9 @@ const DUSK_HORIZON = col(0.86, 0.4, 0.2), GLOW = col(1.0, 0.42, 0.12);
 const NIGHT_AMBIENT = col(0.075, 0.1, 0.19), DAY_AMBIENT = col(0.64, 0.69, 0.77), DUSK_AMBIENT = col(0.42, 0.34, 0.38);
 const NOON_SUN = col(1.0, 0.95, 0.84), LOW_SUN = col(1.0, 0.56, 0.26), MOON = col(0.42, 0.56, 1.0);
 
-export class Sky {
+export class Sky implements SkyApi {
+  shards = 0;
+  setMood(_mood: SovereignId | 'calm' | null) {}
   /** 0 = sunrise, DAY_SHARE = sunset, 1 = next sunrise. */
   time = 0.09;
   readonly light = new THREE.DirectionalLight(0xffffff, 1);
@@ -63,7 +66,7 @@ export class Sky {
     s.radius = 1.6;
   }
 
-  get isDay() { return this.time < DAY_SHARE; }
+  get isNight() { return this.time >= DAY_SHARE; }
 
   update(dt: number, eye: THREE.Vector3) {
     this.time = (this.time + dt / DAY_SECONDS) % 1;
