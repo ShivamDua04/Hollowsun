@@ -131,14 +131,14 @@ export class Nihil extends Boss {
     const n = 2 + this.phase; this.rig.pose(LOFT, 0.4);
     for (let i = 0; i < n; i++) {
       const h = this.hands[i % this.active], last = i === n - 1;
-      this.hazard(this.palmDown(h, last ? 1.05 : 0.7, last ? 3.2 : 2.4, last ? 1.35 : 1));
+      this.hazard(this.palmDown(h, last ? 1.05 : 0.8, last ? 3.2 : 2.4, last ? 1.35 : 1));
       yield* this.hold(last ? 1.05 : 0.55);
     }
     this.rig.pose(PRESS, 0.15, outCubic); yield* this.hold(1);
   }
   private *palmDown(h: Hand, delay: number, radius: number, k: number): Script {
     h.busy = true; h.grip = 'open'; h.stiff = 11;
-    const t = this.target, at = v3(), follow = delay * 0.45;
+    const t = this.target, at = v3(), follow = delay * 0.3;
     for (let c = 0; c < follow;) { c += yield; at.copy(t.pos).addScaledVector(t.vel, 0.12); this.arena.clamp(at, 1.5); h.goal.set(at.x, this.arena.centre.y + 5.5, at.z); h.aim(this.facing(at), _down); }
     this.arena.ground(at, at); this.warnCircle(at, radius, delay - follow); this.glint(false, h.root.position.clone());
     yield delay - follow - 0.1;
@@ -342,7 +342,7 @@ export class Nihil extends Boss {
    */
   protected *ultimate(): Script {
     const { ctx, arena } = this, c = arena.centre, n = 6, name = this.title; this.warp(c.clone()); this.hover = 6;
-    this.rig.pose(LOFT, 0.6); ctx.post.domain(0x3a0a90, 0.8); ctx.audio.sfx('domain', { at: this.pos }); this.title = { name: '', title: 'WHO AM I' };
+    this.rig.pose(LOFT, 0.6); ctx.post.domain(0x3a0a90, 0.8); ctx.audio.sfx('domain', { at: this.pos }); this.title = { name: '???', title: 'Who Am I' };
     const eyes = Array.from({ length: n }, (_, i) => { const g = new THREE.Group(), white = new THREE.Mesh(eyeGeometry, eyeWhite), iris = new THREE.Mesh(eyeGeometry, eyeIris), pupil = new THREE.Mesh(eyeGeometry, eyePupil); iris.scale.setScalar(0.46); iris.position.z = 0.6; pupil.scale.set(0.14, 0.32, 0.2); pupil.position.z = 0.93; g.add(white, iris, pupil); const a = (i / n) * TAU; g.position.set(c.x + Math.sin(a) * (arena.radius + 0.5), c.y + 4.4, c.z + Math.cos(a) * (arena.radius + 0.5)); g.lookAt(c.x, c.y + 1.2, c.z); this.stage.add(g); return { g, open: 0, want: 1, a }; });
     const wedge = new THREE.Mesh(new THREE.CircleGeometry(arena.radius, 72).rotateX(-Math.PI / 2), wedgeMaterial); wedge.position.set(c.x, c.y + 0.09, c.z); wedge.renderOrder = 1; this.stage.add(wedge);
     const lit = wedgeMaterial.uniforms, tick = (dt: number) => { this.halt(dt); lit.uTime.value = ctx.time; eyes.forEach((e, i) => { e.open += (e.want - e.open) * (1 - Math.exp(-9 * dt)); e.g.scale.set(3.4, Math.max(0.04, 2 * e.open), 1.6); lit.uOpen.value[i] = e.open; }); };

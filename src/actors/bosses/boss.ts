@@ -278,6 +278,8 @@ export abstract class Boss extends Enemy {
     this.act.tick(dt);
     for (const h of this.hazards) { h.tick(dt); if (!h.busy) this.hazards.delete(h); }
     if (this.alive && this.arena.clamp(this.pos, 1.2)) { this.vel.x *= 0.2; this.vel.z *= 0.2; }
+    // Knocked off a ledge: back onto the stage.
+    if (this.alive && this.pos.y < this.arena.centre.y - 6) { this.pos.copy(this.arena.at(Math.atan2(this.pos.x - this.arena.centre.x, this.pos.z - this.arena.centre.z), this.arena.radius * 0.55)); this.vel.set(0, 0, 0); }
     if (this.flying) { const want = this.arena.floor(this.pos.x, this.pos.z) + (this.staggered > 0 ? 0.05 : this.hover); this.vel.y = THREE.MathUtils.clamp((want - this.pos.y) * 4, -30, 24); }
     for (const z of this.zones) z.update(ctx.time);
     const t = this.target, local = Math.atan2(-(t.pos.x - this.pos.x), -(t.pos.z - this.pos.z)) - this.yaw, eye = this.pos.y + this.height * 0.9;
