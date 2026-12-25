@@ -303,7 +303,7 @@ export class Melee {
     const landed = this.hits.strike(victims, {
       damage: m.damage * charge, poise: m.poise * charge, push: last ? m.push * (1 + s.power * 0.4) : 0.4, lift: last ? m.lift : 0.6, weight,
       crit: s.crit, critBonus: s.set.critBonus + (s.power >= 1 ? 0.15 : 0), juggle: s.kind === 'air' && m.lift >= 0,
-    }, zone);
+    }, zone, s.target && victims.includes(s.target) ? s.target : undefined);
     if (landed && s.kind === 'launcher') this.follow = 0.6;
     if (!victims.length) this.hits.scrape(zone);
     this.hits.chip(zone, heavy);

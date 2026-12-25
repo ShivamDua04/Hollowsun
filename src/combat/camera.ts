@@ -8,8 +8,8 @@ type Shot = NonNullable<Parameters<CameraApi['cinematic']>[0]>;
 const HEAD = 1.55, SHOULDER = 0.78, DISTANCE = 3.5, LOCK_DISTANCE = 4;
 /** Space kept between the lens and a wall, so the near plane never cuts into blocks. */
 const SKIN = 0.22;
-/** Rays around the view line notice a wall before it is in the way, so the camera can ease in instead of jumping. */
-const WHISKERS = [[0.42, 0], [-0.42, 0], [0, 0.4], [0, -0.35]] as const;
+/** Rays around the view line notice a wall before it is in the way, so the camera can ease in instead of jumping: right, up, weight. */
+const WHISKERS = [[0.42, 0, 1], [-0.42, 0, 1], [0, 0.4, 1], [0, -0.35, 1], [0.95, 0, 0.45], [-0.95, 0, 0.45]] as const;
 const BLEND_BACK = 0.4;
 
 const damp = (from: number, to: number, rate: number, dt: number) => from + (to - from) * (1 - Math.exp(-rate * dt));
@@ -170,17 +170,29 @@ export class CameraRig implements CameraApi {
 
   /** Distance the camera may move back: eases in before a wall, never passes through it, and drifts out slowly. */
   private freeDistance(from: THREE.Vector3, dir: THREE.Vector3, want: number, dt: number): number {
-    const w = this.ctx.world, hard = Math.max(0.12, castSolid(w, from.x, from.y, from.z, dir.x, dir.y, dir.z, want + SKIN) - SKIN);
+    const w = this.ctx.world, hard = Math.max(0.02, castSolid(w, from.x, from.y, from.z, dir.x, dir.y, dir.z, want + SKIN) - SKIN);
     let soft = hard;
     _right.set(dir.z, 0, -dir.x).normalize();
     _up.crossVectors(dir, _right);
-    for (const [x, y] of WHISKERS) {
+    for (const [x, y, weight] of WHISKERS) {
       _tip.copy(dir).multiplyScalar(want).addScaledVector(_right, x).addScaledVector(_up, y);
       const len = _tip.length();
       _tip.divideScalar(len);
-      soft = Math.min(soft, Math.max(0.12, castSolid(w, from.x, from.y, from.z, _tip.x, _tip.y, _tip.z, len + SKIN) - SKIN));
+      const free = Math.max(0.02, castSolid(w, from.x, from.y, from.z, _tip.x, _tip.y, _tip.z, len + SKIN) - SKIN);
+      soft = Math.min(soft, want + (Math.min(want, free) - want) * weight);
     }
-    return Math.min(hard, damp(this.dist, Math.max(soft, Math.min(hard, 0.9)), soft < this.dist ? 16 : 4.5, dt));
+    const eased = damp(this.dist, Math.max(soft, Math.min(hard, 0.9)), soft < this.dist ? 18 : 4.5, dt);
+    if (eased <= hard) return eased;
+    // Something thin swept between the camera and the hero. Gliding past it looks better than a jump,
+    // as long as the lens itself stays in open air.
+    const quick = damp(this.dist, hard, 30, dt);
+    return quick - hard > 0.05 && this.openAir(from, dir, quick) ? quick : hard;
+  }
+
+  private openAir(from: THREE.Vector3, dir: THREE.Vector3, d: number) {
+    const w = this.ctx.world, x = from.x + dir.x * d, y = from.y + dir.y * d, z = from.z + dir.z * d, r = 0.12;
+    for (const a of [-r, r]) for (const b of [-r, r]) for (const c of [-r, r]) if (w.isSolid(Math.floor(x + a), Math.floor(y + b), Math.floor(z + c))) return false;
+    return true;
   }
 
   /** Rises slowly above the fallen hero. */

@@ -3,7 +3,7 @@ import { ELEMENT_COLOR, type Actor, type Ctx, type Damage } from '../core/contra
 import type { Combat } from './combat';
 
 const PARRY = 0.16, PARRY_SPAM = 0.07;
-const DODGE_COST = 20, DODGE_TIME = 0.26, DODGE_FRAMES = 0.32, PERFECT = 0.24, AFTER_HIT = 0.5;
+const DODGE_COST = 20, DODGE_TIME = 0.26, DODGE_FRAMES = 0.32, PERFECT = 0.24, AFTER_HIT = 0.4;
 const POISE = 30;
 const SHOT = new THREE.SphereGeometry(0.16, 10, 8), SHOT_GLOW = new THREE.MeshBasicMaterial({ color: 0xffe2b0 });
 
