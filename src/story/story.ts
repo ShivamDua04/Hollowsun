@@ -302,7 +302,7 @@ export class Story implements StoryApi {
   private tendStone() {
     const { ctx, log } = this, g = this.grave, w = ctx.world, h = this.home, far = Math.hypot(h.x - g.x, h.z - g.z) || 1, dx = (h.x - g.x) / far, dz = (h.z - g.z) / far;
     // Beside the grave, on the way out, where it is easy to walk past.
-    const x = g.x + dz * 3.4 + dx * 1.6, z = g.z - dx * 3.4 + dz * 1.6;
+    const x = g.x - dz * 3.6 + dx * 1.6, z = g.z + dx * 3.6 + dz * 1.6;
     if (!this.stone && w.isReady(Math.floor(x), Math.floor(z))) {
       this.stone = new SecondStone();
       const pos = this.stone.root.position.set(x, w.topSolid(Math.floor(x), Math.floor(z)) + 1, z);

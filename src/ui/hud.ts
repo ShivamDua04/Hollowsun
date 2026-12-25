@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ELEMENT_COLOR, type Ctx, type RiteDef, type RiteSlot } from '../core/contract';
+import type { Ctx, RiteDef, RiteSlot } from '../core/contract';
 import type { Story } from '../story/story';
 import { brushWord } from './brush';
 import { calmMotion, el, hex, live, type Live } from './dom';
@@ -240,5 +240,4 @@ export class Hud {
   }
 
   /** Colour of the school the player leans on, used by menus. */
-  static accent(ctx: Ctx) { const id = ctx.rites.equipped.find(Boolean); return hex(ELEMENT_COLOR[ctx.rites.defs.find((d) => d.id === id)?.school ?? 'cleave']); }
 }

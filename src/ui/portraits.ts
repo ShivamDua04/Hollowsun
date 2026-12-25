@@ -1,4 +1,3 @@
-import type { SovereignId } from '../core/contract';
 
 /** Ink-cut busts, drawn as flat shapes: ink, bone and one accent colour each. View box 200 x 240. */
 const INK = '#08060b', DEEP = '#15101a', BONE = '#eee3cf', SHADE = '#a99c8c', RED = '#e3122c', GREY = '#5b5260';
@@ -98,4 +97,3 @@ export function portrait(who: string): string | null {
   return `<svg viewBox="0 0 200 240" aria-hidden="true"><defs><pattern id="${dots}" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(28)"><circle cx="3.5" cy="3.5" r="1.7" fill="${accent}"/></pattern><linearGradient id="${dots}-g" x1="0" y1="1" x2=".6" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".8" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="${dots}-m"><rect width="200" height="240" fill="url(#${dots}-g)"/></mask></defs>`
     + `<rect width="200" height="240" fill="#1a121b"/><path d="M0 0H200V60L0 170Z" fill="${accent}" opacity=".16"/><rect width="200" height="240" fill="url(#${dots})" mask="url(#${dots}-m)" opacity=".7"/>${art}</svg>`;
 }
-export const sovereignArt = (id: SovereignId) => portrait(id)!;

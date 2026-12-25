@@ -69,7 +69,7 @@ export class Menu {
     this.ready = v;
     this.play.disabled = !done;
     this.playBar.style.transform = `scaleX(${done ? 0 : v.toFixed(3)})`;
-    this.playText.textContent = !done ? `Waking the world ${Math.floor(v * 100)}%` : this.screen === 'pause' ? 'Rise' : hasSave ? 'Continue' : 'Begin';
+    this.playText.textContent = !done ? `Waking the world ${Math.floor(v * 100)}%` : this.screen === 'pause' ? 'Continue' : hasSave ? 'Continue' : 'Begin';
     if (done && was && this.root.dataset.page === 'main' && this.screen === 'title') this.play.focus({ preventScroll: true });
   }
 
