@@ -41,10 +41,11 @@ export class Encounters {
     if (!this.duel || this.duel.state === 'waiting') this.look();
   }
 
-  /** Test hook: moves nothing, starts the given Sovereign at a phase right away. */
+  /** Test hook: starts the given Sovereign at a phase right away, in front of the player if the world has no arena for it. */
   challenge(id: SovereignId, phase = 1, quick = true): Duel {
     this.duel?.end();
-    const site = this.arenas.find((s) => s.sovereign === id || s.id === `arena-${id}`) ?? { id: `arena-${id}`, kind: 'arena', name: id, x: 0, y: 0, z: 0, radius: 30, tier: 1 } satisfies Site;
+    const { pos, yaw } = this.ctx.player, ahead = { x: Math.floor(pos.x - Math.sin(yaw) * 22), y: Math.floor(pos.y), z: Math.floor(pos.z - Math.cos(yaw) * 22) };
+    const site = this.arenas.find((s) => s.sovereign === id || s.id === `arena-${id}`) ?? { id: `arena-${id}`, kind: 'arena', name: id, ...ahead, radius: 30, tier: 1 } satisfies Site;
     this.duel = new Duel(this.ctx, site);
     this.duel.start(phase, quick);
     return this.duel;
