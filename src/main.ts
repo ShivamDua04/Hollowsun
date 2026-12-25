@@ -1,629 +1,574 @@
 import * as THREE from 'three';
 import * as B from './blocks';
-import { BIOMES, FOREST, PLAINS, SEA, WorldGen } from './worldgen';
+import { BIOMES, SEA } from './worldgen';
 import { World, type Edits } from './world';
 import { Sky } from './sky';
 import { Player } from './player';
-import { Avatar } from './avatar';
 import { Debris } from './debris';
 import { Simulation, canStandOn } from './sim';
-import { Sound } from './audio';
 import { Input } from './input';
-import { UI, type Screen } from './ui';
 import { SaveStore, type SaveState } from './save';
 import { loadSettings, saveSettings } from './settings';
 import { raycast, type Hit } from './raycast';
-import { isFlat, itemGeometry, itemTint } from './item';
+import { itemGeometry, itemTint } from './rpg/icons';
 import { itemMaterial, shared } from './materials';
 import { createTileTexture } from './textures';
 import { clamp, lerp } from './noise';
+import { createEvents } from './core/events';
+import type { Ctx, GameMode, RiteSlot, Site } from './core/contract';
+import { Post } from './post';
+import { Ambience } from './ambience';
+import { Fx } from './fx/fx';
+import { Sound } from './audio/audio';
+import { UI } from './ui/ui';
+import { Hero } from './hero/hero';
+import { Actors } from './actors/system';
+import { Director } from './actors/director';
+import { Encounters } from './actors/bosses';
+import './actors/mobs';
+import { Combat } from './combat/combat';
+import { CameraRig } from './combat/camera';
+import { Rites } from './rites/rites';
+import { Rpg } from './rpg/rpg';
+import { Story } from './story/story';
 
 const REACH = 5.5;
-const STARTER = ['stone_bricks', 'oak_planks', 'glass', 'oak_log', 'bricks', 'lamp', 'torch', 'grass', 'water'].map(B.blockId);
-const TIMES: [string, number][] = [['Morning', 0.09], ['Midday', 0.33], ['Sunset', 0.615], ['Night', 0.8]];
+const RITE_KEYS: Record<string, RiteSlot> = { KeyQ: 0, KeyR: 1, KeyF: 2, KeyG: 3, KeyX: 'domain' };
+const NEW_WORLD = 'hollowsun-new';
+type Saved = { state: SaveState; edits: Map<number, Edits> };
 
+/**
+ * Wires the systems together and runs the frame. Starting a new world reloads the page,
+ * so no system ever has to tear itself down.
+ *
+ * URL switches for testing: ?auto (skip the menu, no saving), &seed=123, &mode=builder
+ */
 class Game {
-  readonly settings = loadSettings();
-  readonly renderer = new THREE.WebGLRenderer({
-    canvas: document.getElementById('view') as HTMLCanvasElement, antialias: true, powerPreference: 'high-performance',
-  });
-  readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(75, 1, 0.08, 1400);
+  readonly renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('view') as HTMLCanvasElement, antialias: true, powerPreference: 'high-performance' });
   readonly input = new Input(this.renderer.domElement);
-  readonly ui = new UI(this.settings);
-  readonly sound = new Sound();
-  screen: Screen = 'title';
-  world!: World;
-  sky!: Sky;
-  player!: Player;
-  sim!: Simulation;
-  debris!: Debris;
-  hotbar = [...STARTER];
-  slot = 0;
-  /** 0 first person, 1 behind, 2 in front. */
-  view = 0;
-  private avatar = new Avatar();
+  readonly ctx = {} as Ctx & { ui: UI; cam: CameraRig };
+  /** `?auto` runs without pointer lock or saving. */
+  readonly auto = new URLSearchParams(location.search).has('auto');
+  private actors!: Actors;
+  private sim!: Simulation;
+  private debris!: Debris;
+  private extras: { update(dt: number): void }[] = [];
   private store: SaveStore | null = null;
-  private fresh = true;
-  private needsSpawn = true;
+  private hasSave = false;
+  private spawned = false;
+  private spawnPoint = new THREE.Vector3();
+  private changed = new Set<number>();
+  private saveClock = 0;
 
-  // Held item, drawn in its own pass so it never clips into walls
-  private handScene = new THREE.Scene();
-  private handCamera = new THREE.PerspectiveCamera(62, 1, 0.01, 10);
-  private hand = new THREE.Group();
-  private itemMat = itemMaterial();
-  private handItem = new THREE.Mesh(itemGeometry(STARTER[0]), this.itemMat);
-  private avatarItem = new THREE.Mesh(itemGeometry(STARTER[0]), this.itemMat);
-  private equip = 1;
-  private swing = 0;
-  private sway = new THREE.Vector2();
-
-  // Block targeting
   private hit: Hit | null = null;
-  private outline = new THREE.LineSegments(
-    new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)),
-    new THREE.LineBasicMaterial({ color: 0x0a0c08, transparent: true, opacity: 0.7 }),
-  );
+  private outline = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({ color: 0x0a0c08, transparent: true, opacity: 0.7 }));
   private crackMat = itemMaterial({ overlay: true });
   private crack = new THREE.Mesh(itemGeometry(B.STONE), this.crackMat);
-  private breaking = { x: 0, y: 0, z: 0, progress: 0, sound: 0, active: false };
-  private breakPause = 0;
+  private mining = { x: 0, y: 0, z: 0, progress: 0, sound: 0, active: false };
+  private minePause = 0;
   private placePause = 0;
 
   private last = performance.now();
-  private time = 0;
-  private lastSpace = -1;
-  private lastForward = -1;
-  private runLatch = false;
-  private fovScale = 1;
-  private changed = new Set<number>();
-  private saveClock = 0;
+  private realTime = 0;
+  private stop = 0;
+  private slow = { scale: 1, left: 0 };
+  private shiftAt = -1;
+  private spaceAt = -1;
+  private site: Site | null = null;
+  private pixelRatio = 1;
   private debugOn = false;
   private fps = { frames: 0, clock: 0, value: 0, slow: 0 };
-  private pixelRatio = 1;
 
   async start() {
-    const r = this.renderer;
+    const r = this.renderer, c = this.ctx, query = new URLSearchParams(location.search);
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
-    r.toneMapping = THREE.NeutralToneMapping;
-    r.toneMappingExposure = 1.0;
     r.autoClear = false;
     r.info.autoReset = false;
     shared.uTiles.value = createTileTexture(Math.min(8, r.capabilities.getMaxAnisotropy()));
 
-    this.scene.add(this.camera, this.outline, this.crack, this.avatar.root);
-    this.outline.visible = this.crack.visible = false;
-    this.crack.scale.setScalar(1.002);
-    this.crack.renderOrder = 3;
-    this.avatar.hand.add(this.avatarItem);
-    this.handScene.add(this.hand);
-    this.hand.add(this.handItem);
-
-    this.bind();
-    addEventListener('resize', () => this.resize());
-    let saved: { state: SaveState; edits: Map<number, Edits> } | null = null;
-    try {
-      this.store = await SaveStore.open();
-      saved = await this.store.load();
-    } catch (e) {
-      console.warn('Saving is unavailable:', e);
-      this.ui.toast('Your browser blocked saving, so this world will not be kept.');
+    let saved: Saved | null = null;
+    if (!this.auto) {
+      try {
+        this.store = await SaveStore.open();
+        saved = await this.store.load();
+      } catch (e) { console.warn('Saving is unavailable:', e); }
     }
-    this.openWorld(saved?.state.seed ?? randomSeed(), saved);
+    const fresh = JSON.parse(sessionStorage.getItem(NEW_WORLD) ?? 'null') as { seed: number; mode: GameMode } | null;
+    sessionStorage.removeItem(NEW_WORLD);
+    const seed = saved?.state.seed ?? fresh?.seed ?? (query.has('seed') ? seedFrom(query.get('seed')!) : randomSeed());
+    const mode = saved?.state.mode ?? fresh?.mode ?? (query.get('mode') === 'builder' ? 'builder' : 'story');
+    this.hasSave = !!saved;
+
+    this.assemble(seed, mode, saved);
+    this.bind();
     this.applySettings();
-    this.ui.show('title');
+    c.ui.show('title');
+    if (!saved && !fresh && !this.auto && !this.store) c.ui.toast('This browser blocked saving, so progress will not be kept.');
     r.setAnimationLoop((t) => this.frame(t));
   }
 
-  // --- World lifecycle ----------------------------------------------------
+  /** Creates every system. Order matters only for what constructors read from `ctx`. */
+  private assemble(seed: number, mode: GameMode, saved: Saved | null) {
+    const c = this.ctx as { -readonly [K in keyof typeof this.ctx]: (typeof this.ctx)[K] };
+    c.mode = mode;
+    c.scene = new THREE.Scene();
+    c.camera = new THREE.PerspectiveCamera(75, 1, 0.08, 1400);
+    c.scene.add(c.camera);
+    c.settings = loadSettings();
+    c.events = createEvents();
+    c.time = 0;
+    c.interactables = new Map();
+    c.flags = new Set(saved?.state.flags);
+    c.hitstop = (s) => { this.stop = Math.max(this.stop, s); };
+    c.slowmo = (scale, seconds) => { this.slow = { scale, left: seconds }; };
+    c.lightAt = (p, out) => this.lightAt(p, out);
+    c.debris = (x, y, z, id) => this.debris.burst(x, y, z, id, this.tintAt(x, z, id));
+    c.crater = (at, radius, o) => this.crater(at, radius, o);
+    c.sites = (x, z, radius) => c.world.gen.structures.near(x, z, radius);
+    c.save = () => void this.save();
+    c.respawnAt = (p) => { this.spawnPoint.copy(p); };
 
-  private openWorld(seed: number, saved: { state: SaveState; edits: Map<number, Edits> } | null) {
-    this.world?.dispose();
-    this.sky?.dispose();
-    this.debris?.mesh.removeFromParent();
-    this.changed.clear();
+    c.world = new World(seed, saved?.edits ?? new Map());
+    c.player = new Player(c.world);
+    c.player.canFly = mode === 'builder';
+    c.sky = new Sky(c.scene, seed);
+    c.post = new Post(this.renderer);
+    c.audio = new Sound();
+    c.fx = new Fx(c);
+    c.rpg = new Rpg(c);
+    c.combat = new Combat(c);
+    c.hero = new Hero(c);
+    c.cam = new CameraRig(c);
+    this.actors = new Actors(c);
+    c.actors = this.actors;
+    c.rites = new Rites(c);
+    c.ui = new UI(c, {
+      play: () => this.play(), quit: () => { void this.save(); c.ui.show('title'); },
+      newWorld: (o) => void this.newWorld(o), settingsChanged: () => { saveSettings(c.settings); this.applySettings(); }, respawn: () => this.respawn(),
+    });
+    c.story = new Story(c);
+    this.extras = [new Encounters(c), new Director(c), new Ambience(c)];
 
-    this.world = new World(seed, saved?.edits ?? new Map());
-    this.sky = new Sky(this.scene, seed);
-    this.player = new Player(this.world);
-    this.sim = new Simulation(this.world);
-    this.debris = new Debris(this.world);
-    this.scene.add(this.world.group, this.debris.mesh);
-    this.world.onEdit = (k) => this.changed.add(k);
-    this.world.onChange = (x, y, z) => this.sim.notify(x, y, z);
-    this.sim.onPop = (x, y, z, id) => this.debris.burst(x, y, z, id, this.tintAt(x, z, id));
+    this.sim = new Simulation(c.world);
+    this.debris = new Debris(c.world);
+    c.scene.add(c.world.group, this.debris.mesh, this.outline, this.crack);
+    this.outline.visible = this.crack.visible = false;
+    this.crack.scale.setScalar(1.002);
+    this.crack.renderOrder = 3;
+    c.world.onEdit = (k) => this.changed.add(k);
+    c.world.onChange = (x, y, z) => this.sim.notify(x, y, z);
+    this.sim.onPop = (x, y, z, id) => c.debris(x, y, z, id);
 
-    const p = this.player;
-    p.onStep = () => this.sound.step(this.groundSound());
-    p.onLand = (v) => this.sound.land(this.groundSound(), v);
-    p.onSplash = (v) => this.sound.splash(v);
+    const p = c.player;
+    p.onStep = () => c.audio.step(this.groundSound());
+    p.onLand = (v) => { c.audio.land(this.groundSound(), v); this.fallDamage(v); };
+    p.onJump = () => c.audio.sfx('jump');
+    p.onSplash = (v) => c.audio.splash(v);
 
-    this.fresh = this.needsSpawn = !saved;
+    const home = c.world.gen.structures.spawn;
+    p.pos.set(home.x + 0.5, 100, home.z + 0.5);
     if (saved) {
       const s = saved.state;
       p.pos.set(s.player.x, s.player.y, s.player.z);
       p.yaw = s.player.yaw; p.pitch = s.player.pitch; p.flying = s.player.flying;
-      this.sky.time = s.time;
-      this.hotbar = s.hotbar.map((id) => (B.BLOCKS[id] ? id : B.STONE));
-      this.slot = s.slot;
-    } else {
-      const [x, z] = findSpawn(this.world.gen);
-      p.pos.set(x + 0.5, 100, z + 0.5);
-      this.hotbar = [...STARTER];
-      this.slot = 0;
-    }
-    this.hit = null;
-    this.breaking.active = false;
-    this.selectSlot(this.slot, false);
-    this.applySettings();
-  }
-
-  /** Picks open grass near the spawn point once the terrain exists. */
-  private placeOnGround() {
-    const p = this.player, bx = Math.floor(p.pos.x), bz = Math.floor(p.pos.z), w = this.world;
-    this.needsSpawn = false;
-    // Prefer flat, open ground, and accept rougher spots only if there is none nearby.
-    for (const slope of [2, 4, 7]) {
-      for (let r = 0; r < 28; r++) for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
-        if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
-        const x = bx + dx, z = bz + dz, y = w.topSolid(x, z);
-        if (w.get(x, y, z) !== B.GRASS || !this.isOpen(x, y, z, slope)) continue;
-        p.pos.set(x + 0.5, y + 1, z + 0.5);
-        p.yaw = this.bestView();
-        return;
+      c.sky.time = s.time;
+      this.spawnPoint.fromArray(s.spawn);
+      this.spawned = true;
+      for (const [name, sys] of Object.entries(this.persistent())) {
+        const data = s.systems[name];
+        if (data !== undefined) { try { sys.restore(data); } catch (e) { console.error(`Could not restore ${name}:`, e); } }
       }
     }
-    p.pos.y = w.topSolid(bx, bz) + 1;
-    p.yaw = this.bestView();
   }
 
-  /** No trees or cliffs within a few blocks. */
-  private isOpen(x: number, y: number, z: number, slope: number) {
-    for (let dz = -6; dz <= 6; dz += 2) for (let dx = -6; dx <= 6; dx += 2) {
-      if (Math.abs(this.world.topSolid(x + dx, z + dz) - y) > slope) return false;
-    }
-    return true;
-  }
+  private persistent() { const c = this.ctx; return { rpg: c.rpg, rites: c.rites, combat: c.combat, story: c.story }; }
 
-  /** Direction with the longest clear view, so the first thing you see is a landscape. */
-  private bestView() {
-    const eye = this.player.eye(new THREE.Vector3());
-    let best = 0, far = -1;
-    for (let k = 0; k < 24; k++) {
-      const yaw = (k / 24) * Math.PI * 2;
-      let sum = 0;
-      for (const o of [-0.35, 0, 0.35]) {
-        const d = new THREE.Vector3(-Math.sin(yaw + o), 0.02, -Math.cos(yaw + o)).normalize();
-        sum += raycast(this.world, eye, d, 70)?.dist ?? 70;
-      }
-      if (sum > far) { far = sum; best = yaw; }
-    }
-    return best;
-  }
+  // --- Saving and lifecycle -----------------------------------------------
 
   save(): Promise<void> {
-    if (!this.store || this.needsSpawn) return Promise.resolve();
-    const p = this.player;
+    if (!this.store || !this.spawned) return Promise.resolve();
+    const c = this.ctx, p = c.player;
     const state: SaveState = {
-      seed: this.world.seed, time: this.sky.time, hotbar: this.hotbar, slot: this.slot,
+      seed: c.world.seed, time: c.sky.time, mode: c.mode, spawn: this.spawnPoint.toArray(), flags: [...c.flags],
       player: { x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, flying: p.flying },
+      systems: structuredClone(Object.fromEntries(Object.entries(this.persistent()).map(([k, s]) => [k, s.serialize()]))),
     };
-    const batch = [...this.changed].map((k) => [k, this.world.edits.get(k)!] as [number, Edits]);
+    const batch = [...this.changed].map((k) => [k, c.world.edits.get(k)!] as [number, Edits]);
     this.changed.clear();
     this.saveClock = 0;
+    this.hasSave = true;
     return this.store.write(state, batch).catch((e) => {
       batch.forEach(([k]) => this.changed.add(k));
       console.error('Save failed:', e);
-      this.ui.toast('Could not save. Check that your disk is not full.');
+      c.ui.toast('Could not save. Check that your disk is not full.');
     });
   }
 
-  // --- Screens and controls -----------------------------------------------
+  private async newWorld(o: { seed: string; mode: GameMode }) {
+    this.spawned = false; // stops the page-hide save from writing the old world back
+    await this.store?.clear();
+    sessionStorage.setItem(NEW_WORLD, JSON.stringify({ seed: o.seed ? seedFrom(o.seed) : randomSeed(), mode: o.mode }));
+    location.reload();
+  }
 
-  private setScreen(s: Screen) {
-    this.screen = s;
-    this.ui.show(s);
-    this.ui.needsCapture(false);
+  private place0() {
+    const c = this.ctx, p = c.player;
+    p.pos.y = c.world.topSolid(Math.floor(p.pos.x), Math.floor(p.pos.z)) + 1;
+    this.spawnPoint.copy(p.pos);
+    this.spawned = true;
   }
 
   private play() {
-    this.sound.start();
-    this.fresh = false;
-    this.setScreen('play');
-    void this.input.lock();
+    const c = this.ctx, first = !c.flags.has('begun') || !this.begun;
+    c.audio.start();
+    c.ui.show('play');
+    c.ui.capture(false);
+    if (!this.auto) void this.input.lock();
+    if (first && c.mode === 'story') { const fresh = !c.flags.has('begun'); c.flags.add('begun'); this.begun = true; c.story.begin(fresh); }
+  }
+  private begun = false;
+
+  private respawn() {
+    const c = this.ctx;
+    c.player.pos.copy(this.spawnPoint);
+    c.player.vel.set(0, 0, 0);
+    c.combat.revive();
+    c.events.emit('respawn', {});
+    this.play();
   }
 
   private bind() {
-    const { ui, input } = this;
-    ui.onPlay = () => this.play();
-    ui.onQuit = () => { void this.save(); this.setScreen('title'); };
-    ui.onClick = () => this.sound.click();
-    ui.onSettings = () => { saveSettings(this.settings); this.applySettings(); };
-    ui.onNewWorld = async (text) => {
-      this.sound.start();
-      await this.store?.clear().catch((e) => console.error(e));
-      this.openWorld(text ? seedFrom(text) : randomSeed(), null);
-      this.setScreen('title');
-    };
-    ui.onPick = (id) => { this.hotbar[this.slot] = id; this.selectSlot(this.slot); };
-    ui.onSlot = (i) => this.selectSlot(i);
-    ui.onCloseInventory = () => this.play();
-
+    const { input } = this, c = this.ctx;
+    addEventListener('resize', () => this.resize());
     input.onLockChange = (locked) => {
-      if (locked) this.ui.needsCapture(false);
-      else if (this.screen === 'play') { this.setScreen('pause'); void this.save(); }
+      if (locked) c.ui.capture(false);
+      else if (c.ui.screen === 'play') { c.ui.show('pause'); void this.save(); }
     };
     // Browsers refuse to re-capture the mouse for about a second after Esc.
-    input.onLockFailed = () => { if (this.screen === 'play') this.ui.needsCapture(true); };
-    input.onWheel = (d) => this.selectSlot((this.slot + d + 9) % 9);
+    input.onLockFailed = () => { if (c.ui.screen === 'play') c.ui.capture(true); };
+    input.onWheel = (d) => c.rpg.select(c.rpg.selected + d);
     input.onButton = (b) => {
-      if (this.screen !== 'play') return;
-      if (b === 2) { this.place(); this.placePause = 0.24; }
-      if (b === 1) this.copyBlock();
+      if (c.ui.screen !== 'play' || c.cam.inCinematic) return;
+      if (this.fighting) { if (b === 0) c.combat.attack(true); if (b === 2) c.combat.guard(true); if (b === 1) c.combat.toggleLock(); } else if (b === 2) this.useHeld();
     };
+    input.onButtonUp = (b) => { if (b === 0) c.combat.attack(false); if (b === 2) c.combat.guard(false); };
     input.onKey = (code) => this.key(code);
+    input.onKeyUp = (code) => {
+      if (code in RITE_KEYS) c.rites.release(RITE_KEYS[code]);
+      // A quick tap of Shift dodges; holding it sprints.
+      if (code === 'ShiftLeft' && c.ui.screen === 'play' && this.realTime - this.shiftAt < 0.2) c.combat.dodge();
+    };
+    c.events.on('playerDeath', () => { setTimeout(() => { c.ui.show('dead'); input.unlock(); }, 1800); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) void this.save(); });
     addEventListener('pagehide', () => void this.save());
   }
 
+  /** Weapons put the mouse in combat mode; anything else mines and builds. */
+  private get fighting() { return this.ctx.rpg.heldDef?.kind === 'weapon'; }
+
   private key(code: string) {
-    const digit = /^Digit([1-9])$/.exec(code);
-    if (this.screen === 'inventory') {
-      if (code === 'KeyE') this.play();
-      else if (code === 'Escape') { this.setScreen('pause'); void this.save(); }
-      else if (digit) {
-        if (this.ui.hovered) this.hotbar[+digit[1] - 1] = this.ui.hovered;
-        this.selectSlot(+digit[1] - 1);
-      }
+    const c = this.ctx, digit = /^Digit([1-9])$/.exec(code);
+    if (c.ui.screen === 'panel') {
+      if (code === 'Tab' || code === 'KeyE') c.ui.closePanel();
+      else if (code === 'Escape') { c.ui.show('pause'); void this.save(); }
       return;
     }
-    if (this.screen !== 'play') return;
-    if (digit) return this.selectSlot(+digit[1] - 1);
+    if (c.ui.screen !== 'play' || c.cam.inCinematic || c.combat.dead) return;
+    if (digit) return c.rpg.select(+digit[1] - 1);
+    if (code in RITE_KEYS) return c.rites.press(RITE_KEYS[code]);
+    const open = (p: 'inventory' | 'journal' | 'map' | 'rites' | 'skills') => { c.ui.open(p); this.input.unlock(); };
     switch (code) {
-      case 'KeyE': this.setScreen('inventory'); this.input.unlock(); break;
-      case 'KeyQ': this.copyBlock(); break;
-      case 'KeyF': this.place(); this.placePause = 0.24; break;
-      case 'KeyV': this.view = (this.view + 1) % 3; break;
-      case 'KeyT': {
-        const next = TIMES.find(([, t]) => t > this.sky.time + 0.01) ?? TIMES[0];
-        this.sky.time = next[1];
-        this.ui.toast(next[0]);
-        break;
-      }
-      case 'Backquote': case 'F3': this.debugOn = !this.debugOn; if (!this.debugOn) this.ui.debug(null); break;
-      case 'KeyW': case 'ArrowUp':
-        this.runLatch = this.time - this.lastForward < 0.28;
-        this.lastForward = this.time;
-        break;
+      case 'Tab': case 'KeyI': open('inventory'); break;
+      case 'KeyJ': open('journal'); break;
+      case 'KeyM': open('map'); break;
+      case 'KeyK': open('rites'); break;
+      case 'KeyL': open('skills'); break;
+      case 'KeyE': this.nearest()?.use(); break;
+      case 'KeyV': c.cam.first = !c.cam.first; break;
+      case 'KeyT': c.combat.toggleLock(); break;
+      case 'KeyZ': this.useHeld(); break;
+      case 'Backquote': case 'F3': this.debugOn = !this.debugOn; if (!this.debugOn) c.ui.debug(null); break;
+      case 'ShiftLeft': this.shiftAt = this.realTime; break;
       case 'Space':
-        if (this.time - this.lastSpace < 0.3) {
-          this.player.flying = !this.player.flying;
-          this.player.vel.y = 0;
-          this.lastSpace = -1;
-          this.ui.toast(this.player.flying ? 'Flying' : 'Walking');
-        } else {
-          this.lastSpace = this.time;
-          this.player.pressJump();
-        }
-        break;
+        if (c.player.canFly && this.realTime - this.spaceAt < 0.3) {
+          c.player.flying = !c.player.flying; c.player.vel.y = 0; this.spaceAt = -1;
+        } else { this.spaceAt = this.realTime; c.player.pressJump(); }
     }
   }
 
-  private selectSlot(i: number, announce = true) {
-    const before = this.handItem.geometry;
-    this.slot = i;
-    const id = this.hotbar[i];
-    this.ui.hotbar(this.hotbar, i, announce);
-    this.handItem.geometry = this.avatarItem.geometry = itemGeometry(id);
-    this.avatarItem.position.set(0, isFlat(id) ? 0.5 : 0, -0.25);
-    if (before !== this.handItem.geometry) this.equip = 0;
+  private nearest() {
+    const p = this.ctx.player.pos;
+    let best = null, near = Infinity;
+    for (const i of this.ctx.interactables.values()) {
+      const d = i.pos.distanceTo(p);
+      if (d < i.radius && d < near) { near = d; best = i; }
+    }
+    return best;
   }
 
   private applySettings() {
-    const s = this.settings;
-    this.world.radius = s.distance;
+    const c = this.ctx, s = c.settings;
+    c.world.radius = s.distance;
     shared.uFogFar.value = (s.distance - 0.6) * 16;
     shared.uFogNear.value = shared.uFogFar.value * 0.62;
-    this.sky.setShadowQuality(s.fancy);
-    this.sound.setVolume(s.volume / 100);
-    this.player.autoJump = s.autoJump;
+    c.sky.setShadowQuality(s.fancy);
+    c.post.setQuality(s.fancy);
+    c.audio.setVolume(s.volume / 100);
+    c.audio.setMusicVolume(s.music / 100);
+    c.player.autoJump = s.autoJump;
     this.pixelRatio = Math.min(devicePixelRatio, s.fancy ? 2 : 1);
     this.fps.slow = 0;
     this.resize();
   }
 
   private resize() {
-    const w = innerWidth, h = innerHeight;
-    this.renderer.setPixelRatio(this.pixelRatio);
-    this.renderer.setSize(w, h, false);
-    this.camera.aspect = this.handCamera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
-    this.handCamera.updateProjectionMatrix();
+    this.ctx.post.setSize(innerWidth, innerHeight, this.pixelRatio);
+    this.ctx.camera.aspect = innerWidth / innerHeight;
+    this.ctx.camera.updateProjectionMatrix();
   }
 
-  // --- Building -----------------------------------------------------------
+  // --- World helpers ------------------------------------------------------
+
+  private lightAt(p: THREE.Vector3, out: THREE.Color) {
+    const c = this.ctx, [skyL, lamp] = c.world.lightAt(Math.floor(p.x), Math.floor(p.y + 1), Math.floor(p.z));
+    const open = Math.pow(skyL, 2.4), glow = Math.pow(lamp, 1.7);
+    out.copy(c.sky.light.color).multiplyScalar((c.sky.light.intensity / Math.PI) * 0.6 * open);
+    out.r += shared.uSkyLight.value.r * open * 0.9 + 1.4 * glow + 0.03;
+    out.g += shared.uSkyLight.value.g * open * 0.9 + 0.95 * glow + 0.03;
+    out.b += shared.uSkyLight.value.b * open * 0.9 + 0.58 * glow + 0.035;
+    return out;
+  }
 
   private tintAt(x: number, z: number, id: number): number[] {
     const t = B.BLOCKS[id].tint;
-    if (t === 'none') return [1, 1, 1];
+    if (t === 'none' || (t === 'grass' && B.BLOCKS[id].shape === 'cube')) return [1, 1, 1];
     if (t !== 'grass') return itemTint(id).map((v) => v / 255);
     const out = [0, 0, 0];
-    this.world.gen.grassTint(x, z, out);
-    // Broken grass blocks throw up soil, which is not tinted.
-    return B.BLOCKS[id].shape === 'cube' ? [1, 1, 1] : out.map((v) => v / 255);
+    this.ctx.world.gen.grassTint(x, z, out);
+    return out.map((v) => v / 255);
+  }
+
+  private crater(at: THREE.Vector3, radius: number, o: { scorch?: number; debris?: boolean } = {}) {
+    const w = this.ctx.world, places = w.gen.structures, R = Math.ceil(radius) + 1, cells: [number, number, number, number][] = [];
+    const cx = Math.floor(at.x), cy = Math.floor(at.y), cz = Math.floor(at.z);
+    let chips = 0;
+    for (let y = cy - R; y <= cy + R; y++) for (let z = cz - R; z <= cz + R; z++) for (let x = cx - R; x <= cx + R; x++) {
+      const id = w.get(x, y, z);
+      if (id <= 0 || id === B.BEDROCK || B.waterLevel(id) || places.isProtected(x, y, z)) continue;
+      const d = Math.hypot(x + 0.5 - at.x, y + 0.5 - at.y, z + 0.5 - at.z) + (Math.random() - 0.5) * Math.min(1.6, radius * 0.25);
+      if (d < radius) {
+        cells.push([x, y, z, B.AIR]);
+        if (o.debris !== false && chips < 14 && Math.random() < 0.08) { chips++; this.ctx.debris(x, y, z, id); }
+      } else if (o.scorch && d < radius + 1.1 && B.OPAQUE[id]) cells.push([x, y, z, o.scorch]);
+    }
+    w.setMany(cells);
+  }
+
+  private fallDamage(v: number) {
+    const c = this.ctx;
+    if (c.mode === 'story' && v > 19) c.combat.actor.takeDamage({ amount: (v - 18) * 4, element: 'steel', source: null, kind: 'fall', parryable: false });
   }
 
   private groundSound(): B.SoundKind {
-    const p = this.player.pos;
+    const p = this.ctx.player.pos;
     for (const [dx, dz] of [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) {
-      const id = this.world.get(Math.floor(p.x + dx), Math.floor(p.y - 0.1), Math.floor(p.z + dz));
+      const id = this.ctx.world.get(Math.floor(p.x + dx), Math.floor(p.y - 0.1), Math.floor(p.z + dz));
       if (id > 0 && B.SOLID[id]) return B.BLOCKS[id].sound;
     }
     return 'grass';
   }
 
-  private copyBlock() {
-    if (!this.hit) return;
-    const found = this.hotbar.indexOf(this.hit.id);
-    if (found >= 0) return this.selectSlot(found);
-    this.hotbar[this.slot] = this.hit.id;
-    this.selectSlot(this.slot);
+  // --- Building and mining ------------------------------------------------
+
+  private canChange(x: number, y: number, z: number) { return this.ctx.mode === 'builder' || !this.ctx.world.gen.structures.isProtected(x, y, z); }
+
+  private useHeld(): boolean {
+    const c = this.ctx, def = c.rpg.heldDef;
+    if (def?.kind === 'consumable') return c.rpg.use(c.rpg.selected);
+    if (def?.kind === 'block') { this.placePause = 0.24; return this.placeBlock(+def.id.slice(6)); }
+    return false;
   }
 
-  place(): boolean {
-    const h = this.hit;
+  private placeBlock(id: number): boolean {
+    const h = this.hit, c = this.ctx, w = c.world;
     if (!h) return false;
-    const id = this.hotbar[this.slot];
     let { x, y, z } = h;
     if (!B.REPLACEABLE[h.id]) { x += h.normal.x; y += h.normal.y; z += h.normal.z; }
-    const old = this.world.get(x, y, z);
-    if (old < 0 || !B.REPLACEABLE[old] || old === id) return false;
-    if (B.SOLID[id] && this.player.overlapsCell(x, y, z)) return false;
-    if (!canStandOn(id, this.world.get(x, y - 1, z))) return false;
-    if (!this.world.set(x, y, z, id)) return false;
-    if (id === B.WATER) this.sound.splash(6); else this.sound.place(B.BLOCKS[id].sound);
-    this.swing = 1;
+    const old = w.get(x, y, z);
+    if (old < 0 || !B.REPLACEABLE[old] || old === id || !this.canChange(x, y, z)) return false;
+    if (B.SOLID[id] && c.player.overlapsCell(x, y, z)) return false;
+    if (!canStandOn(id, w.get(x, y - 1, z))) return false;
+    if (c.mode === 'story' && !c.rpg.take(`block:${id}`)) return false;
+    if (!w.set(x, y, z, id)) return false;
+    if (id === B.WATER) c.audio.splash(6); else c.audio.place(B.BLOCKS[id].sound);
+    c.hero.play('interact', { speed: 1.6 });
+    c.events.emit('blockPlaced', { id, x, y, z });
     return true;
   }
 
-  breakBlock(h: Hit) {
-    this.world.set(h.x, h.y, h.z, B.AIR);
-    this.debris.burst(h.x, h.y, h.z, h.id, this.tintAt(h.x, h.z, h.id));
-    this.sound.break(B.BLOCKS[h.id].sound);
-  }
-
-  private interact(dt: number, eye: THREE.Vector3, dir: THREE.Vector3) {
-    const h = (this.hit = raycast(this.world, eye, dir, REACH));
+  private build(dt: number) {
+    const c = this.ctx, eye = c.player.eye(_eye), k = this.mining;
+    const active = !this.fighting && c.ui.screen === 'play' && !c.cam.inCinematic && !c.combat.dead;
+    // In third person the crosshair belongs to the camera, so aim from there but keep the reach of the player.
+    const from = c.cam.first ? eye : c.camera.position, dir = c.camera.getWorldDirection(_dir);
+    let h = active ? raycast(c.world, from, dir, REACH + from.distanceTo(eye)) : null;
+    if (h && h.point.distanceTo(eye) > REACH + 0.5) h = null;
+    this.hit = h;
     this.outline.visible = !!h;
     if (h) {
       const b = B.hitBox(h.id);
       this.outline.position.set(h.x + (b[0] + b[3]) / 2, h.y + (b[1] + b[4]) / 2, h.z + (b[2] + b[5]) / 2);
       this.outline.scale.set(b[3] - b[0] + 0.004, b[4] - b[1] + 0.004, b[5] - b[2] + 0.004);
     }
-
-    this.placePause -= dt;
-    if ((this.input.right || this.input.down('KeyF')) && this.placePause <= 0) { this.place(); this.placePause = 0.2; }
-
-    const k = this.breaking;
-    this.breakPause -= dt;
-    if (this.input.left && this.swing <= 0) this.swing = 1;
-    if (!this.input.left || !h) { k.active = false; this.crack.visible = false; return; }
+    this.placePause -= dt; this.minePause -= dt;
+    if (active && this.input.right && this.placePause <= 0 && c.rpg.heldDef?.kind === 'block') { this.useHeld(); this.placePause = 0.2; }
+    if (!active || !this.input.left || !h) { k.active = false; this.crack.visible = false; return; }
+    if (!c.hero.current) c.hero.play('interact', { speed: 1.6 });
     if (!k.active || k.x !== h.x || k.y !== h.y || k.z !== h.z) Object.assign(k, { x: h.x, y: h.y, z: h.z, progress: 0, sound: 0, active: true });
     const block = B.BLOCKS[h.id];
-    if (this.breakPause > 0 || block.hardness === Infinity) { this.crack.visible = false; return; }
-    k.progress += dt / block.hardness;
+    if (this.minePause > 0 || block.hardness === Infinity || !this.canChange(h.x, h.y, h.z)) { this.crack.visible = false; return; }
+    k.progress += (dt / block.hardness) * (c.mode === 'builder' ? 1 : c.rpg.heldDef?.kind === 'tool' ? 0.8 : 0.35);
     k.sound -= dt;
     if (k.sound <= 0 && k.progress < 0.9) {
       k.sound = 0.19;
-      this.sound.dig(block.sound);
+      c.audio.dig(block.sound);
       this.debris.chip(h.point, h.normal, h.id, this.tintAt(h.x, h.z, h.id));
     }
     this.crack.visible = B.SOLID[h.id] === 1;
     this.crack.position.set(h.x + 0.5, h.y + 0.5, h.z + 0.5);
     this.crackMat.uniforms.uLayer.value = B.tileIndex('crack0') + clamp(Math.floor(k.progress * 6), 0, 5);
     if (k.progress >= 1) {
-      this.breakBlock(h);
-      k.active = false;
-      this.crack.visible = false;
-      this.breakPause = 0.09;
+      c.world.set(h.x, h.y, h.z, B.AIR);
+      c.debris(h.x, h.y, h.z, h.id);
+      c.audio.break(block.sound);
+      c.events.emit('blockBroken', { id: h.id, x: h.x, y: h.y, z: h.z });
+      k.active = false; this.crack.visible = false; this.minePause = 0.09;
     }
   }
 
   // --- Frame --------------------------------------------------------------
 
   private frame(now: number) {
-    const dt = clamp((now - this.last) / 1000, 0, 0.1);
+    const real = clamp((now - this.last) / 1000, 0, 0.1);
     this.last = now;
-    this.time += dt;
-    this.tick(dt);
-    this.render();
-    this.measure(dt);
-  }
-
-  private tick(dt: number) {
-    const { player: p, world, input } = this;
-    const playing = this.screen === 'play', active = playing || this.screen === 'inventory';
-    shared.uTime.value = this.time % 3600;
-
-    world.update(p.pos.x, p.pos.z);
-    if (!active) {
-      const near = world.progress(Math.floor(p.pos.x), Math.floor(p.pos.z), 2);
-      if (near >= 1 && this.needsSpawn) this.placeOnGround();
-      this.ui.setReady(near, this.fresh);
-    }
-
-    if (playing) {
-      const [mx, my] = input.takeMouse();
-      const s = (this.settings.sensitivity / 50) * 0.0022;
-      p.look(mx, my, s);
-      this.sway.x = clamp(this.sway.x - mx * 0.00035, -0.06, 0.06);
-      this.sway.y = clamp(this.sway.y + my * 0.00035, -0.06, 0.06);
-    }
-    if (active) {
-      const f = playing ? +input.down('KeyW', 'ArrowUp') - +input.down('KeyS', 'ArrowDown') : 0;
-      const r = playing ? +input.down('KeyD', 'ArrowRight') - +input.down('KeyA', 'ArrowLeft') : 0;
-      if (f <= 0) this.runLatch = false;
-      p.update(dt, {
-        forward: f, strafe: r, jump: playing && input.down('Space'),
-        sneak: playing && input.down('KeyC'), sprint: playing && (input.down('ShiftLeft', 'ShiftRight') || this.runLatch),
-      });
-      this.sim.update(dt);
-      this.saveClock += dt;
-      if (this.saveClock > (this.changed.size ? 4 : 20)) void this.save();
-    }
-    this.debris.update(dt);
-    this.placeCamera(dt, active);
-    this.sky.update(active ? dt : 0, this.camera.position);
-
-    const eye = p.eye(_eye);
-    const dir = _dir.set(-Math.sin(p.yaw) * Math.cos(p.pitch), Math.sin(p.pitch), -Math.cos(p.yaw) * Math.cos(p.pitch));
-    if (playing) this.interact(dt, eye, dir);
-    else { this.outline.visible = this.crack.visible = false; this.breaking.active = false; }
-
-    const under = active ? this.cameraInWater() : false;
-    shared.uUnder.value = under ? 1 : 0;
-    this.ui.underwater(under);
-    this.updateBodies(dt, eye, active);
-  }
-
-  private cameraInWater() {
-    if (this.view === 0) return this.player.headInWater;
-    const c = this.camera.position;
-    return B.waterLevel(this.world.get(Math.floor(c.x), Math.floor(c.y), Math.floor(c.z))) > 0;
-  }
-
-  private placeCamera(dt: number, active: boolean) {
-    const p = this.player, c = this.camera;
-    c.rotation.order = 'YXZ';
-    if (!active && this.screen === 'title') {
-      // Slow fly-around behind the title screen
-      const a = this.time * 0.035, r = 30, y = Math.max(SEA, p.pos.y);
-      c.position.set(p.pos.x + Math.sin(a) * r, y + 21, p.pos.z + Math.cos(a) * r);
-      c.rotation.set(-0.36, a + 0.25, 0);
-      this.setFov(this.settings.fov);
-      return;
-    }
-    const eye = p.eye(_eye);
-    eye.y -= p.dip;
-    const bob = this.settings.bobbing ? p.walkAmount : 0, phase = p.stride * 1.55;
-    if (this.view === 0) {
-      const side = Math.sin(phase) * 0.045 * bob;
-      c.position.set(eye.x + Math.cos(p.yaw) * side, eye.y - Math.abs(Math.cos(phase)) * 0.06 * bob, eye.z - Math.sin(p.yaw) * side);
-      c.rotation.set(p.pitch, p.yaw, -Math.sin(phase) * 0.004 * bob);
-    } else {
-      const flip = this.view === 2 ? -1 : 1;
-      const back = _dir.set(Math.sin(p.yaw) * Math.cos(p.pitch), -Math.sin(p.pitch), Math.cos(p.yaw) * Math.cos(p.pitch)).multiplyScalar(flip);
-      const wall = raycast(this.world, eye, back, 4.4, true);
-      c.position.copy(eye).addScaledVector(back, wall ? Math.max(0.3, wall.dist - 0.25) : 4.2);
-      c.rotation.set(p.pitch * flip, p.yaw + (flip < 0 ? Math.PI : 0), 0);
-    }
-    const running = p.sprinting && Math.hypot(p.vel.x, p.vel.z) > 5;
-    this.fovScale = lerp(this.fovScale, (running ? 1.1 : 1) * (p.headInWater ? 0.93 : 1), 1 - Math.exp(-dt * 8));
-    this.setFov(this.settings.fov * this.fovScale);
-  }
-
-  private setFov(f: number) {
-    if (Math.abs(this.camera.fov - f) < 0.01) return;
-    this.camera.fov = f;
-    this.camera.updateProjectionMatrix();
-  }
-
-  private updateBodies(dt: number, eye: THREE.Vector3, active: boolean) {
-    const p = this.player;
-    this.swing = Math.max(0, this.swing - dt / 0.26);
-    this.equip = Math.min(1, this.equip + dt / 0.18);
-    this.sway.multiplyScalar(Math.exp(-dt * 9));
-
-    // Items and the character are lit by the block light where the player stands.
-    const [skyL, lamp] = this.world.lightAt(Math.floor(eye.x), Math.floor(eye.y), Math.floor(eye.z));
-    const open = Math.pow(skyL, 2.4), glow = Math.pow(lamp, 2);
-    const light = (this.itemMat.uniforms.uLightColor.value as THREE.Color).copy(this.sky.light.color)
-      .multiplyScalar((this.sky.light.intensity / Math.PI) * 0.6 * open);
-    light.add(_color.copy(shared.uSkyLight.value).multiplyScalar(open * 0.9)).add(_color.setRGB(1.1 * glow, 0.75 * glow, 0.44 * glow)).addScalar(0.02);
-
-    const id = this.hotbar[this.slot], third = active && this.view !== 0;
-    this.avatar.root.visible = active || this.screen === 'pause';
-    this.avatar.setVisible(third || this.screen === 'pause' && this.view !== 0);
-    this.avatar.update(dt, {
-      pos: p.pos, yaw: p.yaw, pitch: p.pitch, stride: p.stride, walk: p.walkAmount, onGround: p.onGround, sneaking: p.sneaking,
-      swimming: p.inWater && !p.flying, flying: p.flying, swing: this.swing, holding: true, light: Math.max(0.06, open, glow), time: this.time,
-    });
-
-    // First-person hand
-    const flat = isFlat(id), s = Math.sin(this.swing * Math.PI), s2 = Math.sin(Math.sqrt(this.swing) * Math.PI);
-    const bob = this.settings.bobbing ? p.walkAmount : 0, phase = p.stride * 1.55;
-    this.hand.position.set(
-      0.74 + Math.sin(phase) * 0.026 * bob - s2 * 0.3 + this.sway.x,
-      -0.6 - Math.abs(Math.cos(phase)) * 0.03 * bob - (1 - this.equip) * 0.55 + s2 * 0.14 + this.sway.y - p.dip * 0.3,
-      -1.2 - s * 0.24,
-    );
-    this.hand.rotation.set(-s2 * 0.75, 0.12 + s2 * 0.35, s2 * 0.15);
-    this.handItem.scale.setScalar(flat ? 0.38 : 0.29);
-    this.handItem.position.set(0, flat ? 0.16 : 0.02, 0);
-    this.handItem.rotation.set(flat ? 0 : 0.06, flat ? -0.35 : Math.PI / 4 - 0.12, 0);
-  }
-
-  private render() {
-    const r = this.renderer;
+    this.realTime += real;
+    let scale = 1;
+    if (this.stop > 0) { this.stop -= real; scale = 0.03; } else if (this.slow.left > 0) { this.slow.left -= real; scale = this.slow.scale; }
+    this.tick(real, real * scale);
+    const c = this.ctx, r = this.renderer;
     r.info.reset();
-    r.clear();
-    r.render(this.scene, this.camera);
-    if ((this.screen === 'play' || this.screen === 'inventory') && this.view === 0) {
-      r.clearDepth();
-      r.render(this.handScene, this.handCamera);
+    c.post.render(c.scene, c.camera, () => { if (c.ui.screen !== 'title') c.hero.renderView(r, c.camera); });
+    this.measure(real);
+  }
+
+  private tick(real: number, dt: number) {
+    const { ctx: c, input } = this, p = c.player, screen = c.ui.screen;
+    const running = screen === 'play' || (c.mode === 'builder' && screen === 'panel');
+    const control = screen === 'play' && !c.cam.inCinematic && !c.combat.dead;
+    if (!running) dt = 0;
+    c.time += running ? dt : real * (screen === 'title' ? 1 : 0);
+    shared.uTime.value = c.time % 3600;
+
+    c.world.update(p.pos.x, p.pos.z);
+    if (!running) {
+      const near = c.world.progress(Math.floor(p.pos.x), Math.floor(p.pos.z), 2);
+      if (near >= 1 && !this.spawned) this.place0();
+      c.ui.setReady(near, this.hasSave);
+      if (this.auto && near >= 1 && screen === 'title') this.play();
     }
+    const [mx, my] = input.takeMouse();
+    if (control) p.look(mx, my, (c.settings.sensitivity / 50) * 0.0022);
+
+    if (running) {
+      const f = control ? +input.down('KeyW', 'ArrowUp') - +input.down('KeyS', 'ArrowDown') : 0;
+      const s = control ? +input.down('KeyD', 'ArrowRight') - +input.down('KeyA', 'ArrowLeft') : 0;
+      p.update(dt, {
+        forward: f, strafe: s, jump: control && input.down('Space'), sneak: control && input.down('KeyC'),
+        sprint: control && input.down('ShiftLeft', 'ShiftRight') && (this.realTime - this.shiftAt > 0.2 || !input.down('ShiftLeft')),
+      });
+      this.motion(dt, f, s);
+      this.actors.update(dt);
+      c.combat.update(dt);
+      c.rites.update(dt);
+      c.rpg.update(dt);
+      c.story.update(dt);
+      for (const e of this.extras) e.update(dt);
+      this.sim.update(dt);
+      this.enterSites();
+      c.ui.prompt(control ? this.nearest()?.prompt ?? null : null);
+      this.saveClock += dt;
+      if (this.saveClock > (this.changed.size ? 5 : 20)) void this.save();
+    }
+    c.hero.setView(c.cam.first && !c.cam.inCinematic);
+    c.fx.update(dt);
+    this.debris.update(dt);
+    c.cam.update(screen === 'title' ? real : dt);
+    c.sky.update(running ? dt : 0, c.camera.position);
+    this.build(dt);
+    const e = c.camera.position, under = screen !== 'title' && B.waterLevel(c.world.get(Math.floor(e.x), Math.floor(e.y + 0.12), Math.floor(e.z))) > 0;
+    shared.uUnder.value = under ? 1 : 0;
+    document.body.classList.toggle('wet', under);
+    c.audio.update(real, e, p.yaw);
+    c.post.update(real);
+    c.ui.update(real);
+  }
+
+  private motion(dt: number, forward: number, strafe: number) {
+    const c = this.ctx, p = c.player, held = c.rpg.held, def = c.rpg.heldDef;
+    const key = held ? held.id + (held.enchants?.map((e) => e.id).join() ?? '') : '';
+    if (key !== this.heldKey) {
+      this.heldKey = key;
+      const element = held?.enchants?.length ? c.rpg.enchants.find((e) => e.id === held.enchants![0].id)?.element ?? null : null;
+      c.hero.setBlock(def?.kind === 'block' ? +def.id.slice(6) : null);
+      c.hero.setWeapon(def?.kind === 'weapon' ? (def.id as never) : null, element ?? (def?.weapon && def.weapon.element !== 'steel' ? def.weapon.element : null));
+    }
+    c.hero.update(dt, {
+      pos: p.pos, yaw: p.yaw, pitch: p.pitch, move: _move.set(strafe, forward), speed: Math.hypot(p.vel.x, p.vel.z), vy: p.vel.y,
+      onGround: p.onGround, sneaking: p.sneaking, sprinting: p.sprinting, swimming: p.inWater && !p.flying, flying: p.flying,
+      stride: p.stride, walk: p.walkAmount, light: this.lightAt(p.pos, _light), time: c.time,
+    });
+  }
+  private heldKey: string | null = null;
+
+  private enterSites() {
+    const p = this.ctx.player.pos, now = this.ctx.sites(p.x, p.z, 0)[0] ?? null;
+    if (now?.id === this.site?.id) return;
+    this.site = now;
+    if (now) this.ctx.events.emit('siteEntered', { site: now });
   }
 
   private measure(dt: number) {
-    const f = this.fps;
+    const f = this.fps, c = this.ctx;
     f.frames++; f.clock += dt;
     if (f.clock < 0.5) return;
     f.value = Math.round(f.frames / f.clock);
     f.frames = f.clock = 0;
     // If the Mac cannot keep up for a while, trade sharpness for smoothness.
-    if (this.screen === 'play' && !document.hidden) {
+    if (c.ui.screen === 'play' && !document.hidden) {
       f.slow = f.value < 45 ? f.slow + 1 : Math.max(0, f.slow - 1);
-      if (f.slow >= 8 && this.pixelRatio > 0.8) { this.pixelRatio -= 0.25; f.slow = 0; this.resize(); }
+      if (f.slow >= 8 && this.pixelRatio > 0.8) { this.pixelRatio = lerp(this.pixelRatio, 0.75, 0.4); f.slow = 0; this.resize(); }
     }
-    if (this.debugOn) {
-      const p = this.player.pos, x = Math.floor(p.x), z = Math.floor(p.z), i = this.renderer.info.render, st = this.world.stats();
-      this.ui.debug([
-        `${f.value} fps   ${i.calls} draws   ${(i.triangles / 1e6).toFixed(2)}M triangles`,
-        `x ${p.x.toFixed(1)}  y ${p.y.toFixed(1)}  z ${p.z.toFixed(1)}`,
-        `${BIOMES[this.world.gen.column(x, z).biome]}   seed ${this.world.seed}`,
-        `${st.chunks} chunks   ${st.busy} jobs   ${this.pixelRatio.toFixed(2)}x scale`,
-      ].join('\n'));
-    }
+    if (!this.debugOn) return;
+    const p = c.player.pos, i = this.renderer.info.render, st = c.world.stats();
+    c.ui.debug([
+      `${f.value} fps   ${i.calls} draws   ${(i.triangles / 1e6).toFixed(2)}M triangles`,
+      `x ${p.x.toFixed(1)}  y ${p.y.toFixed(1)}  z ${p.z.toFixed(1)}   sea ${SEA}`,
+      `${BIOMES[c.world.gen.column(Math.floor(p.x), Math.floor(p.z)).biome]}   seed ${c.world.seed}   ${this.site?.name ?? ''}`,
+      `${st.chunks} chunks   ${st.busy} jobs   ${c.actors.list.length} actors   ${this.pixelRatio.toFixed(2)}x`,
+    ].join('\n'));
   }
 
   get frameRate() { return this.fps.value; }
 }
 
-const _eye = new THREE.Vector3(), _dir = new THREE.Vector3(), _color = new THREE.Color();
-
+const _eye = new THREE.Vector3(), _dir = new THREE.Vector3(), _light = new THREE.Color(), _move = new THREE.Vector2();
 const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
 function seedFrom(text: string): number {
   if (/^\d{1,9}$/.test(text)) return +text;
   let h = 2166136261;
   for (const c of text) h = Math.imul(h ^ c.codePointAt(0)!, 16777619);
   return h >>> 1;
-}
-
-/** Nearest gentle, grassy land to the origin. */
-function findSpawn(gen: WorldGen): [number, number] {
-  // Open plains make the best first view; fall back to forest on worlds without any nearby.
-  for (const biome of [PLAINS, FOREST]) {
-    for (let r = 0; r < 60; r++) {
-      const n = Math.max(1, r * 4);
-      for (let k = 0; k < n; k++) {
-        const a = (k / n) * Math.PI * 2, x = Math.round(Math.cos(a) * r * 24), z = Math.round(Math.sin(a) * r * 24);
-        const c = gen.column(x, z);
-        if (c.biome === biome && c.h > SEA + 2 && c.h < SEA + 22) return [x, z];
-      }
-    }
-  }
-  return [0, 0];
 }
 
 const game = new Game();

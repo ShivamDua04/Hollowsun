@@ -8,6 +8,8 @@ export class Input {
   locked = false;
   onKey: (code: string, e: KeyboardEvent) => void = () => {};
   onButton: (button: number) => void = () => {};
+  onButtonUp: (button: number) => void = () => {};
+  onKeyUp: (code: string) => void = () => {};
   onWheel: (dir: number) => void = () => {};
   onLockChange: (locked: boolean) => void = () => {};
   onLockFailed: () => void = () => {};
@@ -22,6 +24,7 @@ export class Input {
     });
     addEventListener('keyup', (e) => {
       this.keys.delete(e.code);
+      this.onKeyUp(e.code);
       // macOS never reports key-up for keys released while Cmd is held.
       if (e.key === 'Meta') this.keys.clear();
     });
@@ -42,6 +45,7 @@ export class Input {
       this.onButton(button);
     });
     addEventListener('mouseup', (e) => {
+      this.onButtonUp(e.button === 0 && e.ctrlKey ? 2 : e.button);
       if (e.button === 0) { this.left = false; if (e.ctrlKey) this.right = false; }
       if (e.button === 2) this.right = false;
     });

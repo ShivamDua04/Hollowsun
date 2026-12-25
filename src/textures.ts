@@ -324,7 +324,14 @@ let painted = false;
 function paintAll() {
   if (painted) return;
   painted = true;
-  TILES.forEach((t, i) => art[t]?.(new Painter(i * TS * TS * 4, i + 1)));
+  TILES.forEach((t, i) => {
+    const p = new Painter(i * TS * TS * 4, i + 1), paint = art[t];
+    if (paint) return paint(p);
+    // Placeholder until real art exists: a noisy colour derived from the name.
+    const c: RGB = [40 + p.r() * 150, 30 + p.r() * 110, 40 + p.r() * 130];
+    const see = /leaves|glass|grate|lily|reed/.test(t);
+    p.each((x, y) => { const m = 0.8 + p.r() * 0.4; p.set(x, y, [c[0] * m, c[1] * m, c[2] * m], see ? (p.r() < 0.6 ? 255 : 0) : 0); });
+  });
   paintCracks();
 }
 

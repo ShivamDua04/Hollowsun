@@ -106,5 +106,5 @@ export function canStandOn(id: number, ground: number): boolean {
   if (shape === 'torch') return B.SOLID[ground] === 1;
   if (shape !== 'plant') return true;
   if (id === B.DEAD_BUSH) return ground === B.SAND || ground === B.DIRT || ground === B.GRASS;
-  return ground === B.GRASS || ground === B.DIRT || ground === B.SNOWY;
+  return ground === B.GRASS || ground === B.DIRT || ground === B.SNOWY || ground === B.GRAVE_SOIL || ground === B.ASH;
 }

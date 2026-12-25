@@ -86,36 +86,72 @@ export class World {
   }
 
   set(x: number, y: number, z: number, id: number): boolean {
-    if (y < 0 || y >= CH) return false;
+    const c = this.write(x, y, z, id);
+    if (!c) return false;
+    this.touch(c, x & 15, z & 15);
+    this.onChange(x, y, z);
+    return true;
+  }
+
+  /** Changes many blocks at once (craters, slashes, arena effects). Much cheaper than calling `set` in a loop. */
+  setMany(cells: Iterable<[x: number, y: number, z: number, id: number]>): number {
+    const touched = new Map<Chunk, boolean[]>(), changed: [number, number, number][] = [];
+    for (const [x, y, z, id] of cells) {
+      const c = this.write(x, y, z, id);
+      if (!c) continue;
+      changed.push([x, y, z]);
+      let edges = touched.get(c);
+      if (!edges) touched.set(c, (edges = [false, false, false, false]));
+      const lx = x & 15, lz = z & 15;
+      if (lx === 0) edges[0] = true; else if (lx === 15) edges[1] = true;
+      if (lz === 0) edges[2] = true; else if (lz === 15) edges[3] = true;
+    }
+    for (const [c, [w, e, n, s]] of touched) {
+      this.touch(c, 8, 8);
+      for (const [hit, lx, lz] of [[w, 0, 8], [e, 15, 8], [n, 8, 0], [s, 8, 15], [w && n, 0, 0], [e && n, 15, 0], [w && s, 0, 15], [e && s, 15, 15]] as [boolean, number, number][]) {
+        if (hit) this.touch(c, lx, lz);
+      }
+    }
+    // Only the rim of a big change can disturb water, sand or plants.
+    for (const [x, y, z] of changed) {
+      if (this.get(x, y + 1, z) > 0 || this.get(x + 1, y, z) > 0 || this.get(x - 1, y, z) > 0 || this.get(x, y, z + 1) > 0 || this.get(x, y, z - 1) > 0) this.onChange(x, y, z);
+    }
+    return changed.length;
+  }
+
+  private write(x: number, y: number, z: number, id: number): Chunk | null {
+    if (y < 0 || y >= CH) return null;
     const c = this.find(x, z);
-    if (!c?.blocks) return false;
+    if (!c?.blocks) return null;
     const i = cellIndex(x & 15, y, z & 15);
-    if (c.blocks[i] === id) return false;
+    if (c.blocks[i] === id) return null;
     c.blocks[i] = id;
     let e = this.edits.get(c.key);
     if (!e) this.edits.set(c.key, (e = new Map()));
     e.set(i, id);
     this.onEdit(c.key);
+    return c;
+  }
 
-    // Light reaches 15 blocks, so all neighbours may change. Those touching the block go first.
-    const lx = x & 15, lz = z & 15;
+  /** Light reaches 15 blocks, so all neighbours may change. Those touching the block are redrawn first. */
+  private touch(c: Chunk, lx: number, lz: number) {
     for (let dz = -1; dz <= 1; dz++) {
       for (let dx = -1; dx <= 1; dx++) {
         const n = this.chunks.get(chunkKey(c.cx + dx, c.cz + dz));
         if (!n?.blocks) continue;
         n.dirty = true;
-        const touches = (dx === 0 || (dx < 0 ? lx === 0 : lx === 15)) && (dz === 0 || (dz < 0 ? lz === 0 : lz === 15));
-        if (touches) n.urgent = true;
+        if ((dx === 0 || (dx < 0 ? lx === 0 : lx === 15)) && (dz === 0 || (dz < 0 ? lz === 0 : lz === 15))) n.urgent = true;
       }
     }
-    this.onChange(x, y, z);
-    return true;
   }
 
   topSolid(x: number, z: number): number {
     for (let y = CH - 1; y > 0; y--) if (this.isSolid(x, y, z)) return y;
     return 0;
   }
+
+  /** Chunk coordinates that have terrain, for spawning things at markers. */
+  *loaded(): Iterable<[cx: number, cz: number]> { for (const c of this.chunks.values()) if (c.hasMesh) yield [c.cx, c.cz]; }
 
   isReady(x: number, z: number): boolean { return !!this.find(x, z)?.hasMesh; }
 

@@ -25,6 +25,14 @@ export class Player {
   sneaking = false;
   sprinting = false;
   autoJump = false;
+  canFly = false;
+  /** Multiplies ground speed (stats, slows, casting). */
+  speedScale = 1;
+  gravityScale = 1;
+  /** Extra jumps allowed in the air. */
+  airJumps = 1;
+  /** While above 0 the legs have little grip, so pushes and dashes carry. */
+  slide = 0;
   /** Distance walked, which drives footsteps, view bobbing and leg swing. */
   stride = 0;
   /** 0..1, how much the player is walking right now. */
@@ -37,6 +45,7 @@ export class Player {
   onSplash: (speed: number) => void = () => {};
   onStep: () => void = () => {};
 
+  private jumpsUsed = 0;
   private coyote = 0;
   private jumpBuffer = 0;
   private lastStep = 0;
@@ -53,6 +62,13 @@ export class Player {
   }
 
   pressJump() { this.jumpBuffer = 0.12; }
+
+  /** Pushes the player. `hold` is how long the push resists being steered away. */
+  impulse(v: THREE.Vector3, hold = 0.2) {
+    this.vel.add(v);
+    this.slide = Math.max(this.slide, hold);
+    if (v.y > 0) this.onGround = false;
+  }
 
   update(dt: number, input: MoveInput) {
     // Wait for the ground to load rather than falling through it.
@@ -84,8 +100,9 @@ export class Player {
     const swimming = this.inWater && !this.flying;
     const speed = this.flying ? (this.sprinting ? FLY_FAST : FLY)
       : swimming ? SWIM * (this.sprinting ? 1.5 : 1)
-        : this.sneaking ? SNEAK : this.sprinting ? SPRINT : WALK;
-    const grip = this.flying ? 7 : swimming ? 5 : this.onGround ? 16 : moving ? 4.5 : 1.2;
+        : (this.sneaking ? SNEAK : this.sprinting ? SPRINT : WALK) * this.speedScale;
+    this.slide = Math.max(0, this.slide - dt);
+    const grip = this.slide > 0 ? 0.6 : this.flying ? 7 : swimming ? 5 : this.onGround ? 16 : moving ? 4.5 : 1.2;
     const k = 1 - Math.exp(-grip * dt);
     this.vel.x += ((moving ? wx * speed : 0) - this.vel.x) * k;
     this.vel.z += ((moving ? wz * speed : 0) - this.vel.z) * k;
@@ -100,8 +117,10 @@ export class Player {
       const v = input.jump ? 3.6 : input.sneak ? -3.6 : -1.1;
       this.vel.y += (v - this.vel.y) * (1 - Math.exp(-4.5 * dt));
     } else {
-      this.vel.y = Math.max(-58, this.vel.y - GRAVITY * dt);
+      this.vel.y = Math.max(-58, this.vel.y - GRAVITY * this.gravityScale * dt);
+      if (this.onGround) this.jumpsUsed = 0;
       if ((this.jumpBuffer > 0 || input.jump) && this.coyote > 0) this.jump();
+      else if (this.jumpBuffer > 0 && this.jumpsUsed < this.airJumps && this.coyote <= 0) { this.jumpsUsed++; this.jump(); }
     }
     this.move(dt, moving, wx, wz);
   }

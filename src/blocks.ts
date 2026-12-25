@@ -11,6 +11,7 @@ export const TILES = [
   'tall_grass', 'poppy', 'dandelion', 'cornflower', 'dead_bush',
   'cactus_side', 'cactus_top', 'bookshelf', 'marble', 'water',
   'wool_white', 'wool_red', 'wool_orange', 'wool_yellow', 'wool_green', 'wool_blue', 'wool_purple', 'wool_black',
+  'blackstone', 'blackstone_bricks', 'cracked_bricks', 'bone', 'bone_top', 'crimson_log', 'crimson_top', 'crimson_leaves', 'pale_log', 'pale_top', 'pale_leaves', 'rune_stone', 'ember_rock', 'obsidian', 'storm_slate', 'storm_crystal', 'void_stone', 'void_glass', 'gilded_brick', 'soul_lantern', 'spider_lily', 'pale_reed', 'grave_soil', 'frost_brick', 'blood_crystal', 'roof_tile', 'dark_planks', 'paper_screen', 'hollow_ore', 'sunshard_ore', 'ash', 'iron_grate', 'cursed_cloth', 'moss_brick',
   'crack0', 'crack1', 'crack2', 'crack3', 'crack4', 'crack5',
 ] as const;
 export type Tile = (typeof TILES)[number];
@@ -94,6 +95,39 @@ for (let i = 37; i <= 43; i++) def(i, `flow${44 - i}`, 'Water', 'water', { shape
   def(44 + i, `wool_${c}`, `${c[0].toUpperCase()}${c.slice(1)} Block`, `wool_${c}`, { sound: 'cloth', hardness: 0.25, category: 'Colour' }));
 def(52, 'bookshelf', 'Bookshelf', ['oak_planks', 'bookshelf', 'oak_planks'], { sound: 'wood', category: 'Decoration' });
 def(53, 'marble', 'Marble', 'marble', { hardness: 0.5 });
+
+// --- Hollowsun blocks. World generation places these; the look agent paints them. ---
+export const BLACKSTONE = def(54, 'blackstone', 'Blackstone', 'blackstone', { hardness: 0.6 });
+export const BLACKSTONE_BRICKS = def(55, 'blackstone_bricks', 'Blackstone Bricks', 'blackstone_bricks', { hardness: 0.6 });
+export const CRACKED_BRICKS = def(56, 'cracked_bricks', 'Cracked Blackstone Bricks', 'cracked_bricks', { hardness: 0.55 });
+export const BONE = def(57, 'bone', 'Ancient Bone', ['bone_top', 'bone', 'bone_top'], { hardness: 0.45, category: 'Nature' });
+export const CRIMSON_LOG = def(58, 'crimson_log', 'Crimson Maple Log', ['crimson_top', 'crimson_log', 'crimson_top'], { sound: 'wood', hardness: 0.4, category: 'Nature' });
+export const CRIMSON_LEAVES = def(59, 'crimson_leaves', 'Crimson Leaves', 'crimson_leaves', { shape: 'leaves', sound: 'grass', hardness: 0.12, category: 'Nature' });
+export const PALE_LOG = def(60, 'pale_log', 'Pale Log', ['pale_top', 'pale_log', 'pale_top'], { sound: 'wood', hardness: 0.4, category: 'Nature' });
+export const PALE_LEAVES = def(61, 'pale_leaves', 'Pale Blossom', 'pale_leaves', { shape: 'leaves', sound: 'grass', hardness: 0.12, category: 'Nature' });
+export const RUNE_STONE = def(62, 'rune_stone', 'Rune Stone', 'rune_stone', { light: 9, hardness: 0.7, category: 'Decoration' });
+export const EMBER_ROCK = def(63, 'ember_rock', 'Ember Rock', 'ember_rock', { light: 11, hardness: 0.6, category: 'Nature' });
+export const OBSIDIAN = def(64, 'obsidian', 'Obsidian', 'obsidian', { sound: 'glass', hardness: 1.2, category: 'Nature' });
+export const STORM_SLATE = def(65, 'storm_slate', 'Storm Slate', 'storm_slate', { hardness: 0.6, category: 'Nature' });
+export const STORM_CRYSTAL = def(66, 'storm_crystal', 'Storm Crystal', 'storm_crystal', { sound: 'glass', light: 12, hardness: 0.5, category: 'Decoration' });
+export const VOID_STONE = def(67, 'void_stone', 'Void Stone', 'void_stone', { hardness: 0.8, category: 'Nature' });
+export const VOID_GLASS = def(68, 'void_glass', 'Void Glass', 'void_glass', { shape: 'glass', sound: 'glass', hardness: 0.3, light: 4 });
+export const GILDED_BRICK = def(69, 'gilded_brick', 'Gilded Brick', 'gilded_brick', { hardness: 0.6 });
+export const SOUL_LANTERN = def(70, 'soul_lantern', 'Soul Lantern', 'soul_lantern', { sound: 'glass', light: 15, hardness: 0.2, category: 'Decoration' });
+export const SPIDER_LILY = def(71, 'spider_lily', 'Red Spider Lily', 'spider_lily', { shape: 'plant', sound: 'grass', hardness: 0.03, category: 'Decoration' });
+export const PALE_REED = def(72, 'pale_reed', 'Pale Reed', 'pale_reed', { shape: 'plant', sound: 'grass', hardness: 0.03, category: 'Decoration' });
+export const GRAVE_SOIL = def(73, 'grave_soil', 'Grave Soil', 'grave_soil', { sound: 'grass', hardness: 0.25, category: 'Nature' });
+export const FROST_BRICK = def(74, 'frost_brick', 'Frost Brick', 'frost_brick', { sound: 'glass', hardness: 0.6 });
+export const BLOOD_CRYSTAL = def(75, 'blood_crystal', 'Blood Crystal', 'blood_crystal', { sound: 'glass', light: 10, hardness: 0.5, category: 'Decoration' });
+export const ROOF_TILE = def(76, 'roof_tile', 'Shrine Roof Tile', 'roof_tile', { hardness: 0.45 });
+export const DARK_PLANKS = def(77, 'dark_planks', 'Lacquered Planks', 'dark_planks', { sound: 'wood' });
+export const PAPER_SCREEN = def(78, 'paper_screen', 'Paper Screen', 'paper_screen', { sound: 'cloth', light: 5, hardness: 0.15 });
+export const HOLLOW_ORE = def(79, 'hollow_ore', 'Hollow Ore', 'hollow_ore', { light: 4, hardness: 0.75, category: 'Nature' });
+export const SUNSHARD_ORE = def(80, 'sunshard_ore', 'Sunshard Ore', 'sunshard_ore', { light: 10, hardness: 0.9, category: 'Nature' });
+export const ASH = def(81, 'ash', 'Ash', 'ash', { sound: 'sand', hardness: 0.18, category: 'Nature' });
+export const IRON_GRATE = def(82, 'iron_grate', 'Iron Grate', 'iron_grate', { shape: 'glass', hardness: 0.8 });
+export const CURSED_CLOTH = def(83, 'cursed_cloth', 'Cursed Cloth', 'cursed_cloth', { sound: 'cloth', hardness: 0.2, category: 'Colour' });
+export const MOSS_BRICK = def(84, 'moss_brick', 'Overgrown Bricks', 'moss_brick', { hardness: 0.55 });
 
 export function blockId(key: string): number {
   const id = byKey.get(key);

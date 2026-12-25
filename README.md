@@ -1,4 +1,4 @@
-# Blockhaven
+# HOLLOWSUN
 
 A voxel sandbox game for the Mac, made with TypeScript and Three.js.
 

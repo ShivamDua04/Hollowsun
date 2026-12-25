@@ -1,5 +1,8 @@
 import * as THREE from 'three';
-import { rng } from './noise';
+import { rng } from '../noise';
+import type { Ctx, Element, HeroAnim, HeroApi, HeroMotion, WeaponId } from '../core/contract';
+import { itemGeometry, isFlat } from '../rpg/icons';
+import { itemMaterial } from '../materials';
 
 type Side = 'right' | 'left' | 'top' | 'bottom' | 'front' | 'back';
 type Paint = (ctx: CanvasRenderingContext2D, side: Side, w: number, h: number) => void;
@@ -68,7 +71,7 @@ const paintLeg: Paint = (ctx, side, w, h) => {
 };
 
 /** Blocky character, 1.8 blocks tall, animated from the player's movement. */
-export class Avatar {
+class Avatar {
   readonly root = new THREE.Group();
   readonly hand = new THREE.Group();
   private body = part(0.5, 0.68, 0.26, paintBody, 1, false);
@@ -141,5 +144,63 @@ export class Avatar {
     this.armL.position.z = this.armR.position.z = -crouch * 0.02;
     this.legL.position.z = this.legR.position.z = crouch * 0.2;
     for (const m of this.materials) m.color.setScalar(s.light);
+  }
+}
+
+/** STUB: the old blocky character behind the HeroApi. Owned by the hero agent. */
+export class Hero implements HeroApi {
+  private avatar = new Avatar();
+  readonly root = this.avatar.root;
+  current: HeroAnim | null = null;
+  private left = 0; private length = 1; private hit: (() => void) | null = null;
+  private first = true;
+  private block = new THREE.Mesh(itemGeometry(1), itemMaterial());
+  private sword = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.1, 0.12), new THREE.MeshBasicMaterial({ color: 0xd8d8e0 }));
+  private overlay = new THREE.Scene();
+  private overlayCam = new THREE.PerspectiveCamera(62, 1, 0.01, 10);
+  private view = new THREE.Group();
+
+  constructor(private ctx: Ctx) {
+    ctx.scene.add(this.root);
+    this.block.visible = false;
+    this.sword.position.set(0.5, -0.2, -0.9);
+    this.view.add(this.sword);
+    this.overlay.add(this.view);
+  }
+  play(anim: HeroAnim, o: { speed?: number; onHit?: () => void } = {}) {
+    this.current = anim; this.length = this.left = 0.35 / (o.speed ?? 1); this.hit = o.onHit ?? null;
+    return this.length;
+  }
+  stop() { this.current = null; this.left = 0; }
+  setWeapon(id: WeaponId | null, _e: Element | null) { this.sword.visible = !!id; }
+  setBlock(id: number | null) {
+    this.block.visible = id !== null;
+    if (id !== null) { this.block.geometry = itemGeometry(id); this.block.scale.setScalar(isFlat(id) ? 0.38 : 0.29); this.block.position.set(0.74, -0.58, -1.2); this.block.rotation.set(0.06, 0.6, 0); this.view.add(this.block); }
+  }
+  setAura(_c: number, _i: number) {}
+  setView(first: boolean) { this.first = first; }
+  hand(side: 'L' | 'R', out: THREE.Vector3) {
+    const y = this.root.rotation.y, s = side === 'R' ? 0.4 : -0.4;
+    return out.set(this.root.position.x + Math.cos(y) * s - Math.sin(y) * 0.4, this.root.position.y + 1.2, this.root.position.z - Math.sin(y) * s - Math.cos(y) * 0.4);
+  }
+  blade(base: THREE.Vector3, tip: THREE.Vector3) { this.hand('R', base); tip.copy(base).add(new THREE.Vector3(-Math.sin(this.root.rotation.y), 0.4, -Math.cos(this.root.rotation.y))); }
+  update(dt: number, m: HeroMotion) {
+    if (this.left > 0) {
+      const before = this.left;
+      this.left -= dt;
+      if (before > this.length * 0.6 && this.left <= this.length * 0.6) { this.hit?.(); this.hit = null; }
+      if (this.left <= 0) this.current = null;
+    }
+    const swing = Math.max(0, this.left / this.length);
+    this.avatar.setVisible(!this.first);
+    this.avatar.update(dt, { pos: m.pos, yaw: m.yaw, pitch: m.pitch, stride: m.stride, walk: m.walk, onGround: m.onGround, sneaking: m.sneaking, swimming: m.swimming, flying: m.flying, swing, holding: true, light: Math.max(m.light.r, m.light.g), time: m.time });
+    this.view.rotation.set(-Math.sin(swing * Math.PI) * 0.7, Math.sin(swing * Math.PI) * 0.4, 0);
+  }
+  renderView(r: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera) {
+    if (!this.first) return;
+    this.overlayCam.aspect = camera.aspect; this.overlayCam.updateProjectionMatrix();
+    r.clearDepth();
+    r.render(this.overlay, this.overlayCam);
+    void this.ctx;
   }
 }

@@ -70,3 +70,11 @@ output { font-variant-numeric: tabular-nums; font-size: 13px; }
 #inventory .slot:hover { background: rgba(243, 239, 226, .32); }
 #invbar { justify-self: center; }
 #inventory p { margin: 0; font-size: 13px; font-weight: 500; opacity: .85; text-align: center; }
+
+/* STUB styles for the story HUD */
+#vitals { position: fixed; left: 24px; bottom: 24px; width: 240px; display: none; } [data-screen=play] #vitals { display: grid; gap: 5px; }
+#vitals i { height: 10px; border-radius: 3px; background: #c4002f; width: calc(var(--v, 1) * 100%); } #dread { background: #7a3cff !important; } #stamina { background: #d8d2c0 !important; height: 5px !important; }
+#bossbar { position: fixed; top: 40px; left: 25%; width: 50%; text-align: center; } #bossbar i { display: block; height: 10px; background: #ff2e3c; width: calc(var(--v, 1) * 100%); }
+#banner, #subtitle, #prompt { position: fixed; width: 100%; text-align: center; pointer-events: none; } #banner { top: 32%; font-size: 52px; } #subtitle { bottom: 150px; } #prompt { bottom: 190px; }
+#talk { position: fixed; left: 20%; right: 20%; bottom: 60px; padding: 24px; background: #100c12ee; border-radius: 8px; } #respawn { position: fixed; width: 220px; left: calc(50% - 110px); top: 60%; }
+#numbers b { position: fixed; pointer-events: none; }
