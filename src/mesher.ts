@@ -16,6 +16,8 @@ const H = CH + 2; // one padding layer below and above
 const vol = new Uint8Array(LAYER * H);
 const sky = new Uint8Array(LAYER * H);
 const glow = new Uint8Array(LAYER * H);
+/** Block id that each lit cell got its light from, which gives the light its colour. */
+const source = new Uint8Array(LAYER * H);
 const queue = new Int32Array(LAYER * H * 2);
 const lowestLit = new Int16Array(LAYER);
 
@@ -99,7 +101,7 @@ function gather(chunks: Uint8Array): number {
   return Math.max(0, Math.floor(i / LAYER) - 1); // highest non-air y
 }
 
-function flood(level: Uint8Array, tail: number) {
+function flood(level: Uint8Array, tail: number, from: Uint8Array | null) {
   let head = 0;
   const cap = queue.length;
   while (head !== tail) {
@@ -121,6 +123,7 @@ function flood(level: Uint8Array, tail: number) {
       const nl = l - 1 - B.ABSORB[id];
       if (nl > level[n]) {
         level[n] = nl;
+        if (from) from[n] = from[i];
         queue[tail++] = n;
         if (tail === cap) tail = 0;
       }
@@ -165,18 +168,25 @@ function computeLight(top: number) {
       }
     }
   }
-  flood(sky, tail);
+  flood(sky, tail, null);
 
   tail = 0;
   for (let i = LAYER, end = LAYER * (top + 2); i < end; i++) {
     const e = B.EMIT[vol[i]];
-    if (e) { glow[i] = e; queue[tail++] = i; }
+    if (e) { glow[i] = e; source[i] = vol[i]; queue[tail++] = i; }
   }
-  if (tail) flood(glow, tail);
+  if (tail) flood(glow, tail, source);
 }
 
 // Per-corner scratch values for the current quad
 const qs = [0, 0, 0, 0], qg = [0, 0, 0, 0], qa = [0, 0, 0, 0];
+/** Share of red and blue in the block light, 0..255. The shader derives green as the rest. */
+const qr = [0, 0, 0, 0], qb = [0, 0, 0, 0];
+let sumR = 0, sumB = 0, sumW = 0;
+function addHue(i: number) {
+  const w = glow[i], id = source[i];
+  sumR += w * B.GLOW_R[id]; sumB += w * B.GLOW_B[id]; sumW += w;
+}
 
 /** Smooth light and ambient occlusion for the four corners of a face. */
 function shadeFace(i: number, f: Face) {
@@ -189,24 +199,31 @@ function shadeFace(i: number, f: Face) {
     const oa = B.OCCLUDES[ia], ob = B.OCCLUDES[ib];
     qa[c] = oa && ob ? 0 : 3 - oa - ob - B.OCCLUDES[id];
     let s = s0, g = g0, n = 1;
+    sumR = sumB = sumW = 0;
+    if (g0) addHue(p);
     const ta = !B.OPAQUE[ia], tb = !B.OPAQUE[ib];
-    if (ta) { s += sky[a]; g += glow[a]; n++; }
-    if (tb) { s += sky[b]; g += glow[b]; n++; }
-    if ((ta || tb) && !B.OPAQUE[id]) { s += sky[d]; g += glow[d]; n++; }
+    if (ta) { s += sky[a]; g += glow[a]; n++; if (glow[a]) addHue(a); }
+    if (tb) { s += sky[b]; g += glow[b]; n++; if (glow[b]) addHue(b); }
+    if ((ta || tb) && !B.OPAQUE[id]) { s += sky[d]; g += glow[d]; n++; if (glow[d]) addHue(d); }
     qs[c] = (s / n) * 17;
     qg[c] = (g / n) * 17;
+    qr[c] = sumW ? sumR / sumW : 0; qb[c] = sumW ? sumB / sumW : 0;
   }
 }
 
+/**
+ * `extra` (light.w) is water depth on water, and the blue share of block light on everything else.
+ * `red` (tint.w) is the red share of block light.
+ */
 function vertex(buf: Buf, v: number, x: number, y: number, z: number, tu: number, tv: number, layer: number, flags: number,
-  s: number, g: number, ao: number, extra: number, tint: ArrayLike<number>, ti: number) {
+  s: number, g: number, ao: number, extra: number, tint: ArrayLike<number>, ti: number, red = 0) {
   const k = (buf.quads * 4 + v) * 4;
   buf.position[k] = x; buf.position[k + 1] = y; buf.position[k + 2] = z;
   const n = (flags & 7) * 3;
   buf.normal[k] = NORMALS[n]; buf.normal[k + 1] = NORMALS[n + 1]; buf.normal[k + 2] = NORMALS[n + 2];
   buf.tex[k] = tu; buf.tex[k + 1] = tv; buf.tex[k + 2] = layer; buf.tex[k + 3] = flags;
   buf.light[k] = s; buf.light[k + 1] = g; buf.light[k + 2] = ao; buf.light[k + 3] = extra;
-  buf.tint[k] = tint[ti]; buf.tint[k + 1] = tint[ti + 1]; buf.tint[k + 2] = tint[ti + 2];
+  buf.tint[k] = tint[ti]; buf.tint[k + 1] = tint[ti + 1]; buf.tint[k + 2] = tint[ti + 2]; buf.tint[k + 3] = red;
 }
 
 const WHITE = [255, 255, 255];
@@ -237,6 +254,7 @@ export function buildMesh(chunks: Uint8Array, cx: number, cz: number, gen: World
         switch (block.shape) {
           case 'plant': plant(block, i, x, y, z, ox + x, oz + z); break;
           case 'torch': torch(block, x, y, z); break;
+          case 'thin': thin(block, i, x, y, z); break;
           case 'liquid': liquid(i, x, y, z); break;
           default: cube(block, i, x, y, z);
         }
@@ -269,7 +287,7 @@ function cube(block: B.Block, i: number, x: number, y: number, z: number) {
     if (nid === id && (block.shape === 'glass' || (isLeaf && (fi & 1)))) continue;
     if (buf.quads >= MAX_QUADS) return;
     shadeFace(i, f);
-    if (block.light) qg.fill(255);
+    if (block.light) { qg.fill(255); qr.fill(B.GLOW_R[id]); qb.fill(B.GLOW_B[id]); }
     buf.reserve();
     const layer = block.faces[fi];
     const flags = fi | (isLeaf ? FLAG_LEAF : 0);
@@ -292,7 +310,7 @@ function cube(block: B.Block, i: number, x: number, y: number, z: number) {
           tint = leafTint; ti = 0;
         }
       }
-      vertex(buf, v, px * UNITS, py * UNITS, pz * UNITS, cu * 16, (1 - cv) * 16, layer, flags, qs[c], qg[c], qa[c] * 85, 0, tint, ti);
+      vertex(buf, v, px * UNITS, py * UNITS, pz * UNITS, cu * 16, (1 - cv) * 16, layer, flags, qs[c], qg[c], qa[c] * 85, qb[c], tint, ti, qr[c]);
     }
     buf.quads++;
   }
@@ -312,7 +330,7 @@ function plant(block: B.Block, i: number, x: number, y: number, z: number, wx: n
       const cu = CU[v], cv = CV[v];
       const px = x * UNITS + (cu ? 15 : 1) + jx;
       const pz = z * UNITS + ((q ? 1 - cu : cu) ? 15 : 1) + jz;
-      vertex(cutout, v, px, y * UNITS + cv * height, pz, cu * 16, (1 - cv) * 16, block.faces[0], 2 | FLAG_PLANT, s, g, cv ? 255 : 150, 0, tint, ti);
+      vertex(cutout, v, px, y * UNITS + cv * height, pz, cu * 16, (1 - cv) * 16, block.faces[0], 2 | FLAG_PLANT, s, g, cv ? 255 : 150, B.GLOW_B[source[i]], tint, ti, B.GLOW_R[source[i]]);
     }
     cutout.quads++;
   }
@@ -330,9 +348,28 @@ function torch(block: B.Block, x: number, y: number, z: number) {
       const topFace = fi === 2;
       vertex(cutout, v,
         x * UNITS + 7 + c(0) * 2, y * UNITS + c(1) * 10, z * UNITS + 7 + c(2) * 2,
-        7 + cu * 2, topFace ? 6 + (1 - cv) * 2 : 16 - cv * 10, block.faces[0], fi, 255, 255, 255, 0, WHITE, 0);
+        7 + cu * 2, topFace ? 6 + (1 - cv) * 2 : 16 - cv * 10, block.faces[0], fi, 255, 255, 255, B.GLOW_B[block.id], WHITE, 0, B.GLOW_R[block.id]);
     }
     cutout.quads++;
+  }
+}
+
+/** Small boxes inside one cell. They use the solid material, whose tiles have no holes. */
+function thin(block: B.Block, i: number, x: number, y: number, z: number) {
+  const s = sky[i] * 17, g = glow[i] * 17, red = B.GLOW_R[source[i]], blue = B.GLOW_B[source[i]];
+  for (const b of block.boxes) {
+    if (solid.quads + 6 >= MAX_QUADS) return;
+    const size = [b.to[0] - b.from[0], b.to[1] - b.from[1], b.to[2] - b.from[2]];
+    for (let fi = 0; fi < 6; fi++) {
+      const f = FACES[fi], wide = fi < 2 ? size[2] : size[0], tall = fi === 2 || fi === 3 ? size[2] : size[1];
+      solid.reserve();
+      for (let v = 0; v < 4; v++) {
+        const cu = CU[v], cv = CV[v];
+        const c = (a: number) => b.from[a] + (f.o[a] + f.u[a] * cu + f.v[a] * cv) * size[a];
+        vertex(solid, v, x * UNITS + c(0), y * UNITS + c(1), z * UNITS + c(2), cu * wide, (1 - cv) * tall, b.layer, fi, s, b.lit ? 255 : g, 255, blue, WHITE, 0, red);
+      }
+      solid.quads++;
+    }
   }
 }
 
