@@ -13,7 +13,7 @@ const DAWN = line(4, [
 const DAWN_CHORDS = ['I', 'V', 'I', 'IV', 'I', 'ii', 'V', 'I'] as const;
 
 export const victory: Track = {
-  tempo: 76, meter: 4, tonic: D, trim: 0, space: 'hall', enter: 0, leave: 2.5, resume: 0,
+  tempo: 76, meter: 4, tonic: D, trim: 2, space: 'hall', enter: 0, leave: 2.5, resume: 0,
   band: ['ah', 'oo', 'horn', 'strings', 'koto', 'odaiko', 'taiko', 'boom', 'crash', 'chime', 'sub', 'felt', 'bonsho'],
   write(b) {
     const k = b.n % 8, chord = MAJOR[DAWN_CHORDS[k]], low = chord[0] > 7 ? chord[0] - 12 : chord[0];
@@ -37,7 +37,7 @@ export const victory: Track = {
 const FAREWELL = line(4, [[null, 4], [12, 2], [10, 1], [8, 1], [7, 4], [3, 1.5], [5, 0.5], [3, 2], [2, 8]]);
 
 export const death: Track = {
-  tempo: 50, meter: 4, tonic: D, trim: 0, space: 'hall', enter: 0, leave: 1.5, resume: 0,
+  tempo: 50, meter: 4, tonic: D, trim: 4.5, space: 'hall', enter: 0, leave: 1.5, resume: 0,
   band: ['boom', 'bonsho', 'ah', 'shaku', 'drone', 'wind', 'strings', 'sub', 'koto'],
   write(b) {
     if (b.n === 0) { b.strike('boom', 0, 0.8); b.chord('ah', 0, [0, 7, 13], 5, 0.5, { attack: 0.05, release: 3 }); b.play('strings', 0, 1, 7, 0.4, { release: 3, bend: [0, -200] }); }

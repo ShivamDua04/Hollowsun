@@ -12,7 +12,7 @@ function ripple(b: Bar, chord: readonly number[], volume: number, density: numbe
 }
 
 export const title: Track = {
-  tempo: 66, meter: 4, tonic: D, trim: 0, space: 'open', enter: 1.5, leave: 1.6, resume: 8,
+  tempo: 66, meter: 4, tonic: D, trim: 1.5, space: 'open', enter: 1.5, leave: 1.6, resume: 8,
   band: ['drone', 'wind', 'koto', 'shaku', 'strings', 'oo', 'ah', 'horn', 'bonsho', 'odaiko', 'taiko', 'boom', 'rise', 'sub', 'felt'],
   write(b) {
     const part = Math.floor(b.n / 8), k = b.n % 8, form = part ? 1 + ((part - 1) % 3) : 0, chord = CHORD[THEME_CHORDS[k]];
@@ -69,7 +69,7 @@ function wander(b: Bar, volume: number) {
 }
 
 export const explore: Track = {
-  tempo: 58, meter: 4, tonic: D, trim: 0, space: 'open', enter: 4, leave: 2.2, resume: 4,
+  tempo: 58, meter: 4, tonic: D, trim: 3.5, space: 'open', enter: 4, leave: 2.2, resume: 4,
   band: ['drone', 'wind', 'koto', 'shaku', 'strings', 'sub', 'bonsho', 'heart', 'oo', 'odaiko'],
   write(b) {
     const k = b.n % 16, chord = CHORD[(['i', 'VI', 'iv', 'v'] as const)[Math.floor(k / 4)]];
@@ -88,7 +88,7 @@ export const explore: Track = {
 };
 
 export const night: Track = {
-  tempo: 50, meter: 4, tonic: D, trim: 0, space: 'open', enter: 4, leave: 2.2, resume: 4,
+  tempo: 50, meter: 4, tonic: D, trim: 3, space: 'open', enter: 4, leave: 2.2, resume: 4,
   band: ['drone', 'wind', 'koto', 'shaku', 'strings', 'groan', 'heart', 'bonsho', 'oo', 'sub'],
   write(b) {
     const k = b.n % 16;
@@ -118,7 +118,7 @@ const MAJOR = { ...CHORD, ii: [2, 5, 9] };
 
 export const sanctuary: Track = {
   // The theme in the major, slowed to a lullaby. The one place where the melody comes home.
-  tempo: 74, meter: 3, tonic: F, trim: 0, space: 'stone', enter: 2.5, leave: 2, resume: 16,
+  tempo: 74, meter: 3, tonic: F, trim: 4, space: 'stone', enter: 2.5, leave: 2, resume: 16,
   band: ['felt', 'koto', 'strings', 'oo', 'shaku', 'box', 'sub'],
   write(b) {
     const k = b.n % 16, form = Math.floor(b.n / 16) % 3, chord = MAJOR[HOME_CHORDS[k]], low = chord[0] > 7 ? chord[0] - 12 : chord[0];
@@ -134,7 +134,7 @@ export const sanctuary: Track = {
 };
 
 export const dungeon: Track = {
-  tempo: 52, meter: 4, tonic: C, trim: 0, space: 'stone', enter: 3, leave: 1.8, resume: 4,
+  tempo: 52, meter: 4, tonic: C, trim: 1.5, space: 'stone', enter: 3, leave: 1.8, resume: 4,
   band: ['drone', 'groan', 'box', 'ah', 'oo', 'odaiko', 'biwa', 'strings', 'sub', 'heart', 'bonsho', 'taiko'],
   write(b) {
     const k = b.n % 16;
@@ -153,7 +153,7 @@ export const dungeon: Track = {
 };
 
 export const dialogue: Track = {
-  tempo: 60, meter: 4, tonic: D, trim: 0, space: 'open', enter: 2, leave: 1.6, resume: 4,
+  tempo: 60, meter: 4, tonic: D, trim: 5, space: 'open', enter: 2, leave: 1.6, resume: 4,
   band: ['strings', 'felt', 'oo', 'sub', 'koto'],
   write(b) {
     const k = b.n % 8, chord = CHORD[(['i', 'i', 'VI', 'VI', 'iv', 'iv', 'v', 'v'] as const)[k]];

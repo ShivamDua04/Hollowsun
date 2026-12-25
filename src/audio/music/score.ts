@@ -84,6 +84,8 @@ export interface Track {
   /** Trim in decibels, measured so that moods sit at the right loudness next to each other. */
   trim: number;
   space: Space;
+  /** Fights also get louder as `heat` rises, not only denser. */
+  battle?: boolean;
   /** Everything it plays. Rendered before the track starts. */
   band: InstrumentId[];
   /** Seconds to fade in when it takes over, and out when it leaves. */

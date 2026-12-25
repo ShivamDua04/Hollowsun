@@ -21,6 +21,7 @@ class Deck implements Player {
   /** The bars written most recently, to find beats in. */
   private recent: { start: number; beat: number; beats: number }[] = [];
   private rnd = random(Math.floor(Math.random() * 2 ** 31));
+  private heat = -1;
   /** When a closed deck has gone silent. */
   ends = Infinity;
 
@@ -37,6 +38,10 @@ class Deck implements Player {
 
   write(until: number, heat: number) {
     const now = this.mixer.ctx.currentTime;
+    if (this.track.battle && this.ends === Infinity && Math.abs(heat - this.heat) > 0.01) {
+      this.heat = heat;
+      for (const g of [this.out.gain, this.wet.gain]) g.setTargetAtTime(db(this.track.trim - 4.5 + 6.5 * heat), Math.max(now, this.recent[0]?.start ?? this.next), 0.5);
+    }
     // After a stall longer than the look-ahead, carry on from here instead of cramming in what was missed.
     if (this.next < now) this.next = now + 0.05;
     while (this.next < until && this.next < this.ends) {
