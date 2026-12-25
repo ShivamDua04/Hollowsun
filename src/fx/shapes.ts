@@ -156,7 +156,7 @@ export const bolts = (c: Clock) => new Batch(c, {
       float s = mix(iP.y, iP.z, uv.x), e = 0.012;
       vec3 p = point(s), n = point(min(1.0, s + e)), m = point(max(0.0, s - e));
       vec3 side = normalize(cross(n - m, cameraPosition - p) + 1e-5);
-      float dist = distance(cameraPosition, p), w = max(iP.x, dist * 0.0022);
+      float dist = distance(cameraPosition, p), w = max(min(iP.x, dist * 0.011), dist * 0.0022); // capped on screen, so a bolt beside the camera stays a line
       w *= mix(1.0, 0.3, smoothstep(0.25, 0.9, t));
       if (iQ.w >= 0.0) w *= 1.0 - s * 0.85;
       vV = uv.y * 2.0 - 1.0; vS = s; vThin = iQ.w >= 0.0 ? 0.6 : 1.0;
@@ -296,8 +296,8 @@ export const glows = (c: Clock) => new Batch(c, {
         float w = abs(fract((a / 6.2832 + 0.5) * n * 2.0) - 0.5) * 2.0, reach = len * ease(vT * 4.0);
         float hollow = smoothstep(0.0, 1.0, (vT - 0.15) * 1.5), spike = step(w, 1.0 - r / max(reach, 0.01)) * step(hollow * reach, r);
         float isInk = step(0.55, h11(s * 1.7 + vC.w * 300.0)) * vQ.z;
-        float centre = smoothstep(0.2, 0.1, r) * (1.0 - smoothstep(0.1, 0.35, vT));
-        return vec4(mix(mix(vC.rgb, white, 0.6) * 1.9, vec3(0.0), isInk) * spike * b + white * 2.0 * centre * b, max(spike, centre));
+        float centre = smoothstep(0.24, 0.0, r) * (1.0 - smoothstep(0.1, 0.35, vT));
+        return vec4(mix(mix(vC.rgb, white, 0.6) * 1.9, vec3(0.0), isInk) * spike * b + white * 2.0 * centre * b, max(spike, centre * 0.4) * smoothstep(0.0, max(vQ.w, 0.001), vT));
       }
       if (k < 3.5) {
         float n = n2(vec2(a * 5.0, vC.w * 80.0)), at = 0.86;

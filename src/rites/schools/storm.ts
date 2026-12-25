@@ -141,7 +141,7 @@ export const thunderstep: Rite = {
     k.sfx('thunder', end, { volume: 0.6 });
     fx.ring(end, { color: k.color, radius: 4, seconds: 0.4 }); fx.light(end, { color: k.color, intensity: 1, radius: 6, seconds: 0.4 });
     if (hit.length) ctx.hitstop(0.08);
-    for (const a of hit) { const m = middle(a); fx.impact(m, { color: k.color, size: 1.8, ink: 0.6 }); fx.lightning(m.clone().add(vec(rand(-1, 1), 7, rand(-1, 1))), m, { color: k.color, width: 0.07 }); fx.play(crackle(k, () => middle(a), a.radius + 0.4, 0.8)); }
+    for (const a of hit) { const m = middle(a); fx.impact(m, { color: k.color, size: 1.3, ink: 0.6 }); fx.lightning(m.clone().add(vec(rand(-1, 1), 7, rand(-1, 1))), m, { color: k.color, width: 0.07 }); fx.play(crackle(k, () => middle(a), a.radius + 0.4, 0.8)); }
     fx.play(crackle(k, () => k.chest(), 0.9, 0.5));
   },
 };
