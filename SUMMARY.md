@@ -60,6 +60,16 @@ Craft a **hearth** and wherever you put it is home: rest, wake there after death
 
 The world is cursed, though. While you are at home, the dead may **raid** it. How often depends on where you built and how: walls, a roof, light and stone keep them away. Win and you get a chest. Lose and the fire goes out, and they take one stack.
 
+## People, Heralds and red nights
+- **Survivors** move into your home once it can hold them: Hesk the smith (cheaper forging), Sabi the cook (meals that buff you), Pell the herbalist (stronger flasks), Noa the scout (marks places on the map), Kit (stories with hints) and Daro the carpenter (repairs what raiders break). Each has an errand. Lose a raid and they get hurt or run.
+- **Heralds** wait on the road to each Sovereign: Ukon, Tetsubin, Suzu, Ensō and the Borrowed. Each teaches, in a smaller form, the trick of the Sovereign who comes next.
+- **Eclipse nights** come after the first Sovereign falls. The sun's corpse turns red, the dead come stronger with crowned elites, and a guarded cache holds Eclipse Glass and a rare reward.
+- **Bosses do not stand still for button mashers.** After a full string of four cuts a Sovereign flares and bursts. Dodge out and it is open; keep clicking and your cuts glance off.
+
+## After the ending
+- **New Game+**: walk it again with everything you own, against a harder world.
+- **The Long Night**: every Sovereign back to back, flasks capped, with best times kept for each difficulty.
+
 ## How to play
 
 | Key | Action |
