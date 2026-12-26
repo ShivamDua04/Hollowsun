@@ -68,7 +68,7 @@ export const COURTS: Record<CourtId, Court> = {
     shard: [
       ['', 'The shard is hot enough to hurt. You hold on to it.'],
       ['Goroth', 'Is it warm? Where they are?'],
-      ['Goroth', 'There was a winter. The children\'s hands went blue. I had the only fire for forty miles, so I made it bigger.'],
+      ['Goroth', 'The sun went, and the winter stayed. The children\'s hands went blue. I had the only fire for forty miles, so I made it bigger.'],
       ['Goroth', 'And they were warm. For one whole night every one of them was warm. I went from door to door, and I checked.'],
       ['Goroth', 'In the morning there were no doors.'],
       { ask: ['Goroth', 'Little one. Would you put your hand here, on the iron? It is only that nobody has stood close for such a long time.'], options: [
@@ -128,7 +128,7 @@ export const COURT_IDS = Object.keys(COURTS) as CourtId[];
 /** Said after the shard goes back, by how many have. */
 export const COUNTED: Record<number, { title: string; subtitle: string; say: readonly Say[] }> = {
   1: { title: 'The first shard', subtitle: 'The sky remembers a little', say: [['Vey', 'One. Look up. See it crack? That is us. We did that.']] },
-  2: { title: 'The second shard', subtitle: 'Shadows, for the first time since spring', say: [['Vey', 'Two. I can taste colours again. You must be so proud of me. Of us. I said us.']] },
+  2: { title: 'The second shard', subtitle: 'Shadows, for the first time in ninety-nine days', say: [['Vey', 'Two. I can taste colours again. You must be so proud of me. Of us. I said us.']] },
   3: { title: 'The third shard', subtitle: 'The dark takes a step back', say: [['Vey', 'Three. You are getting easier to wear.'], ['Vey', 'Walk with. Easier to walk with.']] },
   4: { title: 'The fourth shard', subtitle: 'Somewhere, a bird tries a note', say: [['Vey', 'Four. Do you ever think about what we will do afterwards? I do. I think about it all the time.']] },
   5: { title: 'The fifth shard', subtitle: 'Go home', say: [['Vey', 'Five.'], ['Vey', 'Can we walk back slowly? Just this once?']] },
