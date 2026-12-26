@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Ctx, Line, PanelId, Screen, UiApi, UiHooks } from '../core/contract';
+import type { Rpg } from '../rpg/rpg';
 import type { Story } from '../story/story';
 import { brushWord } from './brush';
 import { Dialogue, type SceneOptions } from './dialogue';
@@ -86,6 +87,7 @@ export class UI implements UiApi {
     const n = (this.ctx.story as Story).deaths;
     $('deadword').replaceChildren(brushWord('You were already', 62, { color: '#f1e8d6' }), brushWord('dead.', 128, { color: '#e3122c', dry: 0.5 }));
     $('deadline').textContent = LAST_WORDS[n % LAST_WORDS.length];
+    $('deadgrave').textContent = this.ctx.mode === 'story' ? (this.ctx.rpg as Rpg).graveNote() : '';
     $('deadtip').textContent = (this.ctx.story as Story).lastWords();
     $('respawn').focus({ preventScroll: true });
   }

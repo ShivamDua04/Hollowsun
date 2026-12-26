@@ -95,6 +95,7 @@ export class Endings {
     ui.banner({ title, subtitle, kind: 'victory', seconds: 6 });
     ui.banner({ title: 'Hollowsun', subtitle: 'Thank you for staying up', kind: 'chapter', seconds: 6 });
     if (which === 'dawn') { ctx.hero.play('rise', { speed: 0.6 }); ui.whisper('Iori', 'Oh, for goodness\' sake. You cannot even do this on time.', 6); ui.whisper('Iori', 'It never ate the last piece, did it? The part with you in. I think it put you back.', 7); }
+    ui.notice({ kind: 'New Game+', title: 'Walk it again', text: 'Whenever you like, from the pause menu. You keep your level, gear and home. The Sovereigns come back stronger.', seconds: 9 });
     this.resume();
     ctx.save();
   }

@@ -12,16 +12,17 @@ try {
   const THREE = await load('three');
   const { Rpg } = await load('/src/rpg/rpg.ts');
   const { createEvents } = await load('/src/core/events.ts');
+  const { Stakes } = await load('/src/core/stakes.ts');
   const { validateData } = await load('/src/rpg/validate.ts');
   const { hasArt } = await load('/src/rpg/art/paint.ts');
   const E = await load('/src/rpg/economy.ts'), D = await load('/src/rpg/drops.ts');
 
   /** A context where every presentation call does nothing. Loot goes straight into the bag. */
   const silent = () => new Proxy({}, { get: (_t, k) => (k === 'then' ? undefined : () => 0) });
-  function world(mode = 'story') {
+  function world(mode = 'story', difficulty = 'normal') {
     const events = createEvents(), toasts = [];
     const ctx = {
-      mode, events, scene: new THREE.Scene(), time: 0, flags: new Set(), interactables: new Map(), settings: { distance: 12 },
+      mode, events, stakes: new Stakes({ difficulty }), scene: new THREE.Scene(), time: 0, flags: new Set(), interactables: new Map(), settings: { distance: 12 },
       player: { pos: new THREE.Vector3(0, 60, 0), vel: new THREE.Vector3(), yaw: 0, airJumps: 1, onGround: true },
       world: { loaded: () => [], isSolid: () => false, gen: { structures: { markersIn: () => [] } } },
       actors: { list: [], hostiles: () => [], damageArea: () => [], kinds: () => [], spawn: () => null },
@@ -160,9 +161,9 @@ try {
     rpg.addXp(2000); const p = rpg.skillPoints;
     check('levels give points', rpg.level > 5 && p === rpg.level - 1, `level ${rpg.level}`);
     check('tree order', !rpg.learnSkill('blade-opening') && rpg.learnSkill('blade-edge') && rpg.learnSkill('blade-opening') && rpg.skillPoints === p - 3);
-    rpg.ash = 501; w.events.emit('playerDeath', {});
-    check('death drops half the ash', rpg.ash === 251);
-    rpg.ctx.combat.dead = false; rpg.update(0.016); check('and it can be taken back', rpg.ash === 501);
+    rpg.ash = 501; rpg.give('hollow-iron', 7); w.events.emit('playerDeath', {});
+    check('death leaves all ash and materials in a grave', rpg.ash === 0 && rpg.count('hollow-iron') === 0 && rpg.count('ember-flask') === 3 && rpg.graves.length === 1);
+    rpg.ctx.combat.dead = false; rpg.update(0.016); check('and it can be taken back', rpg.ash === 501 && rpg.count('hollow-iron') === 7 && !rpg.graves.length);
     w.events.emit('sovereignSlain', { id: 'kagerou' }); w.events.emit('sovereignSlain', { id: 'kagerou' });
     check('sovereign rewards once', rpg.count('thousandcuts') === 1 && rpg.count('sun-shard') === 1 && rpg.count('cracked-mask') === 1);
     rpg.enchant(0, 'keen'); rpg.slots[0].level = 4; rpg.slots[9 + 20] = { id: 'item-from-the-future', count: 2 }; rpg.update(1);

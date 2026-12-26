@@ -6,7 +6,7 @@ import { blockId } from '../blocks';
 import { CHARM_BY_ID, type Condition } from './charms';
 import { FLASK } from './consumables';
 import { DUNGEON_BOSSES, FOES, Luck, SOVEREIGN_DROPS, foeAsh, foeXp, hasFinds, newCharm, rollBlock, rollChest, rollFoe, type ChestType, type Drop } from './drops';
-import { BASE_FLASKS, DEATH_TOLL, DUPLICATE_ASH, MAX_LEVEL, MAX_WEAPON_LEVEL, SOVEREIGN_REWARD, UPGRADE_DISCOUNT, enchantAsh, enchantReagents, ashScale, enchantSlots, salvageAsh, tierScale, upgradeAsh, upgradeNeeds, weaponPower, xpForLevel } from './economy';
+import { DUPLICATE_ASH, FORGE_CAP, MAX_LEVEL, SOVEREIGN_REWARD, forgeCap, UPGRADE_DISCOUNT, enchantAsh, enchantReagents, ashScale, enchantSlots, salvageAsh, tierScale, upgradeAsh, upgradeNeeds, weaponPower, xpForLevel } from './economy';
 import { ENCHANTS, ENCHANT_BY_ID } from './enchants';
 import { GarbEffects } from './garb-effects';
 import { FIRST_GARB, GARBS, isGarb, REMNANTS } from './garbs';
@@ -25,7 +25,8 @@ import { SKILLS, SKILL_BY_ID } from './skills';
 import { computeStats, newStats, type Buff, type StatSource } from './stats';
 import { Glow } from './world/glow';
 import { Pickups, type SavedPickup } from './world/pickups';
-import { PlacedProps, Remains, type SavedRemains } from './world/places';
+import { Graves, type Grave, type SavedGrave } from './world/graves';
+import { PlacedProps } from './world/places';
 
 type Slot = ItemStack | null;
 /** Fields may be missing in saves from older versions, and unknown in saves from newer ones. */
@@ -34,14 +35,16 @@ interface Saved {
   slots: Slot[]; charms: Slot[]; garb: GarbId; garbs: GarbId[]; selected: number;
   level: number; xp: number; ash: number; bonusPoints: number; ranks: Record<string, number>;
   forged: number; crafted: string[]; slain: SovereignId[]; seen: ItemId[]; home: [number, number, number] | null;
-  misses: Record<string, number>; placed: string[]; ground: SavedPickup[]; remains: SavedRemains | null;
+  misses: Record<string, number>; placed: string[]; ground: SavedPickup[]; graves: SavedGrave[];
+  /** The single ash pile of saves from before graves held materials. Read, never written. */
+  remains?: { at: [number, number, number]; ash: number } | null;
   procs: { wickReady?: boolean };
   homestead: SavedHomestead;
   /** Items this version does not know, kept so a newer one can hand them back. */
   unknown: ItemStack[];
 }
 
-const STORY_START: [ItemId, number][] = [['gravebrand', 1], ['gravepick', 1], [FLASK, BASE_FLASKS], [blockItem(blockId('dark_planks')), 24], [blockItem(blockId('soul_lantern')), 6]];
+const STORY_START: [ItemId, number][] = [['gravebrand', 1], ['gravepick', 1], [FLASK, 1], [blockItem(blockId('dark_planks')), 24], [blockItem(blockId('soul_lantern')), 6]];
 const STORY_BAG: [ItemId, number][] = [['headstone-chip', 1], ['homeward-candle', 1]];
 const BUILDER_BLOCKS = ['blackstone_bricks', 'dark_planks', 'roof_tile', 'paper_screen', 'soul_lantern', 'crimson_log', 'gilded_brick'];
 const BUILDER_BAG: ItemId[] = ['twinfangs', 'widowpike', 'mournweight', 'lastharvest', 'thousandcuts', 'stormpiercer', 'furnacemaul', 'choirglass', 'nullcrown', 'sixthmouth', FLASK, 'cinder-pot', 'frost-bell'];
@@ -70,8 +73,9 @@ export class Rpg implements RpgHost, StatSource {
   private forged = 0;
   /** Seconds left in which a flask will be drunk once the hands are free. */
   private thirst = 0;
-  /** A Sovereign takes no ash. Losing to one costs only pride. */
+  /** Losing to a Sovereign leaves the grave at the arena's gate rather than in the ring. */
   private duelling = false;
+  private gate: THREE.Vector3 | null = null;
   private crafted = new Set<string>();
   private fallen = new Set<SovereignId>();
   /** Charms, garbs and weapons ever held, so chests keep offering new ones even after old ones are sold. */
@@ -86,8 +90,11 @@ export class Rpg implements RpgHost, StatSource {
   private glow = new Glow();
   private pickups: Pickups;
   private props: PlacedProps;
-  private remains: Remains;
+  private graveyard: Graves;
+  /** Last dry ground stood on, where a grave goes if the player died in water or fell out of the world. */
   private safe = new THREE.Vector3();
+  /** What the last death cost for good, for the death screen. */
+  private lost: Grave[] = [];
   private clock = 0;
   private free: boolean;
 
@@ -109,7 +116,7 @@ export class Rpg implements RpgHost, StatSource {
       spend: (id) => this.free || this.take(id), drop: (id, at) => this.pickups.item(id, 1, at, { force: 0.45, wait: 0.25 }), changed: () => this.refresh(),
       spoils: (type, tier, at) => this.openChest(type, tier, at),
     });
-    this.remains = new Remains(ctx, (ash, at) => this.reclaim(ash, at));
+    this.graveyard = new Graves(ctx, (g) => this.reclaim(g));
     ctx.scene.add(this.glow.mesh);
     this.outfit();
     this.listen();
@@ -125,7 +132,7 @@ export class Rpg implements RpgHost, StatSource {
       BUILDER_BLOCKS.forEach((k, i) => put(i + 2, blockItem(blockId(k)), 99));
       BUILDER_BAG.forEach((id, i) => put(HOTBAR + i, id, ITEMS.get(id)!.stack));
     } else {
-      STORY_START.forEach(([id, n], i) => put(i, id, n));
+      STORY_START.forEach(([id, n], i) => put(i, id, id === FLASK ? this.ctx.stakes.rules.flasks : n));
       STORY_BAG.forEach(([id, n], i) => put(HOTBAR + i, id, n));
     }
   }
@@ -142,9 +149,9 @@ export class Rpg implements RpgHost, StatSource {
     events.on('sovereignSlain', (e) => this.sovereignFell(e.id));
     events.on('dungeonCleared', (e) => this.dungeonCleared(e.site.id, e.site.tier));
     events.on('playerDeath', () => this.died());
-    events.on('sovereignEngaged', () => { this.duelling = true; });
+    events.on('sovereignEngaged', (e) => { this.duelling = true; this.gate = e.gate?.clone() ?? null; });
     events.on('sovereignSlain', () => { this.duelling = false; });
-    events.on('respawn', () => { this.duelling = false; this.fillFlasks(); });
+    events.on('respawn', () => { this.duelling = false; this.lost = []; this.fillFlasks(); });
     // Pushing a Sovereign into its next form earns a mouthful back.
     events.on('sovereignPhase', () => { const f = this.slots.find((s) => s?.id === FLASK); if (f && f.count < this.flaskMax) { f.count++; this.ctx.ui.toast('One flask fills again.'); this.ctx.audio.sfx('heal', { volume: 0.5 }); } });
   }
@@ -154,7 +161,10 @@ export class Rpg implements RpgHost, StatSource {
   get slots() { return this.bag.slots; }
   get held(): Slot { return this.slots[this.selected]; }
   get heldDef(): ItemDef | null { const h = this.held; return h ? ITEMS.get(h.id) ?? null : null; }
-  get flaskMax() { return BASE_FLASKS + this.mods.flasks; }
+  get flaskMax() { return this.ctx.stakes.rules.flasks + this.mods.flasks; }
+  get graves() { return this.graveyard.list; }
+  /** Highest + the forge can reach. Each New Game+ walk adds one, up to +12. */
+  get forgeCap() { return forgeCap(this.ctx.stakes.cycle); }
   get flaskPower() { return Math.max(0.1, 1 + this.mods.flaskHeal); }
   get slain() { return this.fallen.size; }
 
@@ -343,7 +353,7 @@ export class Rpg implements RpgHost, StatSource {
   /** Work Maren has done before is half price and needs only iron. */
   upgradeCost(slot: number): { ash: number; needs: { id: ItemId; count: number }[] } {
     const w = this.weaponAt(slot), level = w?.s.level ?? 0;
-    if (!w || this.free || level >= MAX_WEAPON_LEVEL) return { ash: 0, needs: [] };
+    if (!w || this.free || level >= this.forgeCap) return { ash: 0, needs: [] };
     if (level < this.forged) return { ash: Math.round(upgradeAsh(level) * UPGRADE_DISCOUNT), needs: upgradeNeeds(level).slice(0, 1) };
     return { ash: upgradeAsh(level), needs: upgradeNeeds(level) };
   }
@@ -356,7 +366,7 @@ export class Rpg implements RpgHost, StatSource {
     const w = this.weaponAt(slot);
     if (!w) return false;
     const level = w.s.level ?? 0, cost = this.upgradeCost(slot);
-    if (level >= MAX_WEAPON_LEVEL) { this.refuse('There is nothing left in it to wake.'); return false; }
+    if (level >= this.forgeCap) { this.refuse(this.forgeCap < FORGE_CAP ? 'There is nothing left in it to wake. Not on this walk.' : 'There is nothing left in it to wake.'); return false; }
     if (!this.free && (this.ash < cost.ash || !this.canPay(cost.needs))) { this.refuse(this.missing(cost.ash, cost.needs)); return false; }
     this.ash -= cost.ash;
     this.pay(cost.needs);
@@ -364,7 +374,7 @@ export class Rpg implements RpgHost, StatSource {
     this.forged = Math.max(this.forged, level + 1);
     this.ctx.audio.sfx('craft', { pitch: 1 + level * 0.03 });
     this.ctx.events.emit('forged', { stack: w.s });
-    if (level + 1 === 5 || level + 1 === MAX_WEAPON_LEVEL) { this.ctx.audio.sfx('levelUp'); this.ctx.ui.toast(level + 1 === 5 ? 'The blade opens. It can hold one more enchantment.' : `${w.d.name} has nothing left to prove.`); }
+    if (level + 1 === 5 || level + 1 === this.forgeCap) { this.ctx.audio.sfx('levelUp'); this.ctx.ui.toast(level + 1 === 5 ? 'The blade opens. It can hold one more enchantment.' : `${w.d.name} has nothing left to prove.`); }
     this.refresh();
     return true;
   }
@@ -442,11 +452,11 @@ export class Rpg implements RpgHost, StatSource {
     const own = actor as Actor & { stats?: { xp?: number; ash?: number }; tier?: number }, tier = own.tier ?? 1;
     if (actor.kind in SOVEREIGN_REWARD || own.stats?.xp === 0) return;
     const known = actor.kind in FOES, xp = known ? foeXp(actor.kind, tier) : (own.stats?.xp ?? 5) * tierScale(tier), ash = known ? foeAsh(actor.kind, tier) : (own.stats?.ash ?? 2) * ashScale(tier);
-    const at = actor.pos.clone().setY(actor.pos.y + actor.height * 0.6), boss = DUNGEON_BOSSES.has(actor.kind);
-    this.pickups.ash(Math.round(ash * (1 + this.mods.ash)), at);
-    this.throwOut(rollFoe(actor.kind, tier, this.mods.luck, this.luck), at, boss ? 1.7 : 1);
+    const at = actor.pos.clone().setY(actor.pos.y + actor.height * 0.6), boss = DUNGEON_BOSSES.has(actor.kind), pay = this.ctx.stakes.rewards;
+    this.pickups.ash(Math.round(ash * pay * (1 + this.mods.ash)), at);
+    this.throwOut(rollFoe(actor.kind, tier, this.luckBonus, this.luck), at, boss ? 1.7 : 1);
     if (boss) this.charmOrAsh(tier >= 3 ? ['rare', 'cursed'] : ['common', 'rare'], at);
-    this.addXp(Math.round(xp));
+    this.addXp(Math.round(xp * pay));
   }
 
   /** A free slot, even in a full bag: the last stack of blocks or materials is laid on the ground instead. */
@@ -474,14 +484,14 @@ export class Rpg implements RpgHost, StatSource {
     if (this.free) return;
     const placed = this.placed.delete(`${x},${y},${z}`);
     const bonus = this.mods.luck, at = new THREE.Vector3(x + 0.5, y + 0.5, z + 0.5);
-    for (const d of rollBlock(id, placed, bonus, this.luck)) this.pickups.item(d.id, d.count, at, { force: 0.45, wait: 0.25 });
+    for (const d of rollBlock(id, placed, bonus + this.ctx.stakes.luck, this.luck)) this.pickups.item(d.id, d.count, at, { force: 0.45, wait: 0.25 });
   }
 
   private openChest(type: ChestType, tier: number, at: THREE.Vector3) {
-    const r = rollChest(type, tier, this.mods.luck, this.hasSeen, this.luck);
-    this.pickups.ash(Math.round(r.ash * (1 + this.mods.ash)) + (r.duplicate ? DUPLICATE_ASH[r.duplicate] : 0), at);
+    const r = rollChest(type, tier, this.luckBonus, this.hasSeen, this.luck), pay = this.ctx.stakes.rewards;
+    this.pickups.ash(Math.round(r.ash * pay * (1 + this.mods.ash)) + (r.duplicate ? DUPLICATE_ASH[r.duplicate] : 0), at);
     this.throwOut(r.drops, at, 1.35);
-    this.addXp(Math.round((type === 'common' ? 15 : 35) * tierScale(tier)));
+    this.addXp(Math.round((type === 'common' ? 15 : 35) * tierScale(tier) * pay));
   }
 
   private sovereignFell(id: SovereignId) {
@@ -490,17 +500,19 @@ export class Rpg implements RpgHost, StatSource {
     const { ctx } = this, weapon = SOVEREIGN_WEAPON[id], relic = SOVEREIGN_RELIC[id], remnant = REMNANTS[id], reward = SOVEREIGN_REWARD[id];
     const boss = ctx.actors.list.find((a) => a.kind === id), at = (boss?.pos ?? ctx.player.pos).clone();
     at.y += 1.6;
-    // The weapon arrives close to what you already carry, so it is a choice and not a chore.
-    const stack: ItemStack = { id: weapon, count: 1, level: Math.max(0, this.forged - 1) };
-    this.slots[this.clearSlot()] = stack;
-    ctx.events.emit('itemGained', { id: weapon, count: 1 });
+    // The weapon arrives close to what you already carry, so it is a choice and not a chore. A later walk pays its worth instead.
+    if (this.owns(weapon)) this.pickups.ash(Math.round(DUPLICATE_ASH.sovereign * this.ctx.stakes.rewards), at);
+    else {
+      this.slots[this.clearSlot()] = { id: weapon, count: 1, level: Math.max(0, this.forged - 1) };
+      ctx.events.emit('itemGained', { id: weapon, count: 1 });
+    }
     this.give('sun-shard');
     if (relic) this.give(relic);
     if (remnant) this.give(remnant.id);
     this.throwOut(SOVEREIGN_DROPS[id], at, 2);
-    this.pickups.ash(reward.ash, at);
+    this.pickups.ash(Math.round(reward.ash * this.ctx.stakes.rewards), at);
     this.bonusPoints += 2;
-    this.addXp(reward.xp);
+    this.addXp(Math.round(reward.xp * this.ctx.stakes.rewards));
     ctx.ui.toast(`${SOVEREIGNS[id].name} is gone. 2 skill points.`);
     this.refresh();
   }
@@ -510,30 +522,54 @@ export class Rpg implements RpgHost, StatSource {
     if (ctx.flags.has(key)) return;
     ctx.flags.add(key);
     this.bonusPoints++;
-    this.pickups.ash(Math.round(90 * ashScale(tier)), ctx.player.pos.clone().setY(ctx.player.pos.y + 2.5));
+    this.pickups.ash(Math.round(90 * ashScale(tier) * ctx.stakes.rewards), ctx.player.pos.clone().setY(ctx.player.pos.y + 2.5));
     this.pickups.item('sun-splinter', 1, ctx.player.pos.clone().setY(ctx.player.pos.y + 2.5), { force: 1.4 });
     if (!this.garbs.has('penitent-plate')) this.pickups.item('penitent-plate', 1, ctx.player.pos.clone().setY(ctx.player.pos.y + 2.5), { force: 1.6 });
-    this.addXp(Math.round(120 * tierScale(tier)));
+    this.addXp(Math.round(120 * tierScale(tier) * ctx.stakes.rewards));
     ctx.ui.toast('Dungeon cleared. 1 skill point.');
   }
 
   // --- Death and rest -------------------------------------------------------
 
+  /** Every bit of ash and every material stays where you fell. Weapons, garbs, charms, keys, flasks, supplies and blocks stay with you. */
   private died() {
     if (this.free) return;
-    const lost = this.duelling ? 0 : Math.floor(this.ash * DEATH_TOLL);
     this.thirst = 0;
     this.buffs.clear();
-    if (lost > 0) { this.ash -= lost; this.remains.leave(this.safe, lost); }
+    const items: ItemStack[] = [], { slots } = this;
+    for (let i = 0; i < SLOTS; i++) { const s = slots[i]; if (s && ITEMS.get(s.id)?.kind === 'material') { items.push(s); slots[i] = null; } }
+    const ash = this.ash;
+    this.ash = 0;
+    this.lost = this.graveyard.leave(this.duelling && this.gate ? this.gate : this.safe, ash, items, this.ctx.stakes.rules.graves);
     this.refresh();
   }
-  private reclaim(ash: number, at: THREE.Vector3) {
-    const { ctx } = this;
-    this.ash += ash;
+  private reclaim(g: Grave) {
+    const { ctx } = this, at = g.pos, n = g.items.reduce((k, s) => k + s.count, 0);
+    this.ash += g.ash;
+    for (const s of g.items) this.give(s.id, s.count, true);
     ctx.audio.sfx('loot', { pitch: 0.7 }); ctx.audio.sfx('coin');
     ctx.fx.ring(at, { color: 0xff2036, radius: 4, seconds: 0.5 });
     ctx.fx.burst(at.clone().setY(at.y + 1), { color: 0xff5a3a, count: 40, speed: 5, seconds: 0.8 });
-    ctx.ui.toast(`You take back ${ash} ash.`);
+    ctx.ui.toast(`You take back ${worth(g.ash, n)}.`);
+  }
+  /** For the death screen: where your things are, what was lost, and what the next death would cost. */
+  graveNote(): string {
+    const list = this.graves, keep = this.ctx.stakes.rules.graves, last = list.at(-1), out: string[] = [];
+    for (const g of this.lost) out.push(`The grave you never reached is gone for good: ${worth(g.ash, g.items.reduce((k, s) => k + s.count, 0))}.`);
+    if (!last) return out.join(' ') || 'You carried nothing worth leaving behind.';
+    out.push(`Your ${worth(last.ash, last.items.reduce((k, s) => k + s.count, 0))} lie where you fell, in a red flame on your compass and map.`);
+    out.push(list.length >= keep ? (list.length > 1 ? 'Die again before you reach one and the older grave is lost for good.' : 'Die again before you reach it and it is lost for good.') : `It waits for you. Die ${keep - list.length + 1 === 2 ? 'twice' : `${keep - list.length + 1} times`} more before you reach it and it is lost.`);
+    return out.join(' ');
+  }
+  /** Luck on every drop: the player's own, and what a later walk adds. */
+  private get luckBonus() { return this.mods.luck + this.ctx.stakes.luck; }
+
+  /** New Game+. Sovereigns can fall and pay again, and graves still out in the world come home. */
+  newCycle() {
+    this.fallen.clear();
+    for (const g of this.graveyard.empty()) { this.ash += g.ash; for (const s of g.items) this.give(s.id, s.count, true); }
+    this.lost = [];
+    this.refresh();
   }
 
   private lanternFound(m: Marker) {
@@ -578,7 +614,7 @@ export class Rpg implements RpgHost, StatSource {
 
   update(dt: number) {
     const { player } = this.ctx;
-    if (player.onGround) this.safe.copy(player.pos);
+    if (player.onGround && !player.inWater) this.safe.copy(player.pos);
     if (this.thirst > 0) { this.thirst -= dt; if (!this.ctx.combat.busy) this.quickFlask(); }
     let changed = false;
     for (const [id, b] of this.buffs) if ((b.left -= dt) <= 0) { this.buffs.delete(id); changed = true; }
@@ -592,7 +628,7 @@ export class Rpg implements RpgHost, StatSource {
     this.pickups.update(dt, this.glow);
     this.props.update(dt, this.glow);
     this.homestead.update(dt, this.glow);
-    this.remains.update(this.glow);
+    this.graveyard.update(this.glow);
     this.glow.end();
     this.procs.observe();
   }
@@ -604,7 +640,7 @@ export class Rpg implements RpgHost, StatSource {
       version: 1, slots: this.slots, charms: this.charms, garb: this.garb, garbs: [...this.garbs], selected: this.selected,
       level: this.level, xp: this.xp, ash: this.ash + this.pickups.pendingAsh, bonusPoints: this.bonusPoints, ranks: Object.fromEntries(this.ranks),
       forged: this.forged, crafted: [...this.crafted], slain: [...this.fallen], seen: [...this.seen], home: this.home ? [this.home.x, this.home.y, this.home.z] : null,
-      misses: this.luck.misses, placed: [...this.placed], ground: this.pickups.serialize(), remains: this.remains.serialize(),
+      misses: this.luck.misses, placed: [...this.placed], ground: this.pickups.serialize(), graves: this.graveyard.serialize(),
       procs: this.procs.serialize(), unknown: this.unknown, homestead: this.homestead.serialize(),
     };
   }
@@ -615,7 +651,7 @@ export class Rpg implements RpgHost, StatSource {
     const arrive = (s: Slot | undefined): Slot => {
       if (!s) return null;
       if (!ITEMS.has(s.id)) { this.unknown.push(s); return null; }
-      const level = clampInt(s.level, 0, MAX_WEAPON_LEVEL), enchants = s.enchants?.filter((e) => ENCHANT_BY_ID.has(e.id)).map((e) => ({ id: e.id, level: clampInt(e.level, 1, ENCHANT_BY_ID.get(e.id)!.maxLevel) }));
+      const level = clampInt(s.level, 0, FORGE_CAP), enchants = s.enchants?.filter((e) => ENCHANT_BY_ID.has(e.id)).map((e) => ({ id: e.id, level: clampInt(e.level, 1, ENCHANT_BY_ID.get(e.id)!.maxLevel) }));
       const out: ItemStack = { id: s.id, count: clampInt(s.count, s.id === FLASK ? 0 : 1, 9999) };
       if (level) out.level = level;
       if (enchants?.length) out.enchants = enchants;
@@ -628,7 +664,7 @@ export class Rpg implements RpgHost, StatSource {
     this.garb = d.garb && this.garbs.has(d.garb) ? d.garb : FIRST_GARB;
     this.selected = clampInt(d.selected, 0, HOTBAR - 1);
     this.level = clampInt(d.level, 1, MAX_LEVEL); this.xp = clampInt(d.xp, 0, 1e9); this.ash = clampInt(d.ash, 0, 1e9);
-    this.bonusPoints = clampInt(d.bonusPoints, 0, 1000); this.forged = clampInt(d.forged, 0, MAX_WEAPON_LEVEL);
+    this.bonusPoints = clampInt(d.bonusPoints, 0, 1000); this.forged = clampInt(d.forged, 0, FORGE_CAP);
     this.crafted = new Set(d.crafted); this.fallen = new Set(d.slain); this.seen = new Set(d.seen); this.placed = new Set(d.placed);
     this.home = d.home ? new THREE.Vector3(...d.home) : null;
     this.luck.misses = d.misses ?? {};
@@ -638,7 +674,9 @@ export class Rpg implements RpgHost, StatSource {
     this.buffs.clear();
     this.procs.restore(d.procs);
     this.pickups.restore((d.ground ?? []).filter((g) => ITEMS.has(g.id)));
-    this.remains.restore(d.remains);
+    const graves = (d.graves ?? []).map((g) => ({ at: g.at, ash: clampInt(g.ash, 0, 1e9), items: g.items.map(arrive).filter((s): s is ItemStack => !!s) }));
+    if (d.remains) graves.push({ at: d.remains.at, ash: clampInt(d.remains.ash, 0, 1e9), items: [] });
+    this.graveyard.restore(graves);
     this.homestead.restore(d.homestead, arrive);
     // Items unknown when this was saved may be known now.
     for (const s of d.unknown ?? []) {
@@ -651,4 +689,5 @@ export class Rpg implements RpgHost, StatSource {
   }
 }
 
+const worth = (ash: number, items: number) => [ash ? `${ash} ash` : '', items ? `${items} material${items === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ') || 'nothing';
 const clampInt = (v: number | undefined, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(Number.isFinite(v) ? v! : lo)));

@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "node tools/smoke.mjs && node tools/lessons.mjs && node tools/home.mjs && node tools/reactions.mjs && node tools/garb.mjs && node tools/feel.mjs && node tools/raids.mjs && node tools/chain.mjs"
+    "test": "node tools/smoke.mjs && node tools/lessons.mjs && node tools/home.mjs && node tools/reactions.mjs && node tools/garb.mjs && node tools/feel.mjs && node tools/raids.mjs && node tools/chain.mjs && node tools/stakes.mjs"
   },
   "dependencies": {
     "three": "^0.188.0"

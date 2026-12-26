@@ -1,5 +1,6 @@
 // Plays the opening the way a beginner would: does only what the screen says, a quarter of a second late.
 // Checks that every lesson can be finished, that none can be skipped by accident, and that Maren's preparation and losing to a Sovereign work.
+// Losing to a Sovereign costs a short walk: the grave is left at the gate, and you wake a little farther back.
 import { open } from './harness.mjs';
 let failed = 0;
 const check = (name, ok, detail = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}  ${detail}`); if (!ok) failed++; };
@@ -52,17 +53,22 @@ try {
   const strong = await g.js(async () => { const c = game.ctx, s = c.story; c.events.emit('shrineRest', { id: 'test' }); await step(2.5); await click(); await step(1); const a = s.trackedQuest?.detail; c.rpg.addXp(500); c.rpg.ash = 900; c.rpg.give('hollow-iron', 9); const slot = c.rpg.slots.findIndex((x) => x?.id === 'gravebrand'); c.rpg.upgradeWeapon(slot); await step(1.5); return [a, s.trackedQuest?.id, s.trackedQuest?.detail]; });
   check('it ends at Kagerou', /level \d\/4/.test(strong[0]) && strong[1] === 'hunt:kagerou', JSON.stringify(strong));
   const ks = await g.js(() => { const s = game.ctx.world.gen.structures.major.find((s) => s.id === 'arena-kagerou'); return [s.x, s.z, s.y]; });
-  await g.goto(ks[0], ks[1] + 29, ks[2] + 1);
+  await g.goto(ks[0], ks[1] + 46, ks[2] + 1);
   const lost = await g.js(async ([x, z, y]) => {
-    const c = game.ctx, E = game.extras.find((e) => 'challenge' in e); await step(1.5); const from = c.player.pos.clone();
+    const c = game.ctx, E = game.extras.find((e) => 'challenge' in e); await step(1.5);
+    for (let d = 44; d >= 29; d -= 3) { c.player.pos.set(x + 0.5, c.world.topSolid(Math.floor(x), Math.floor(z + d)) + 1, z + d + 0.5); await step(0.2); }
+    const from = c.player.pos.clone();
     c.player.pos.set(x + 0.5, y + 0.3, z + 14); await step(9); if (!E.duel?.boss.fighting) return ['no fight', E.duel?.state];
     c.combat.hp = 40; const f0 = c.rpg.count('ember-flask'); c.combat.attack(true); c.combat.attack(false); game.key('KeyZ'); await step(1.5); const drank = c.rpg.count('ember-flask') < f0;
     const ash = c.rpg.ash; c.combat.defence.mercy = 0; c.combat.defence.dodgeFor = 9; for (let i = 0; i < 40 && !c.combat.dead; i++) { c.combat.actor.takeDamage({ amount: 400, element: 'steel', source: E.duel.boss, kind: 'melee', parryable: false }); await step(0.2); }
-    c.ui.show('dead'); const tip = document.querySelector('#deadtip').textContent; game.respawn(); await step(0.5);
-    return { drank, tip, sameAsh: c.rpg.ash === ash, flasks: c.rpg.count('ember-flask'), away: +c.player.pos.distanceTo(from).toFixed(1), fromArena: Math.round(Math.hypot(c.player.pos.x - x, c.player.pos.z - z)) };
+    c.ui.show('dead'); const tip = document.querySelector('#deadtip').textContent, note = document.querySelector('#deadgrave').textContent; game.respawn(); await step(0.5);
+    const grave = c.rpg.graves.at(-1), left = grave?.ash, carried = c.rpg.ash, wake = c.player.pos.clone();
+    for (let i = 0; i < 40 && c.rpg.graves.length; i++) { const t = c.rpg.graves.at(-1).pos, p = c.player.pos; p.x += Math.sign(t.x - p.x) * Math.min(1, Math.abs(t.x - p.x)); p.z += Math.sign(t.z - p.z) * Math.min(1, Math.abs(t.z - p.z)); p.y = c.world.topSolid(Math.floor(p.x), Math.floor(p.z)) + 1; await step(0.1); }
+    return { drank, tip, note, had: ash, left, carried, walk: grave ? Math.round(wake.distanceTo(grave.pos)) : -1, sameAsh: c.rpg.ash === ash, flasks: c.rpg.count('ember-flask'), away: +wake.distanceTo(from).toFixed(1), fromArena: Math.round(Math.hypot(wake.x - x, wake.z - z)) };
   }, ks);
   check('Z heals in the middle of a swing', lost.drank === true);
-  check('losing to a Sovereign is a quick, free retry', lost.sameAsh && lost.flasks === 3 && lost.fromArena < 40 && lost.tip.length > 20, JSON.stringify(lost));
+  check('losing to a Sovereign leaves your ash at the gate, a short walk from where you wake', lost.had > 0 && lost.left === lost.had && lost.carried === 0 && lost.walk >= 8 && lost.walk < 30 && lost.fromArena < 60 && /red flame/.test(lost.note), JSON.stringify(lost));
+  check('walking back in takes it all back, with full flasks', lost.sameAsh && lost.flasks === 3 && lost.tip.length > 20, JSON.stringify(lost));
 } catch (e) { check('run completed', false, String(e.stack ?? e).slice(0, 600)); }
 check('no console errors', g.errors.length === 0, [...new Set(g.errors)].slice(0, 3).join('\n'));
 await g.close();
