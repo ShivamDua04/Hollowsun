@@ -2,8 +2,12 @@ import { pluck, toBuffer } from '../dsp';
 import type { Lab } from '../lab';
 import type { Mix } from '../voices';
 
+/** Which slider a sound answers to. `ui` is menus and voices: it skips the silence of the nuke and never pans with the world. */
+export type Bus = 'world' | 'ui' | 'ambience';
+
 export interface Recipe extends Mix {
   seconds: number;
+  bus: Bus;
   /** Different renders, picked at random so repeats never sound copied. */
   takes: number;
   /** Loudest 100 ms, in LUFS. This is the whole sfx mix: compare the numbers, not the synthesis. */
@@ -14,7 +18,7 @@ export interface Recipe extends Mix {
   make(l: Lab, take: number): void;
 }
 
-const USUAL = { wet: 0.12, reach: 1, cap: 4, gap: 0.03, spread: 0.05, takes: 3, stereo: false };
+const USUAL = { wet: 0.12, reach: 1, cap: 4, gap: 0.03, spread: 0.05, takes: 3, stereo: false, bus: 'world' as Bus };
 export const recipe = (r: Pick<Recipe, 'seconds' | 'level' | 'make'> & Partial<Recipe>): Recipe => ({ ...USUAL, ...r });
 
 /** Partials of a struck metal bar, and of a big bell (hum, prime, tierce, quint, nominal and up). */

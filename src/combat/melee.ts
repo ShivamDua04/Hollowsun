@@ -197,7 +197,7 @@ export class Melee {
     this.cancel();
     this.swing = this.make('charge', set.heavy, set);
     ctx.hero.play('heavyCharge');
-    ctx.audio.sfx('charge', { pitch: set.pitch });
+    ctx.audio.sfx('heavyCharge', { pitch: set.pitch });
     // The feet plant: from here the cut has the body.
     if (!set.commit.dodge) ctx.fx.smoke(p.pos, { color: 0x4a4048, count: 4, size: 0.45, seconds: 0.35, rise: 0.2 });
   }
@@ -249,7 +249,7 @@ export class Melee {
   private onBeat() {
     const { ctx } = this, at = ctx.hero.hand('R', _a);
     ctx.fx.burst(at, { color: 0xfff4dc, count: 5, speed: 2.5, size: 0.05, seconds: 0.18 });
-    ctx.audio.sfx('ready', { volume: 0.16, pitch: 2.1 + this.step * 0.08 });
+    ctx.audio.sfx('lightTick', { pitch: 1 + this.step * 0.06 });
   }
 
   /** Weapon speed matters, but class timings already carry most of the difference. */
@@ -303,7 +303,7 @@ export class Melee {
     if (ctx.hero.current === null) ctx.hero.play('heavyCharge');
     ctx.cam.punch(-42 * s.power * dt); // slowly closes in while the charge builds
     if (before < 1 && s.power >= 1) {
-      ctx.audio.sfx('ready', { pitch: s.set.pitch });
+      ctx.audio.sfx('heavyFull', { pitch: s.set.pitch });
       const at = ctx.hero.hand('R', _a);
       ctx.fx.burst(at, { color: ELEMENT_COLOR.cleave, count: 18, speed: 5, size: 0.08, seconds: 0.35 });
       ctx.fx.light(at, { color: ELEMENT_COLOR.cleave, intensity: 3, radius: 5, seconds: 0.25 });
@@ -386,6 +386,7 @@ export class Melee {
       shown = true;
       _b.set(a.pos.x, a.pos.y + a.height + 0.5, a.pos.z);
       ctx.ui.damage(_b, 0, { text: counter ? 'COUNTER' : blow === 'dazed' ? 'DAZED' : 'HOBBLED', crit: counter });
+      ctx.audio.sfx(blow === 'dazed' ? 'daze' : 'hobble', { at: a.pos });
       if (counter) {
         ctx.hitstop(0.08); ctx.slowmo(0.3, 0.32); ctx.post.flash(0xfff4dc, 0.22, 0.2);
         ctx.audio.sfx('parry', { at: a.pos, pitch: 0.7 });
@@ -417,7 +418,7 @@ export class Melee {
         const at = _a.set(a.pos.x, a.pos.y + a.height * 0.6, a.pos.z);
         ctx.fx.burst(at, { color: ELEMENT_COLOR.blood, count: 30, speed: 7, size: 0.1, seconds: 0.5, gravity: 14 });
         ctx.fx.slash(at, s.dir, { color: ELEMENT_COLOR.blood, size: 2.2, roll: 1.2, seconds: 0.2 });
-        ctx.audio.sfx('blood', { at, volume: 0.6 });
+        ctx.audio.sfx('bleedTear', { at, volume: 0.75 });
         a.takeDamage({ amount, element: 'blood', source: combat.actor, kind: 'dot', crit: true, point: at.clone() });
       });
     }

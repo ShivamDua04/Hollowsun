@@ -10,9 +10,10 @@ import { paintEclipse, paintTitle } from './logo';
 type Page = 'main' | 'settings' | 'controls' | 'new' | 'again';
 const HEAD: Record<Page, string> = { main: 'Paused', settings: 'Settings', controls: 'Controls', new: 'Dig a new grave', again: 'Walk it again' };
 
-const SLIDERS: [label: string, key: 'distance' | 'fov' | 'sensitivity' | 'volume' | 'music', min: number, max: number, show: (v: number) => string][] = [
+const SLIDERS: [label: string, key: 'distance' | 'fov' | 'sensitivity' | 'volume' | 'music' | 'effects' | 'ambience', min: number, max: number, show: (v: number) => string][] = [
   ['View distance', 'distance', 4, 16, (v) => `${v * 16} m`], ['Field of view', 'fov', 60, 100, (v) => `${v}°`], ['Look speed', 'sensitivity', 10, 150, (v) => `${v}%`],
-  ['Sound', 'volume', 0, 100, (v) => (v ? `${v}%` : 'Off')], ['Music', 'music', 0, 100, (v) => (v ? `${v}%` : 'Off')],
+  ['Master', 'volume', 0, 100, (v) => (v ? `${v}%` : 'Off')], ['Music', 'music', 0, 100, (v) => (v ? `${v}%` : 'Off')],
+  ['Effects', 'effects', 0, 100, (v) => (v ? `${v}%` : 'Off')], ['Ambience', 'ambience', 0, 100, (v) => (v ? `${v}%` : 'Off')],
 ];
 /** The first is the one a new player is most likely to look for. */
 const SWITCHES: [label: string, key: 'fancy' | 'autoJump' | 'bobbing' | 'hints', hint: string][] = [

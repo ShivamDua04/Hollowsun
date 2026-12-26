@@ -74,10 +74,10 @@ export const CREATURES = {
     },
   }),
   whisper: recipe({
-    seconds: 2.1, takes: 6, level: -19, stereo: true, wet: 0.3, cap: 2, gap: 0.2, spread: 0.04, duck: [0.72, 1.1], make(l) { syllables(l, 5 + Math.floor(l.rnd() * 3)); },
+    bus: 'ui', seconds: 2.1, takes: 6, level: -19, stereo: true, wet: 0.3, cap: 2, gap: 0.2, spread: 0.04, duck: [0.72, 1.1], make(l) { syllables(l, 5 + Math.floor(l.rnd() * 3)); },
   }),
   talk: recipe({
-    seconds: 0.1, takes: 8, level: -23, wet: 0.05, cap: 2, gap: 0.045, spread: 0.06, make(l, take) {
+    bus: 'ui', seconds: 0.1, takes: 8, level: -23, wet: 0.05, duck: [0.7, 0.5], cap: 2, gap: 0.045, spread: 0.06, make(l, take) {
       const v: Vowel[] = ['a', 'o', 'e', 'a', 'u', 'o', 'i', 'e'];
       l.throat(0, 0.085, { pitch: [[0, l.range(196, 225)], [0.08, l.range(185, 215)]], volume: [[0, 0], [0.012, 0.8], [0.045, 0.5], [0.082, 0]], from: v[take], into: v[(take + 3) % 8], breath: 0.15 });
     },

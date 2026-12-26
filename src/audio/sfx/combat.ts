@@ -3,7 +3,7 @@ import type { Lab } from '../lab';
 import { BAR, BELL, recipe, type Recipe } from './recipe';
 
 /** The tearing, meaty part of a blow. `size` 1 is a sword cut, 2 a hammer. */
-function impact(l: Lab, size: number) {
+export function impact(l: Lab, size: number) {
   const crush = l.drive(3 + size), body = l.filter('lowpass', [[0, 5200], [0.07 * size, 700]], 0.8, crush);
   l.snap(0, 0.9, 2200, 0.007);
   l.noise(0, 0.12 * size, [[0, 0], [0.002, 0.9], [0.09 * size, 0]], body, 'pink');
@@ -14,7 +14,7 @@ function impact(l: Lab, size: number) {
   l.thump(0, 165 / size ** 0.4, 46 / size ** 0.35, 0.13 * size, 0.85);
 }
 
-const blade = (l: Lab, t: number, base: number, ring: number, volume: number) =>
+export const blade = (l: Lab, t: number, base: number, ring: number, volume: number) =>
   l.strike(t, l.around(base, 0.04), [1, 1.507, 2.13, 2.76, 3.62, 4.41], ring, volume, l.out, 0.35);
 
 export const COMBAT = {
@@ -66,24 +66,32 @@ export const COMBAT = {
     },
   }),
   parry: recipe({
-    seconds: 2.1, takes: 3, level: -7.5, stereo: true, wet: 0.42, reach: 2, cap: 2, spread: 0.012, duck: [0.22, 0.32], make(l) {
-      // The clash: every frequency at once for three thousandths of a second.
-      l.snap(0, 1.5, 900, 0.006); l.snap(0.0015, 1.3, 5000, 0.018);
-      const hot = l.drive(2.4), left = l.pan(-0.45), right = l.pan(0.45);
-      // Two blades, each with its own crowd of partials, sliding along each other.
+    seconds: 2.6, takes: 3, level: -7, stereo: true, wet: 0.45, reach: 2, cap: 2, spread: 0.012, duck: [0.18, 0.4], make(l) {
+      // Steel finding steel: a hair of scrape, then every frequency at once for three thousandths of a second.
+      l.air(0, 0.014, [[0, 3000], [0.012, 9000]], 1.2, [[0, 0.4], [0.012, 1]]);
+      l.snap(0.006, 1.6, 900, 0.006); l.snap(0.0075, 1.4, 5000, 0.02);
+      const hot = l.drive(2.4), left = l.pan(-0.5), right = l.pan(0.5);
+      // Two blades, each with its own crowd of partials, sliding along each other and apart.
       for (let i = 0; i < 9; i++) {
-        const f = 1500 * 1.29 ** i * l.range(0.96, 1.04), len = 0.75 / (1 + i * 0.3);
-        l.osc(0, len + 0.03, [[0, f * 1.025], [0.03, f]], [[0, 0.34 / (1 + i * 0.22)], [len, 0]], i % 2 ? left : right);
+        const f = 1500 * 1.29 ** i * l.range(0.96, 1.04), len = 0.8 / (1 + i * 0.3);
+        l.osc(0.006, len + 0.03, [[0, f * 1.03], [0.04, f]], [[0, 0.34 / (1 + i * 0.22)], [len, 0]], i % 2 ? left : right);
       }
-      l.strike(0, 587, [1, 2.02, 2.76, 4.07], 0.16, 0.55, hot, 0.25);
-      // The ring you chase: a clean high D and A that beat slowly against themselves.
-      for (const [f, v, len, p] of [[2349.3, 0.46, 1.9, -0.6], [2356, 0.4, 1.7, 0.6], [3520, 0.32, 1.4, 0.3], [3531, 0.26, 1.2, -0.3], [4698.6, 0.18, 1, 0], [7040, 0.09, 0.6, 0]]) {
-        l.osc(0.002, len + 0.05, f, [[0, 0], [0.003, v], [0.09, v * 0.72], [len, 0]], l.pan(p));
+      l.strike(0.006, 587, [1, 2.02, 2.76, 4.07], 0.18, 0.55, hot, 0.25);
+      // Weight under it: the blow you did not take, falling away.
+      l.osc(0.006, 0.45, [[0, 120], [0.4, 36]], [[0, 0], [0.004, 0.75], [0.42, 0]], l.drive(2.2));
+      // The ring you chase: a clean high D and A that beat slowly against themselves and drift apart in the stereo.
+      for (const [f, v, len, p] of [[2349.3, 0.46, 2.3, -0.7], [2355.5, 0.4, 2.1, 0.7], [3520, 0.32, 1.7, 0.4], [3530, 0.26, 1.5, -0.4], [4698.6, 0.18, 1.1, 0], [7040, 0.09, 0.6, 0]]) {
+        l.osc(0.008, len + 0.05, f, [[0, 0], [0.003, v], [0.1, v * 0.72], [len, 0]], l.pan(p));
       }
-      // Sparks, then the ground answering.
-      l.scatter(0.01, 0.35, 16, 1.8, (t) => l.snap(t, l.range(0.08, 0.34), 6500, l.range(0.004, 0.016), l.pan(l.range(-0.9, 0.9))));
-      l.thump(0, 190, 48, 0.24, 0.8, l.drive(1.5));
-      l.air(0.01, 0.4, [[0, 6000], [0.36, 900]], 0.7, [[0, 0.42], [0.34, 0]]);
+      // A bell an octave down to hold the ring up, and a koto harmonic like a held breath let out.
+      l.strike(0.01, 1174.7, [1, 2.76, 5.4], 1.6, 0.08, l.pan(0.15), 1.2);
+      l.air(0.05, 0.6, [[0, 1100], [0.3, 1250], [0.58, 1000]], 5, [[0, 0], [0.08, 0.3], [0.58, 0]], l.out, 'pink');
+      // Sparks, a shimmer that moves across you, then the ground answering.
+      l.scatter(0.012, 0.4, 18, 1.8, (t) => l.snap(t, l.range(0.08, 0.34), 6500, l.range(0.004, 0.016), l.pan(l.range(-0.9, 0.9))));
+      const sweep = l.pan(0); sweep.pan.setValueAtTime(-0.8, l.origin + 0.01); sweep.pan.linearRampToValueAtTime(0.8, l.origin + 1.2);
+      l.air(0.01, 1.3, [[0, 9000], [1.2, 5500]], 2.5, [[0, 0], [0.02, 0.22], [1.25, 0]], sweep);
+      l.thump(0.006, 190, 48, 0.26, 0.8, l.drive(1.5));
+      l.air(0.016, 0.42, [[0, 6000], [0.38, 900]], 0.7, [[0, 0.42], [0.36, 0]]);
     },
   }),
   dash: recipe({
