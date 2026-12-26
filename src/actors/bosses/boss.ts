@@ -8,6 +8,17 @@ import { Rig, type Build, type Pose } from './kit/rig';
 import { Runner, over, smooth, type Script } from './kit/script';
 import { Skin } from './kit/skin';
 
+/** Cuts in one run before a Sovereign answers: a full light string. Dodge after it and the answer misses. */
+const PRESS_LIMIT = 4;
+/** A pause this long between cuts ends the run. A dodge or a step back is enough. */
+const PRESS_GAP = 1.4;
+/** How long the answer glows before it bursts: long enough to read and dodge. */
+const ANSWER_WARN = 0.42;
+/** What a cut past a full string still does, until the player steps out of the run. */
+const GLANCE = 0.3;
+/** Share of a light cut's stagger a Sovereign feels. */
+const LIGHT_POISE = 0.4;
+
 export interface Move {
   id: string; run: () => Script;
   /** Distance to the player at which it makes sense, in blocks. */
@@ -81,6 +92,14 @@ export abstract class Boss extends Enemy {
   private chained = false;
   private ascending = false;
   private glintAt = -9;
+  /** Cuts taken in one unbroken run, and when the last landed. A player who never stops swinging gets answered. */
+  private pressure = 0;
+  /** The same run, not cleared by the answer: only stepping out of it ends it. */
+  private run = 0;
+  private pressedAt = -9;
+  private answerAt = -9;
+  private answering = false;
+  private ulting = false;
   private off: () => void;
 
   /** Where the face is during the last scene, in body heights. */
@@ -98,7 +117,9 @@ export abstract class Boss extends Enemy {
     this.root.add(this.body);
     this.stage.add(this.aura.mesh, this.threads.mesh);
     ctx.scene.add(this.stage);
-    this.off = ctx.events.on('parry', (e) => { if (e.attacker === this) this.onParried(); });
+    const parried = ctx.events.on('parry', (e) => { if (e.attacker === this) { this.onParried(); this.pressure = this.run = 0; } });
+    const blocked = ctx.events.on('blocked', (e) => { if (e.attacker === this) this.pressure = this.run = 0; });
+    this.off = () => { parried(); blocked(); };
   }
 
   // --- For subclasses -----------------------------------------------------
@@ -153,6 +174,10 @@ export abstract class Boss extends Enemy {
     // Dazed, everything it does comes a little late.
     const dazed = this.hasStatus('dazed');
     if (this.track > 0) this.faceTowards(this.target.pos, this.track * (this.hasStatus('blind') ? 0.2 : 1) * (dazed ? 0.5 : 1), dt);
+    // A dodge ends the run: the player is reading the fight, not leaning on the button.
+    if (this.ctx.combat.dodging) this.pressure = this.run = 0;
+    // Mid-move too: a Sovereign drops what it was doing to answer someone who will not stop cutting.
+    if (this.fighting && this.main.busy && this.pressed && this.staggered <= 0 && !this.ascending && !this.ulting && !this.answering) { this.interrupt(); this.main.run(this.answer()); }
     if (this.fighting && !this.main.busy) this.main.run(this.nextTurn());
     this.main.tick(dazed ? dt * 0.55 : dt);
     if (!this.main.busy && !this.fighting) this.halt(dt);
@@ -164,13 +189,15 @@ export abstract class Boss extends Enemy {
     const wild = this.hp < this.maxHp * 0.12 ? 0.6 : 1;
     const rules = this.ctx.stakes.rules;
     // On Hard it sometimes goes straight from one attack into the next, with no opening between.
+    if (this.pressed) { yield* this.answer(); return; }
     if (!this.chained && Math.random() < rules.chain) this.chained = true;
     else { this.chained = false; yield* this.prowl((this.pauses[this.phase - 1] ?? 0.6) * rules.recovery * wild * (0.8 + Math.random() * 0.4)); }
     if (this.phase === this.phases && (this.ultAt < 0 ? this.hp < this.maxHp * (this.gates[this.phases - 2] * 0.8) : this.fightTime - this.ultAt > rules.ultimateEvery)) {
       this.ultAt = this.fightTime;
       this.steady = true;
       this.say(this.lines.ultimate, 3);
-      yield* this.ultimate();
+      this.ulting = true;
+      try { yield* this.ultimate(); } finally { this.ulting = false; }
       this.steady = false;
       return;
     }
@@ -193,6 +220,43 @@ export abstract class Boss extends Enemy {
     let r = Math.random() * fit.reduce((a, m) => a + (m.weight ?? 1), 0);
     for (const m of fit) if ((r -= m.weight ?? 1) <= 0) return m;
     return fit[0] ?? null;
+  }
+
+  /** Counts the cuts of one unbroken run. Several blades of one swing count once. */
+  private pressedBy() {
+    const t = this.ctx.time;
+    if (t - this.pressedAt < 0.12) return;
+    if (t - this.pressedAt > PRESS_GAP) this.pressure = this.run = 0;
+    this.pressedAt = t; this.run++;
+    if (this.staggered <= 0 && !this.ascending && !this.ulting) this.pressure++;
+  }
+  /** Too many cuts in a row: it stops caring about them and answers. */
+  private get pressed() { return this.pressure >= PRESS_LIMIT && this.ctx.time - this.pressedAt < PRESS_GAP && this.ctx.time - this.answerAt > 1.2; }
+
+  /** The answer to a player who will not stop swinging: a short flare, then a burst around the body that only a dodge escapes. Afterwards it is open for a moment, so stepping out and back in pays. */
+  private *answer(): Script {
+    this.pressure = 0; this.answerAt = this.ctx.time; this.answering = true;
+    try {
+    this.steady = true; this.track = 0;
+    const { ctx } = this, at = this.feet(), reach = Math.max(3.8, this.radius + 3);
+    this.rig.pose(this.staggerPose, 0.12);
+    this.glint(false, this.centre());
+    this.warnCircle(at, reach, ANSWER_WARN);
+    yield ANSWER_WARN;
+    this.rig.pose({}, 0.08);
+    ctx.audio.sfx('hitHeavy', { at: this.pos }); ctx.cam.shake(0.45);
+    ctx.fx.ring(v3(at.x, at.y + 0.15, at.z), { color: this.color, radius: reach, seconds: 0.3, width: 1.2 });
+    ctx.fx.burst(this.centre(), { color: this.color, count: 36, speed: 10, size: 0.14, seconds: 0.5 });
+    const caught = this.ctx.combat.hp;
+    this.blast(this.centre(), reach, 3.2, { push: 10, lift: 3, poise: 60 });
+    this.steady = false;
+    // Caught by it, the next attack follows with no opening. Dodged, it stands open.
+    if (this.ctx.combat.hp < caught) {
+      this.chained = true;
+      if (!ctx.flags.has('tip:answer')) { ctx.flags.add('tip:answer'); ctx.ui.toast('Four cuts, then step out. It answers anyone who keeps swinging.'); }
+    } else yield 0.55;
+    this.track = 5;
+    } finally { this.answering = false; }
   }
 
   /** Health at which the next phase begins. */
@@ -234,6 +298,7 @@ export abstract class Boss extends Enemy {
     const side = Math.random() < 0.5 ? -1 : 1, d = v3();
     for (let t = 0; t < seconds || (this.distTo(this.target) > this.range + 7 && t < seconds + 1.4);) {
       const dt = yield; t += dt;
+      if (this.pressed) return;
       const gap = this.distTo(this.target), k = THREE.MathUtils.clamp((gap - this.range) / 2, -0.8, 1), fast = gap > this.range + 5 ? 1.9 : 1;
       this.dirTo(this.target, d);
       this.walk(d.x * k - d.z * side * 0.45, d.z * k + d.x * side * 0.45, this.stats.speed * fast, dt);
@@ -249,9 +314,15 @@ export abstract class Boss extends Enemy {
     if (!this.fighting || this.immune || this.ascending) return 0;
     const open = this.staggered > 0 ? 1.25 : 1, mark = this.hasStatus('marked') ? 1.3 : 1;
     let amount = d.amount * this.soak(d) * open;
+    // Cuts past a full string, without ever stepping out, glance off.
+    const mine = d.kind === 'melee' && d.source === this.ctx.combat.actor;
+    if (mine && this.run >= PRESS_LIMIT && this.staggered <= 0) { amount *= GLANCE; this.ctx.fx.burst(this.centre(), { color: 0x9a948a, count: 5, speed: 3, size: 0.07, seconds: 0.2 }); }
     // A single huge hit may not skip a phase.
     if (this.phase < this.phases) amount = Math.min(amount, Math.max(1, (this.hp - this.gate) / mark));
-    const dealt = super.takeDamage({ ...d, amount, poise: this.steady ? 0 : d.poise });
+    // Light cuts barely shake a Sovereign. It breaks to parries, heavy cuts, rites and reactions: to reading it, not to clicking.
+    const poise = this.steady ? 0 : d.kind === 'melee' && !d.heavy ? (d.poise ?? 10) * LIGHT_POISE : d.poise;
+    const dealt = super.takeDamage({ ...d, amount, poise });
+    if (dealt > 0 && d.kind === 'melee' && d.source === this.ctx.combat.actor) this.pressedBy();
     if (this.alive && this.phase < this.phases && this.hp <= this.gate + 1) { this.interrupt(); this.staggered = 0; }
     return dealt;
   }

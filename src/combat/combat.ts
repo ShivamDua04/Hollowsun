@@ -66,6 +66,7 @@ export class Combat implements CombatApi {
   set lockOn(a: Actor | null) { this.lock.target = a; }
   get inCombat() { return this.calm > 0; }
   get protectedByScene() { return this.ctx.cam.inCinematic || this.melee.execution.active; }
+  get dodging() { return this.defence.dodging; }
   get invulnerable() { return this.ctx.mode === 'builder' || this.dead || this.defence.safe || this.protectedByScene; }
   get helpless() { return this.afflictions.helpless; }
   /** The player is free to start something new. */
