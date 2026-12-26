@@ -110,6 +110,18 @@ const DAWN: Mood = {
   petal: [0.95, 0.7, 0.72], petals: 0.5, embers: 0, ash: 0, snow: 0, souls: 0.4, wind: [0.7, 0, 0.3], sun: 1,
 };
 
+/** An eclipse night: the corona bleeds, the sky goes black and red, and the land burns at the edges. Blended over the night. */
+export const BLOOD: Mood = {
+  ...NIGHT,
+  zenith: [0.003, 0, 0.001], horizon: [0.15, 0.004, 0.008], glow: [0.62, 0.012, 0.014],
+  ambient: [0.13, 0.045, 0.065], key: [2.0, 0.2, 0.17],
+  limb: [18, 1.4, 1.0], corona: [7, 0.16, 0.12], reach: 1.8,
+  smoke: [0.006, 0.0004, 0.001], smokeLit: [0.85, 0.03, 0.03], cover: 0.55, rush: 1.6,
+  veil: [0, 0, 0], stars: 0,
+  mist: [0.07, 0.006, 0.011], mistiness: 0.95, rim: [2.3, 0.2, 0.18],
+  petal: [0.9, 0.04, 0.05], petals: 0.5, embers: 0.8, ash: 0.8, souls: 0, wind: [2.4, 0.4, 1.2], bleed: 0.35,
+};
+
 const KEYS = Object.keys(DUSK) as (keyof Mood)[];
 
 /** out = a + (b - a) * t for every value. `out` may be `a`. */

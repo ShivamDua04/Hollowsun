@@ -3,6 +3,7 @@ import type { Ctx, Site } from '../../core/contract';
 import type { Story } from '../../story/story';
 import { button, el } from '../dom';
 import { siteIcon } from '../icons';
+import { pins } from '../../world/pins';
 import { roman } from './items';
 
 const PX = 64, STEP = 5, SPAN = PX * STEP; // one tile is 64 pixels of 5 blocks each
@@ -146,6 +147,7 @@ export class MapPanel {
     }
     const home = this.ctx.rpg.homestead.hearth;
     if (home) put(el('button', { class: 'site hearth', html: siteIcon('hearth'), attr: { type: 'button', 'aria-label': 'Your hearth' }, on: { click: () => this.home() } }, el('span', {}, 'Your hearth')), home.x, home.z);
+    for (const n of pins()) put(el('div', { class: `site ${n.kind}`, html: siteIcon(n.kind), attr: { title: n.name } }, el('span', {}, n.name)), n.x, n.z);
     for (const g of this.ctx.rpg.graves) put(el('div', { class: 'site grave', html: siteIcon('grave'), attr: { title: 'Your grave' } }, el('span', {}, 'Your grave')), g.pos.x, g.pos.z);
     if (q) put(el('div', { class: 'goal', html: siteIcon('quest') }), q.x, q.z);
     const me = el('div', { class: 'me', html: siteIcon('player') });

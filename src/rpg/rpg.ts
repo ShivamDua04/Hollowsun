@@ -64,6 +64,8 @@ export class Rpg implements RpgHost, StatSource {
   readonly homestead: Homestead;
   selected = 0; level = 1; xp = 0; ash = 0;
   home: THREE.Vector3 | null = null;
+  /** Share of the ash a forge upgrade costs. A smith living at the hearth lowers it. */
+  forgeRate = 1;
 
   private bag = new Inventory();
   private mods = noMods();
@@ -354,8 +356,8 @@ export class Rpg implements RpgHost, StatSource {
   upgradeCost(slot: number): { ash: number; needs: { id: ItemId; count: number }[] } {
     const w = this.weaponAt(slot), level = w?.s.level ?? 0;
     if (!w || this.free || level >= this.forgeCap) return { ash: 0, needs: [] };
-    if (level < this.forged) return { ash: Math.round(upgradeAsh(level) * UPGRADE_DISCOUNT), needs: upgradeNeeds(level).slice(0, 1) };
-    return { ash: upgradeAsh(level), needs: upgradeNeeds(level) };
+    if (level < this.forged) return { ash: Math.round(upgradeAsh(level) * UPGRADE_DISCOUNT * this.forgeRate), needs: upgradeNeeds(level).slice(0, 1) };
+    return { ash: Math.round(upgradeAsh(level) * this.forgeRate), needs: upgradeNeeds(level) };
   }
   /** Damage before stats at the weapon's own level, or at another one for an upgrade preview. */
   weaponDamage(slot: number, level?: number) {

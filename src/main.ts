@@ -37,6 +37,8 @@ import { Story } from './story/story';
 import { decode, encode, fileName, type Read, type World as SavedWorld } from './report/backup';
 import { Journal } from './report/journal';
 import { Reporter } from './report/report';
+import { Folk } from './rpg/home/people/folk';
+import { Eclipse } from './world/eclipse';
 
 const REACH = 5.5;
 const RITE_KEYS: Record<string, RiteSlot> = { KeyQ: 0, KeyR: 1, KeyF: 2, KeyG: 3, KeyX: 'domain' };
@@ -61,6 +63,8 @@ class Game {
   private sim!: Simulation;
   private debris!: Debris;
   private extras: { update(dt: number): void }[] = [];
+  private folk!: Folk;
+  private eclipse!: Eclipse;
   private store: SaveStore | null = null;
   private hasSave = false;
   private spawned = false;
@@ -171,7 +175,9 @@ class Game {
       download: () => this.download(), read: (file) => this.read(file), replace: () => void this.replace(),
     });
     c.story = new Story(c);
-    this.extras = [new Encounters(c), new Director(c), new Ambience(c)];
+    this.folk = new Folk(c);
+    this.eclipse = new Eclipse(c);
+    this.extras = [new Encounters(c), new Director(c), new Ambience(c), this.folk, this.eclipse];
 
     this.sim = new Simulation(c.world);
     this.debris = new Debris(c.world);
@@ -206,7 +212,7 @@ class Game {
     }
   }
 
-  private persistent() { const c = this.ctx; return { rpg: c.rpg, rites: c.rites, combat: c.combat, story: c.story }; }
+  private persistent() { const c = this.ctx; return { rpg: c.rpg, rites: c.rites, combat: c.combat, story: c.story, folk: this.folk, eclipse: this.eclipse }; }
 
   // --- Saving and lifecycle -----------------------------------------------
 
