@@ -21,7 +21,7 @@ export class Procs {
     events.on('kill', (e) => { if (e.byPlayer) this.killed(e.actor); });
     events.on('parry', () => this.parried());
     events.on('cast', (e) => this.cast(e));
-    events.on('shrineRest', () => { this.wickReady = true; });
+    events.on('rested', () => { this.wickReady = true; });
   }
 
   private get rpg(): RpgHost { return host(this.ctx); }

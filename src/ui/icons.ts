@@ -33,14 +33,16 @@ export function riteIcon(rite: RiteDef, all: readonly RiteDef[]): string {
 export const elementIcon = (e: Element) => svg(RITE[e][0]);
 export const elementColor = (e: Element) => hex(ELEMENT_COLOR[e]);
 
-const SITE: Record<Site['kind'] | 'quest' | 'player', string> = {
+export type Mark = Site['kind'] | 'hearth' | 'quest' | 'player';
+const SITE: Record<Mark, string> = {
   sanctuary: f('M26 4 L38 4 L38 12 L50 18 L46 50 L38 56 L38 62 L26 62 L26 56 L18 50 L14 18 L26 12Z M24 22 L26 46 L38 46 L40 22Z'),
   arena: f('M8 6 L16 4 L58 50 L52 52 L58 60 L54 62 L46 56 L42 60Z M56 6 L48 4 L36 18 L42 24Z M6 50 L22 32 L28 38 L16 52 L20 60 L14 62 L10 56 L4 60Z'),
   dungeon: f('M6 60 L6 26 Q32 -6 58 26 L58 60 L46 60 L46 32 Q32 14 18 32 L18 60Z M27 34 L37 34 L37 60 L27 60Z'),
   shrine: f('M2 8 Q32 18 62 8 L60 20 L52 20 L54 62 L45 62 L44 36 L20 36 L19 62 L10 62 L12 20 L4 20Z M20 21 L20 28 L44 28 L44 21Z'),
   landmark: f('M32 8 L54 32 L32 56 L10 32Z M32 20 L21 32 L32 44 L43 32Z'),
+  hearth: f('M2 34 L32 4 L62 34 L54 34 L54 60 L10 60 L10 34Z M32 24 C38 34 44 38 42 47 C40 54 24 54 22 47 C20 40 28 36 32 24Z'),
   quest: f('M32 2 L62 32 L32 62 L2 32Z'),
   player: f('M32 2 L56 60 L32 46 L8 60Z'),
 };
-export const siteIcon = (k: keyof typeof SITE) => svg(SITE[k]);
+export const siteIcon = (k: Mark) => svg(SITE[k]);
 export const SUN = svg('<path d="M32 8a24 24 0 1 1-20 11" fill="none" stroke="currentColor" stroke-width="7"/>');

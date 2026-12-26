@@ -1,6 +1,7 @@
 import { SOVEREIGNS, type Ctx, type SovereignId } from '../../core/contract';
 import { TELLS, bestBlade, foundOn, readyFor, readyText, usedFor } from '../../rpg/guide';
 import { el } from '../dom';
+import { costRow } from './items';
 
 export interface GuidePage { title: string; body: () => HTMLElement[] }
 type Row = [keys: string, what: string];
@@ -47,8 +48,18 @@ export function guidePages(ctx: Ctx, known: SovereignId[]): { name: string; page
         el('div', 'stuff', ...[...rpg.items.values()].filter((d) => d.kind === 'material').map((d) => el('div', { class: 'thing', data: { rarity: d.rarity } }, el('img', { attr: { src: rpg.icon(d.id), alt: '' } }), el('div', {}, el('h4', {}, `${d.name}`, el('small', {}, ` ${rpg.count(d.id)}`)), el('p', {}, [usedFor(d.id) && `For ${usedFor(d.id)}.`, foundOn(d.id) && `From ${foundOn(d.id)}.`].filter(Boolean).join(' ')))))),
       ] },
       { title: 'Dying', body: () => [
-        text('You wake at the last lantern you rested at, with full flasks. Half your ash stays where you fell. Walk back and take it.'),
+        text('You wake at the last lantern you rested at, or at your hearth, with full flasks. Half your ash stays where you fell. Walk back and take it.'),
         text('A Sovereign takes nothing. If you lose, you wake at the edge of the arena with your ash and full flasks, and can try again at once.'),
+      ] },
+    ] },
+    { name: 'Home', pages: [
+      { title: 'A place of your own', body: () => [
+        text('You can build anywhere that does not already belong to someone. The dead do not knock walls down. They are not that interested.'),
+        rows([['Tab', 'Open your bag. Everything for a home is under Home, in Made by hand'], ['Right click', 'Set down what you hold'], ['Hold click', 'Mine it to take it back. Hold the Gravepick for speed'], ['E', 'Use what you have built']]),
+        el('div', 'stuff', ...(['hearth', 'strongbox', 'trophy-stand'] as const).map((id) => el('div', 'thing', el('img', { attr: { src: rpg.icon(id), alt: '' } }), el('div', {}, el('h4', {}, rpg.items.get(id)!.name), costRow(ctx, rpg.recipes.find((r) => r.id === id)!.needs))))),
+        text('The hearth comes first. Rest there to heal, fill your flasks and wake there when you die. It is on your map, and you can walk through the flame between it and any lit lantern. Only one burns at a time.'),
+        text('Put strongboxes within 16 blocks of it. Then Maren and Brother Ash can use what is inside, and you can stop carrying it all.'),
+        text('A trophy stand holds one weapon, exactly as it is. It can wait there until you want it.'),
       ] },
     ] },
     ...(known.length ? [{ name: 'Sovereigns', pages: known.map((id): GuidePage => ({ title: SOVEREIGNS[id].name, body: () => [

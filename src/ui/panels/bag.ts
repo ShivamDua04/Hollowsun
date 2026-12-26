@@ -151,8 +151,8 @@ export function blockShelf(ctx: Ctx): HTMLElement {
       return el('button', { class: 'slot', attr: { type: 'button', 'aria-label': b.name }, on: { click: () => take(id), pointerenter: say, focus: say } }, el('img', { attr: { src: ctx.rpg.icon(id), alt: '' } }));
     })));
   }
-  const extras = [...ctx.rpg.items.values()].filter((d) => d.kind === 'weapon' || d.kind === 'tool');
-  if (extras.length) groups.append(el('h4', {}, 'Arms'), el('div', 'grid wide', ...extras.map((d) => { const say = () => { name.textContent = d.name; }; return el('button', { class: 'slot', data: { rarity: d.rarity }, attr: { type: 'button', 'aria-label': d.name }, on: { click: () => take(d.id), pointerenter: say, focus: say } }, el('img', { attr: { src: ctx.rpg.icon(d.id), alt: '' } })); })));
+  const extras = [...ctx.rpg.items.values()].filter((d) => d.kind === 'weapon' || d.kind === 'tool' || d.kind === 'furniture');
+  if (extras.length) groups.append(el('h4', {}, 'Arms and furniture'), el('div', 'grid wide', ...extras.map((d) => { const say = () => { name.textContent = d.name; }; return el('button', { class: 'slot', data: { rarity: d.rarity }, attr: { type: 'button', 'aria-label': d.name }, on: { click: () => take(d.id), pointerenter: say, focus: say } }, el('img', { attr: { src: ctx.rpg.icon(d.id), alt: '' } })); })));
   paint();
   root.append(el('div', 'shelf-head', el('h2', {}, 'Everything'), name), groups, bar);
   root.addEventListener('keydown', (e) => { const n = /^Digit([1-9])$/.exec(e.code); if (n) { ctx.rpg.select(+n[1] - 1); paint(); } });

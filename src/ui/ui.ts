@@ -17,8 +17,11 @@ import { Journal } from './panels/journal';
 import { MapPanel } from './panels/map';
 import { RitesPanel } from './panels/rites';
 import { SkillsPanel } from './panels/skills';
+import { StrongboxPanel } from './panels/strongbox';
 
 const TABS: [PanelId, string, string, string][] = [['inventory', 'Bag', 'I', 'KeyI'], ['rites', 'Rites', 'K', 'KeyK'], ['skills', 'Skills', 'L', 'KeyL'], ['journal', 'Journal', 'J', 'KeyJ'], ['map', 'Map', 'M', 'KeyM']];
+/** Panels that belong to a place, and so have a name instead of tabs. */
+const PLACES: Partial<Record<PanelId, string>> = { forge: "Maren's forge", altar: 'The altar', strongbox: 'Your strongbox' };
 const LAST_WORDS = ['Vey sighs. It is the only one breathing.', 'The grave was still warm.', 'Vey: "We do not have to tell anyone about that one."', 'Someone up there is tired of digging.', 'Vey: "Again. I believe in you. It costs me nothing."', 'The dark is patient. You are not.', 'Vey: "You dodged the first four beautifully."'];
 
 /** The whole interface. Other systems see it only as `UiApi`; the extras below serve the story. */
@@ -90,7 +93,7 @@ export class UI implements UiApi {
   private get tabs() { return this.ctx.mode === 'builder' ? TABS.filter((t) => t[0] === 'inventory' || t[0] === 'map') : TABS; }
 
   open(id: PanelId) {
-    if (this.ctx.mode === 'builder' && !this.tabs.some((t) => t[0] === id)) id = 'inventory';
+    if (this.ctx.mode === 'builder' && id !== 'strongbox' && !this.tabs.some((t) => t[0] === id)) id = 'inventory';
     const { ctx } = this, redraw = () => this.head();
     this.ctx.audio.sfx('open', { volume: 0.6 });
     if (this.screen !== 'panel') { this.show('panel'); document.exitPointerLock?.(); }
@@ -99,6 +102,7 @@ export class UI implements UiApi {
       case 'inventory': view = ctx.mode === 'builder' ? { root: blockShelf(ctx) } : new Bag(ctx, redraw); break;
       case 'forge': view = new Forge(ctx); break;
       case 'altar': view = new Altar(ctx); break;
+      case 'strongbox': view = new StrongboxPanel(ctx); break;
       case 'rites': view = new RitesPanel(ctx); break;
       case 'skills': view = new SkillsPanel(ctx); break;
       case 'journal': view = new Journal(ctx); break;
@@ -112,8 +116,8 @@ export class UI implements UiApi {
   }
 
   private head() {
-    const id = this.panel!.id, bench = id === 'forge' || id === 'altar';
-    const title = bench ? [brushWord(id === 'forge' ? "Maren's forge" : 'The altar', 34)] : this.tabs.map(([p, name, key]) => button([el('span', {}, name), el('kbd', {}, key)], p === id ? 'tab on' : 'tab', () => this.open(p)));
+    const id = this.panel!.id, place = PLACES[id];
+    const title = place ? [brushWord(place, 34)] : this.tabs.map(([p, name, key]) => button([el('span', {}, name), el('kbd', {}, key)], p === id ? 'tab on' : 'tab', () => this.open(p)));
     $('panel').querySelector('header')!.replaceChildren(el('nav', {}, ...title), el('div', 'purse', el('span', {}, 'Ash'), el('b', {}, this.ctx.rpg.ash.toLocaleString('en'))), button([el('span', {}, 'Close'), el('kbd', {}, 'Tab')], 'tab', () => this.closePanel()));
   }
 
