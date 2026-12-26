@@ -1,15 +1,16 @@
 import type { Ctx, QuestView } from '../../core/contract';
 import type { Story } from '../../story/story';
+import { guidePages } from './guide';
 import { button, el } from '../dom';
 
 export class Journal {
-  readonly root = el('div', 'journal'); private tab: 'quests' | 'lore' = 'quests'; private pick = '';
+  readonly root = el('div', 'journal'); private tab: 'quests' | 'guide' | 'lore' = 'quests'; private pick = '';
   private story: Story;
-  constructor(ctx: Ctx) { this.story = ctx.story as Story; this.pick = this.story.trackedQuest?.id ?? ''; this.paint(); }
+  constructor(private ctx: Ctx) { this.story = ctx.story as Story; this.pick = this.story.trackedQuest?.id ?? ''; this.paint(); }
 
   private paint() {
-    const s = this.story, tabs = el('div', 'subtabs', button(el('span', {}, 'What must be done'), this.tab === 'quests' ? 'on' : '', () => { this.tab = 'quests'; this.paint(); }), button(el('span', {}, `Things left behind  ${s.lore.length}/${s.loreTotal}`), this.tab === 'lore' ? 'on' : '', () => { this.tab = 'lore'; this.pick = s.lore.at(-1)?.id ?? ''; this.paint(); }));
-    this.root.replaceChildren(tabs, ...(this.tab === 'quests' ? this.quests() : this.lore()));
+    const s = this.story, tabs = el('div', 'subtabs', button(el('span', {}, 'What must be done'), this.tab === 'quests' ? 'on' : '', () => { this.tab = 'quests'; this.pick = s.trackedQuest?.id ?? ''; this.paint(); }), button(el('span', {}, 'How to survive'), this.tab === 'guide' ? 'on' : '', () => { this.tab = 'guide'; this.pick = ''; this.paint(); }), button(el('span', {}, `Things left behind  ${s.lore.length}/${s.loreTotal}`), this.tab === 'lore' ? 'on' : '', () => { this.tab = 'lore'; this.pick = s.lore.at(-1)?.id ?? ''; this.paint(); }));
+    this.root.replaceChildren(tabs, ...(this.tab === 'quests' ? this.quests() : this.tab === 'guide' ? this.guide() : this.lore()));
   }
 
   private quests() {
@@ -20,6 +21,12 @@ export class Journal {
     return [el('div', 'list', ...[...groups].flatMap(([c, list]) => [el('h4', {}, c), ...list.map(row)]), ...(done.length ? [el('h4', {}, 'Finished'), ...done.map(row)] : []), all.length ? null : el('p', 'empty', 'Nothing yet. Get up first.')),
       el('div', 'page-text', ...(q ? [el('small', {}, q.chapter), el('h2', {}, q.title), el('p', 'goal', q.done ? 'Done.' : q.detail), ...s.notes(q.id).map((t) => el('p', {}, t)),
         q.done ? null : q.id === s.trackedQuest?.id ? el('p', 'hint', 'You are following this. The crimson mark on the compass leads to it.') : button(el('span', {}, 'Follow this'), 'act', () => { s.track(q.id); this.paint(); })] : []))];
+  }
+
+  private guide() {
+    const groups = guidePages(this.ctx, this.story.known), all = groups.flatMap((g) => g.pages), page = all.find((x) => x.title === this.pick) ?? all[0];
+    return [el('div', 'list', ...groups.flatMap((g) => [el('h4', {}, g.name), ...g.pages.map((x) => button(el('span', {}, x.title), x === page ? 'on' : '', () => { this.pick = x.title; this.paint(); }))])),
+      el('div', 'page-text guide', el('h2', {}, page.title), ...page.body())];
   }
 
   private lore() {

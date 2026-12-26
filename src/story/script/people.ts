@@ -6,7 +6,7 @@ const over = (m: Memory) => m.has('ending:dawn') || m.has('ending:eclipse');
 /** Conversations that happen once, most important first. */
 export const TALKS: readonly Talk[] = [
   // --- First meetings ---------------------------------------------------
-  { id: 'maren-first', who: 'maren', if: before, do: ['quest-done:lantern', 'hunts'], script: [
+  { id: 'maren-first', who: 'maren', if: before, do: ['quest-done:lantern', 'hunts', 'prepare'], script: [
     ['Maren', 'No.'],
     ['Maren', 'No, no. I dug that deep. I put a stone on it.'],
     { ask: ['Maren', 'Are you going to bite anyone?'], options: [
@@ -22,7 +22,9 @@ export const TALKS: readonly Talk[] = [
       { say: 'Heartburn.', then: [['Maren', 'You have not got a heart. I went to close your shirt, and I looked.']] },
     ] },
     ['Maren', 'If you are set on it, start with the swordsman, Kagerou. He is the only one of them who fights fair. The others are worse, and the farther out you go the worse they are.'],
-    ['Maren', 'The fox sells things. The monk prays at things. My forge is lit. Try to come back, I am tired of digging.'],
+    ['Maren', 'But not like that. Show me the sword. ...No. You could not cut soup with it.'],
+    ['Maren', 'Here, iron, and a little ash. My forge is right there. Hit it until it is a sword again, then find a lantern on the road, then come back and look me in the eye.'],
+    ['Maren', 'The fox sells flasks. The monk\'s altar puts a curse on a blade, the useful kind. Try to come back, I am tired of digging.'],
   ] },
   { id: 'tomo-first', who: 'tomo', if: before, script: [
     ['Tomo', 'Customer! Welcome back. I mean, welcome. We have never met.'],

@@ -51,8 +51,8 @@ export class Goroth extends Boss {
   private heat: THREE.Vector3[] = [];
 
   constructor(ctx: Ctx, at: THREE.Vector3) {
-    super(ctx, 'goroth', at, { hp: 6800, radius: 1.25, height: 4.9, speed: 2.7, damage: 23, poise: 340 }, { width: 7.5, height: 8.5 });
-    this.range = 5.5; this.armour = this.maxHp * 0.1;
+    super(ctx, 'goroth', at, { hp: 5600, radius: 1.25, height: 4.9, speed: 2.7, damage: 20, poise: 300 }, { width: 7.5, height: 8.5 });
+    this.range = 5.5; this.armour = this.maxHp * 0.07;
     this.makeRig(GOROTH_BUILD);
     const { rig } = this;
     this.look = sculptGoroth(rig, (p, g) => this.wear(p, g));
@@ -172,7 +172,7 @@ export class Goroth extends Boss {
     for (let i = 0; i < (this.phase === 1 ? 2 : 3); i++) {
       const wait = [0.95, 0.66, 0.9][i];
       this.track = 2.6; this.rig.pose(i % 2 ? back : COIL, wait * 0.7);
-      yield* this.hold(wait - 0.55); this.warnCone(7, 1.35, 0.55); this.glint(true, this.look.hammerTop.getWorldPosition(v3())); yield* this.hold(0.43);
+      yield* this.hold(wait - 0.55); this.warnCone(7, 1.35, 0.55); this.glint(true, this.look.hammerTop.getWorldPosition(v3()), 0.26); yield* this.hold(0.43);
       this.track = 0; yield 0.12;
       this.rig.pose(i % 2 ? far : SWEEP, 0.2, outCubic); this.smear(this.look.hammerBase, this.look.hammerTop, 0.35); this.ctx.audio.sfx('swingHeavy', { at: this.pos, pitch: 0.7 });
       yield* this.rush(this.forward(), 1.4, 0.1);

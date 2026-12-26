@@ -290,7 +290,10 @@ class Game {
       case 'KeyE': this.nearest()?.use(); break;
       case 'KeyV': c.cam.first = !c.cam.first; break;
       case 'KeyT': c.combat.toggleLock(); break;
-      case 'KeyZ': if (this.fighting) c.rpg.quickFlask(); else this.useHeld(); break;
+      case 'KeyZ':
+        // Something else to drink or throw comes first; otherwise Z always means the flask.
+        if (c.rpg.heldDef?.kind === 'consumable') this.useHeld(); else if (this.fighting || c.combat.hp < c.combat.maxHp) c.rpg.quickFlask(); else this.useHeld();
+        break;
       case 'Backquote': case 'F3': this.debugOn = !this.debugOn; if (!this.debugOn) c.ui.debug(null); break;
       case 'ShiftLeft': this.shiftAt = this.realTime; break;
       case 'Space':

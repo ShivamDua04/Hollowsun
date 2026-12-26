@@ -15,13 +15,28 @@ export const GRAVE: Script = [
   ['Vey', 'Push.'],
 ];
 
-/** Lessons happen in play. Each has something to say, keys to show, and a way of being finished in tutorial.ts. */
+/**
+ * Lessons happen in play, and each one waits until it has really been done (see tutorial.ts).
+ * `goal` is how many times. `help` replaces the text when someone has been stuck for a while.
+ */
+export interface Lesson { name: string; say: readonly string[]; keys: readonly string[]; text: string; goal?: number; help?: string }
 export const LESSONS = {
-  walk: { say: ['There. That black thing was the sun. We will get to that.', 'Legs. Excellent. Some people come back without.'], keys: ['W', 'A', 'S', 'D'], text: 'Walk to the lantern light' },
-  cut: { say: ['Someone is coming. He used to be a baker. He is not bringing bread.', 'You were buried with a sword. Manners say you should use it.'], keys: ['Click'], text: 'Cut' },
-  dodge: { say: ['Oh, that was lovely. Another one. She swings wide, so do not be where it lands.'], keys: ['Shift'], text: 'Tap to dodge through the blow' },
-  guard: { say: ['Or stand your ground. Raise the blade just before the hit and watch their face.'], keys: ['Right click'], text: 'Guard. Just before the hit, it becomes a parry' },
-  rite: { say: ['Feel that, climbing up your arm? That is Dread. Fear with nowhere to go. It comes to you now.', 'So spend it. I will lend you something of mine. Say nothing to the monk.'], keys: ['Q'], text: 'Spend Dread on a rite' },
-  lantern: { say: ['See? We are going to be so good together.', 'That light ahead is the last one there is. Go and be nice to the people.'], keys: ['Hold Shift'], text: 'Run to the Last Lantern' },
-} as const;
+  walk: { name: 'Walk', say: ['There. That black thing was the sun. We will get to that.', 'Legs. Excellent. Some people come back without.'], keys: ['W', 'A', 'S', 'D'], text: 'Walk' },
+  cut: { name: 'Cut', say: ['Someone is coming. He used to be a baker. He is not bringing bread.', 'You were buried with a sword. Manners say you should use it.'], keys: ['Click'], text: 'Cut. Keep clicking for a string of four', help: 'Walk up to him and keep clicking' },
+  heavy: { name: 'Heavy cut', say: ['Lovely. Now lean on it. Slow, and rude, and it knocks the balance out of them.'], keys: ['Hold click'], text: 'Hold, then let go: a heavy cut', help: 'Keep the button down for a full second, then let go' },
+  dodge: { name: 'Dodge', say: ['She swings wide, so do not be where it lands. Go through her, not away. Nothing can touch you halfway.'], keys: ['Shift'], text: 'Tap to dodge as they swing', goal: 2, help: 'A short tap, while moving with W A S D. Holding it only makes you run' },
+  guard: { name: 'Parry', say: ['Or stand your ground. Watch for the word, then raise the blade. Late is better than early.'], keys: ['Right click'], text: 'Guard the moment you see PARRY', help: 'Do not hold it. Let go, wait for PARRY to flash, then press' },
+  finish: { name: 'Finish', say: ['See how he sways? A parry does that. So does hitting them until they break. Do not let him have his balance back.'], keys: ['E'], text: 'Parry, then step close and finish them', help: 'Parry on the flash, then press E or click while they sway' },
+  heal: { name: 'Heal', say: ['You are leaking. Maren put a flask in the box with you. Sentimental woman.'], keys: ['Z'], text: 'Drink. It works in the middle of a fight too' },
+  rite: { name: 'Rite', say: ['Feel that, climbing up your arm? That is Dread. Fear with nowhere to go. Every hit gives you more of it.', 'So spend it. I will lend you something of mine. Say nothing to the monk.'], keys: ['Q'], text: 'Spend Dread, the red bar, on a rite' },
+  lantern: { name: 'The light', say: ['See? We are going to be so good together.', 'That light ahead is the last one there is. Go and be nice to the people.'], keys: ['Hold Shift'], text: 'Run to the Last Lantern' },
+} satisfies Record<string, Lesson>;
 export type LessonId = keyof typeof LESSONS;
+
+/** At the edge of the light, if the lessons are not over. */
+export const GATE: Script = [
+  { ask: ['Vey', 'Before the nice people see us. You have been dead for ninety-nine days, and you hold that sword like a loaf. Shall I finish showing you?'], options: [
+    { say: 'Show me.', do: 'lessons' },
+    { say: 'I know how to fight.', do: 'skip-lessons', then: [['Vey', 'That is what the last one said. It is all in your journal, if you change your mind. Press J.']] },
+  ] },
+];

@@ -4,7 +4,7 @@ import type { Vec } from '../brush';
 import { clearAbove, freeTorii, smallSword, stoneLantern, sword } from '../parts';
 import { type ArenaPart, type Stage, angleGap } from './index';
 
-/** Kagerou. Nine hundred and ninety-nine blades around a lily field, under one enormous maple. */
+/** Kagerou. Nine hundred and ninety-nine blades around a duelling ground ringed with lilies, under one enormous maple. */
 export function swords({ a, Y, at }: Stage): ArenaPart {
   const R = a.radius, giants = Array.from({ length: 13 }, (_, i) => {
     const turn = 0.45 + (i / 12) * (Math.PI * 2 - 0.9), far = i % 2, [x, z] = at(R + 6 + far * 9 + hash3(i, 1, a.x) * 4, turn);
@@ -19,10 +19,11 @@ export function swords({ a, Y, at }: Stage): ArenaPart {
         const r = hash3(x, 3, z), drift = Math.sin(x * 0.19 + Math.sin(z * 0.13) * 2) + Math.sin(z * 0.23), gap = angleGap(ang, a.facing);
         if (d < R + 4) {
           // Old sword strokes cross the earth in the middle.
+          // The ground he fights on is bare and pale, so that a dark swordsman can be read against it.
           const scar = d < 15 && [0.4, 1.5, 2.45].some((q, i) => Math.abs((x - a.x) * Math.sin(q) - (z - a.z) * Math.cos(q) + (i - 1) * 3) < 0.55);
-          const lilies = d > 11 && drift > -0.5 && !(gap < 0.13 && d > 12);
-          b.set(x, Y - 1, z, scar ? B.OBSIDIAN : d < 11 + r * 2 ? (r < 0.3 ? B.ASH : B.GRAVE_SOIL) : r < 0.2 ? B.GRAVE_SOIL : B.GRASS);
-          b.set(x, Y, z, lilies && r < 0.72 ? B.SPIDER_LILY : d > 11 && r > 0.93 ? B.TALL_GRASS : B.AIR);
+          const field = 23 + drift * 1.2, lilies = d > field && !(gap < 0.13);
+          b.set(x, Y - 1, z, scar ? B.OBSIDIAN : d < field ? (r < 0.8 ? B.ASH : B.GRAVE_SOIL) : r < 0.2 ? B.GRAVE_SOIL : B.GRASS);
+          b.set(x, Y, z, lilies && r < 0.72 ? B.SPIDER_LILY : d > field && r > 0.93 ? B.TALL_GRASS : B.AIR);
         }
         // Graves without names: a sword for each, too many to count.
         if (d > R + 1 && gap > 0.16 && x % 2 === 0 && (z + (x >> 1)) % 2 === 0 && r < 0.62 - (d - R) * 0.02) smallSword(b, x, Y, z, 3 + Math.floor(r * 5), hash3(x, 4, z) < 0.5);

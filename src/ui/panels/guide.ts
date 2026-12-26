@@ -1,0 +1,58 @@
+import { SOVEREIGNS, type Ctx, type SovereignId } from '../../core/contract';
+import { TELLS, bestBlade, foundOn, readyFor, readyText, usedFor } from '../../rpg/guide';
+import { el } from '../dom';
+
+export interface GuidePage { title: string; body: () => HTMLElement[] }
+type Row = [keys: string, what: string];
+
+const text = (t: string) => el('p', {}, t);
+const rows = (list: Row[]) => el('dl', 'moves', ...list.map(([k, v]) => el('div', {}, el('dt', {}, ...k.split(' + ').map((x) => el('kbd', {}, x))), el('dd', {}, v))));
+
+/** The handbook: everything the lessons said, and everything they had no time for. */
+export function guidePages(ctx: Ctx, known: SovereignId[]): { name: string; pages: GuidePage[] }[] {
+  const { rpg } = ctx, s = rpg.stats, flask = Math.round(s.maxHp * 0.45);
+  return [
+    { name: 'Fighting', pages: [
+      { title: 'How a fight works', body: () => [
+        text('Every enemy has health and balance. Hits, heavy cuts and parries wear the balance down. When it runs out the enemy is broken: it stops, takes more damage, and can be finished with one blow.'),
+        text('So the plan is always the same. Dodge or parry what it does, hit it while it recovers, break it, finish it. A Sovereign shows its balance as the thin white line under its health.'),
+        rows([['Click', 'Cut. Four in a row, and the fourth hits hardest'], ['Hold click', 'Heavy cut. Slower, but breaks balance much faster'], ['S + Click', 'Throw a small enemy into the air. Click again to follow'], ['T', 'Lock on, so your cuts and dodges follow one enemy'], ['E', 'Finish a broken enemy. It also heals you a little']]),
+      ] },
+      { title: 'Not getting hit', body: () => [
+        rows([['Right click', 'Guard. Pressed just as a blow lands it is a parry: no damage, a big hole in their balance, and Dread for you'], ['Shift', 'Tap to dodge. Halfway through, nothing can touch you. Go through the blow, not away from it']]),
+        text('PARRY flashes when a blow you can parry is about to land. DODGE flashes for the ones you cannot. Marks on the ground always mean: do not be there.'),
+        text('Holding your guard costs stamina, the thin bar. When it is empty your guard breaks. Tap it for each blow instead.'),
+      ] },
+      { title: 'Healing', body: () => [
+        rows([['Z', `Drink an Ember Flask. One gives you back ${flask} health, at any time, even mid-fight`]]),
+        text('Drink just after you dodge, or while the enemy is still recovering. If you press Z in the middle of a swing, you drink as soon as your hands are free.'),
+        text('Resting at a lantern refills every flask. So does dying. When a Sovereign takes a new form, you get one flask back. Finishing moves heal you as well.'),
+        text('Out of a fight, wounds close by themselves. Deeper Flask, in the skills, lets you carry more.'),
+      ] },
+      { title: 'Powers', body: () => [
+        text('The red bar is Dread. You gain it by hitting, by parrying, by dodging at the last moment, and by being hit. Rites spend it, so do not save it: a full bar is wasted.'),
+        rows([['Q', 'Your first rite. R, F and G hold the others'], ['K', 'Choose which rite goes on which key'], ['X', 'Open your Domain, once you have one']]),
+        text('New rites come with levels, and the strongest are taken from Sovereigns.'),
+      ] },
+    ] },
+    { name: 'Growing stronger', pages: [
+      { title: 'What to aim for', body: () => [
+        text('In this order, early on:'),
+        el('ol', {}, el('li', {}, 'Strengthen the weapon you use, at Maren’s forge. Each + is 15% more damage. Nothing else is worth as much.'), el('li', {}, 'Spend every skill point (L). Health first, then damage.'), el('li', {}, 'Put an enchantment on that weapon at the altar. Echo Cut needs only Spirit Thread and is a good first one.'), el('li', {}, 'Wear three charms. They do nothing in the bag.'), el('li', {}, 'Drink a tonic just before a Sovereign.')),
+        text('Then go looking for bigger things. Chests hold weapons and charms. The black sealed ones hold the best, and wake something when you open them. Every dungeon you clear gives a skill point and a Sun Splinter.'),
+        text('Farther from the lantern the dead are stronger, and drop more.'),
+      ] },
+      { title: 'What to gather', body: () => [
+        text('Hollow Iron matters most at the start: every weapon needs it.'),
+        el('div', 'stuff', ...[...rpg.items.values()].filter((d) => d.kind === 'material').map((d) => el('div', { class: 'thing', data: { rarity: d.rarity } }, el('img', { attr: { src: rpg.icon(d.id), alt: '' } }), el('div', {}, el('h4', {}, `${d.name}`, el('small', {}, ` ${rpg.count(d.id)}`)), el('p', {}, [usedFor(d.id) && `For ${usedFor(d.id)}.`, foundOn(d.id) && `From ${foundOn(d.id)}.`].filter(Boolean).join(' ')))))),
+      ] },
+      { title: 'Dying', body: () => [
+        text('You wake at the last lantern you rested at, with full flasks. Half your ash stays where you fell. Walk back and take it.'),
+        text('A Sovereign takes nothing. If you lose, you wake at the edge of the arena with your ash and full flasks, and can try again at once.'),
+      ] },
+    ] },
+    ...(known.length ? [{ name: 'Sovereigns', pages: known.map((id): GuidePage => ({ title: SOVEREIGNS[id].name, body: () => [
+      el('p', 'goal', ctx.story.slain.has(id) ? 'Given back to the dark.' : readyFor(ctx, id) ? `You are ready. Level ${rpg.level}, weapon +${bestBlade(ctx)}.` : `A fair fight at ${readyText(id)}. You are level ${rpg.level}, with a +${bestBlade(ctx)}.`),
+      ...TELLS[id].map(text)] })) }] : []),
+  ];
+}

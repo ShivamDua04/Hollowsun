@@ -2,15 +2,18 @@ import * as THREE from 'three';
 import { SOVEREIGNS, type Ctx, type Site, type SovereignId, type StoryApi } from '../core/contract';
 import { elementColor, SUN } from '../ui/icons';
 import type { UI } from '../ui/ui';
+import { READY, TELLS, bestBlade, readyFor, readyText } from '../rpg/guide';
+import { Coach } from './coach';
 import { Endings } from './endings';
 import { floorNear } from './ground';
 import { NAMES, People } from './people';
 import { Pages } from './pages';
+import { Prepare } from './prepare';
 import { QuestLog } from './quests';
 import { perform } from './runner';
 import { NOTES } from './script/lore';
 import { IDLE, IORI, TALKS } from './script/people';
-import { GRAVE } from './script/prologue';
+import { GATE, GRAVE } from './script/prologue';
 import { SECOND_STONE, SIDES } from './script/sides';
 import { COUNTED, COURTS, COURT_IDS, type CourtId } from './script/sovereigns';
 import { HILL, HOLLOW_CHEST, MERCY_AID, MERIDIAN_APPROACH, PARTING, TURN, VEY_PHASE } from './script/turn';
@@ -44,6 +47,7 @@ export class Story implements StoryApi {
   private lesson: Tutorial | null = null; private stone: SecondStone | null = null; private graveAt: THREE.Vector3 | null = null;
   private clock = 0; private begun = false;
   private duel: SovereignId | null = null; private lost = false;
+  private prep: Prepare; private coach: Coach;
 
   constructor(private ctx: Ctx) {
     const slain = this.slain, flags = ctx.flags;
@@ -52,7 +56,13 @@ export class Story implements StoryApi {
       get n() { return COURT_IDS.filter((s) => slain.has(s)).length; },
       get mercies() { return COURT_IDS.filter((s) => flags.has(`mercy:${s}`)); },
     };
-    this.log = new QuestLog((id, s) => this.target(id, s));
+    this.log = new QuestLog((id, s) => this.target(id, s), (id) => this.now(id));
+    this.coach = new Coach(ctx, () => !!this.lesson && !this.lesson.gone);
+    this.prep = new Prepare(ctx, this.lit, {
+      maren: () => this.people.where('maren') ?? undefined,
+      lamp: () => this.nearest('shrine'),
+      loot: () => this.nearest('landmark', (s) => !this.seen.has(s.id)) ?? this.nearest('dungeon'),
+    }, (r) => this.reward(r));
     this.people = new People(ctx, (id) => this.talkTo(id), (id) => this.news(id), () => flags.has('eclipse-walk'));
     this.pages = new Pages(ctx, (n) => this.read(n));
     this.voice = new Whisperer(ctx, this.memory);
@@ -66,7 +76,14 @@ export class Story implements StoryApi {
   get quests() { return this.log.views; }
   get trackedQuest() { return this.ctx.mode === 'story' ? this.log.trackedView : null; }
   track(id: string) { this.log.track(id); }
-  notes(id: string): readonly string[] { return this.log.def(id).notes; }
+  notes(id: string): readonly string[] {
+    const [kind, who] = id.split(':') as [string, SovereignId], notes = this.log.def(id).notes;
+    return kind === 'hunt' && !this.slain.has(who) ? [...notes, `A fair fight at ${readyText(who)}. You are level ${this.ctx.rpg.level}, with a +${bestBlade(this.ctx)}.`] : notes;
+  }
+  /** Sovereigns the player has heard enough about to read up on. */
+  get known(): SovereignId[] { return (Object.keys(READY) as SovereignId[]).filter((id) => this.slain.has(id) || this.log.is(id === 'vey' ? 'meridian' : `hunt:${id}`)); }
+  /** What the death screen should say. */
+  lastWords() { return this.coach.lastWords(); }
   get lore(): Note[] { return this.pages.found; }
   /** 0 in the prologue, 1 to 5 while hunting, 6 after the fifth shard, 7 after an ending. */
   get chapter() {
@@ -97,7 +114,23 @@ export class Story implements StoryApi {
     return best;
   }
 
+  private nearest(kind: Site['kind'], ok: (s: Site) => boolean = () => true) {
+    const p = this.ctx.player.pos, s = this.ctx.sites(p.x, p.z, 700).find((v) => v.kind === kind && v.tier <= 2 && ok(v));
+    return s && new THREE.Vector3(s.x + 0.5, s.y, s.z + 0.5);
+  }
+
+  /** Quest lines that follow what the player is doing. */
+  private now(id: string): string | undefined {
+    if (id === 'wake' && this.lesson && !this.lesson.gone) return this.lesson.progress;
+    if (id === 'prepare') return this.prep.current?.detail();
+    const [kind, who] = id.split(':') as [string, SovereignId];
+    if (kind === 'hunt' && !readyFor(this.ctx, who)) return `${this.log.def(id).detail} (best at ${readyText(who)})`;
+    return undefined;
+  }
+
   private target(id: string, s: QuestState): THREE.Vector3 | undefined {
+    if (id === 'wake' && this.lesson && !this.lesson.learned && !this.lesson.gone) return undefined;
+    if (id === 'prepare') return this.prep.current?.target?.();
     const [kind, who] = id.split(':'), h = this.home, d = this.log.def(id), p = this.ctx.player.pos, site = (v?: Site) => (v ? new THREE.Vector3(v.x + 0.5, v.y, v.z + 0.5) : undefined);
     if (s.state === 'ready' && d.giver) return this.people.where(d.giver) ?? site(h);
     if (kind === 'hunt') return site(this.arena(who as SovereignId));
@@ -128,6 +161,8 @@ export class Story implements StoryApi {
       this.scenes.unshift('grave');
       this.nextScene();
     } else if (this.log.is('wake', 'open') && !this.scenes.includes('grave')) this.lesson = new Tutorial(this.ctx, this.home);
+    // Worlds begun before Maren had anything to say about swords.
+    else if (this.log.is('lantern', 'done') && !this.slain.size && !this.log.is('prepare')) this.act('prepare');
   }
 
   update(dt: number) {
@@ -137,6 +172,7 @@ export class Story implements StoryApi {
     this.people.update(dt);
     this.pages.update(dt);
     this.voice.update(dt);
+    this.coach.update(dt);
     this.endings.update();
     this.hold -= dt;
     if (this.scenes.length && !this.playing && this.hold <= 0 && this.calm) this.nextScene();
@@ -146,6 +182,7 @@ export class Story implements StoryApi {
     this.approach();
     this.count('iron', () => this.ctx.rpg.count('hollow-iron'));
     this.tendStone();
+    if (this.log.is('prepare', 'open') && this.prep.update()) { this.complete('prepare'); this.log.track(this.log.is('trail:kagerou', 'open') ? 'trail:kagerou' : 'hunt:kagerou'); }
     if (!this.ctx.combat.inCombat) this.endings.resume();
     this.log.dirty(); // nearest shrines and dungeons move as the player does
   }
@@ -188,6 +225,7 @@ export class Story implements StoryApi {
     events.on('sovereignPhase', ({ id, phase }) => { if (id === 'vey') this.sixthPhase(phase); });
     events.on('sovereignSlain', ({ id }) => {
       this.duel = null;
+      this.log.close('prepare');
       if (this.slain.has(id)) return;
       this.slain.add(id);
       this.ui.hush();
@@ -214,7 +252,17 @@ export class Story implements StoryApi {
   private teach(dt: number) {
     const p = this.ctx.player.pos, h = this.home;
     this.lesson!.update(dt);
-    if (Math.hypot(p.x - h.x, p.z - h.z) < (this.lesson!.learned && !this.ctx.actors.hostiles('player', p, 20).length ? h.radius - 2 : 15)) this.arrive();
+    const gap = Math.hypot(p.x - h.x, p.z - h.z), { learned } = this.lesson!;
+    if (learned) { if (gap < (this.ctx.actors.hostiles('player', p, 20).length ? 15 : h.radius - 2)) this.arrive(); }
+    // The light is easy to walk to by accident, so ask before letting the lessons go.
+    else if (gap < h.radius + 5 && !this.playing && !this.ctx.cam.inCinematic && !this.ctx.combat.dead) this.play(GATE);
+  }
+
+  /** Back down the road, where there is room to practise. */
+  private stepBack() {
+    const { ctx } = this, p = ctx.player, h = this.home, g = this.grave, d = Math.hypot(g.x - h.x, g.z - h.z) || 1, r = Math.min(d, h.radius + 24), x = h.x + ((g.x - h.x) / d) * r, z = h.z + ((g.z - h.z) / d) * r;
+    p.pos.set(x, floorNear(ctx.world, x, z, p.pos.y) ?? ctx.world.topSolid(Math.floor(x), Math.floor(z)) + 1, z); p.vel.set(0, 0, 0);
+    ctx.post.flash(0x08060b, 0.9, 0.6);
   }
 
   private arrive() {
@@ -246,6 +294,9 @@ export class Story implements StoryApi {
       if (id === 'vey' && !m.has('turned')) { this.queue('turn', 0.5); continue; }
       m.flags.add(key); this.seen.add(s.id);
       if (id !== 'vey') this.log.open(`hunt:${id}`);
+      if (!readyFor(this.ctx, id)) {
+        this.ui.notice({ kind: 'You are not ready', title: SOVEREIGNS[id].name, text: `A fair fight at ${readyText(id)}. You are level ${this.ctx.rpg.level}, with a +${bestBlade(this.ctx)}. Losing costs no ash, so you can try.`, seconds: 8 });
+      } else this.ui.notice({ kind: 'Remember', title: SOVEREIGNS[id].name, text: TELLS[id][0], color: elementColor(SOVEREIGNS[id].element), seconds: 7 });
       this.ctx.ui.banner({ title: s.name, subtitle: SOVEREIGNS[id].title, kind: 'place' });
       this.whisper(id === 'vey' ? MERIDIAN_APPROACH : COURTS[id].approach);
     }
@@ -381,7 +432,10 @@ export class Story implements StoryApi {
         this.log.track('hunt:kagerou');
         ui.banner({ title: 'Five Sovereigns', subtitle: 'Any order you like. They are all sorry.', kind: 'chapter' });
         break;
-      case 'trail': if (!this.slain.has(id as SovereignId)) { this.open(`trail:${id}`); this.log.track(`trail:${id}`); } break;
+      case 'trail': if (!this.slain.has(id as SovereignId)) { this.open(`trail:${id}`); if (!this.log.is('prepare', 'open')) this.log.track(`trail:${id}`); } break;
+      case 'prepare': if (this.log.open('prepare')) { this.prep.begin(); this.log.track('prepare'); ui.toast('Maren gives you iron and ash.'); } break;
+      case 'lessons': this.stepBack(); break;
+      case 'skip-lessons': this.arrive(); break;
       case 'panel': ui.open(id as 'forge' | 'altar'); break;
       case 'shop': this.shop(); break;
       case 'buy': if (this.pay(+price)) { rpg.give(id); this.shop('A pleasure. That was a lie, but only from habit.'); } break;

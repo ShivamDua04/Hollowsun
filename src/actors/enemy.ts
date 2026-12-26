@@ -66,6 +66,9 @@ export abstract class Enemy implements Actor {
   protected onDeath(_d: Damage): void {}
   dispose(): void {}
 
+  /** 0..1, how close it is to being staggered. */
+  get strain() { return THREE.MathUtils.clamp(1 - this.poiseLeft / this.stats.poise, 0, 1); }
+
   /** Damage scaled for tier. */
   get power() { return this.stats.damage * (1 + (this.tier - 1) * 0.35); }
 
@@ -80,7 +83,7 @@ export abstract class Enemy implements Actor {
     if (d.status) this.applyStatus(d.status.kind, d.status.seconds, d.status.power);
     // Burns and bleeds never break poise, but triggered effects may ask to.
     if (d.kind !== 'dot' || d.poise) {
-      this.poiseLeft -= d.poise ?? 10; this.poiseRegen = 2.5;
+      this.poiseLeft -= d.poise ?? 10; this.poiseRegen = this.isBoss ? 4 : 2.5;
       if (this.poiseLeft <= 0) { this.poiseLeft = this.stats.poise; this.staggered = Math.max(this.staggered, this.isBoss ? 1.6 : 0.7); this.onStagger(); }
     }
     this.onHurt(d, dealt);
@@ -118,7 +121,7 @@ export abstract class Enemy implements Actor {
       if (s.left <= 0) this.statuses.delete(k);
     }
     this.poiseRegen -= dt;
-    if (this.poiseRegen <= 0) this.poiseLeft = Math.min(this.stats.poise, this.poiseLeft + this.stats.poise * dt * 0.5);
+    if (this.poiseRegen <= 0) this.poiseLeft = Math.min(this.stats.poise, this.poiseLeft + this.stats.poise * dt * (this.isBoss ? 0.1 : 0.5));
     this.staggered = Math.max(0, this.staggered - dt);
     if (this.staggered <= 0 && !this.hasStatus('frozen')) this.think(dt);
     this.move(dt);

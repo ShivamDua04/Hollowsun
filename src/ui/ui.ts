@@ -83,6 +83,7 @@ export class UI implements UiApi {
     const n = (this.ctx.story as Story).deaths;
     $('deadword').replaceChildren(brushWord('You were already', 62, { color: '#f1e8d6' }), brushWord('dead.', 128, { color: '#e3122c', dry: 0.5 }));
     $('deadline').textContent = LAST_WORDS[n % LAST_WORDS.length];
+    $('deadtip').textContent = (this.ctx.story as Story).lastWords();
     $('respawn').focus({ preventScroll: true });
   }
 
@@ -141,6 +142,7 @@ export class UI implements UiApi {
   /** Black bars at once. Without this they wait, so that a quick finishing blow does not blink the interface. */
   letterbox() { this.away = 1; }
   boss(b: Parameters<UiApi['boss']>[0]) { this.hud.boss(b); }
+  cue(kind: 'parry' | 'dodge') { this.hud.cue(kind); }
   damage(at: THREE.Vector3, amount: number, o?: Parameters<UiApi['damage']>[2]) { this.numbers.add(at, amount, o); }
   prompt(text: string | null) { this.hud.prompt(text); }
   setReady(progress: number, hasSave: boolean) { this.menu.setReady(progress, hasSave); }

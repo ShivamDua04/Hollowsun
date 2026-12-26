@@ -18,6 +18,8 @@ export class Duel {
   private lost = false; private won = false;
   private offs: (() => void)[] = [];
   private clock = 0;
+  /** Where the player last stood before stepping in. The next try starts here. */
+  private gate: THREE.Vector3 | null = null;
 
   constructor(private ctx: Ctx, readonly site: Site) {
     const id = site.sovereign ?? (site.id.slice(6) as SovereignId);
@@ -32,7 +34,10 @@ export class Duel {
     this.boss.yaw = Math.atan2(-(p.x - spot.x), -(p.z - spot.z));
     this.offs.push(
       ctx.events.on('playerDeath', () => { if (this.state === 'running' && !this.won) { this.lost = true; this.flow.run(this.defeat()); } }),
-      ctx.events.on('respawn', () => { if (this.lost || this.state === 'running') this.end(); }),
+      ctx.events.on('respawn', () => {
+        if (this.lost && this.gate) { const p = ctx.player; p.pos.copy(this.gate); p.vel.set(0, 0, 0); p.yaw = Math.atan2(-(site.x - p.pos.x), -(site.z - p.pos.z)); p.pitch = 0; }
+        if (this.lost || this.state === 'running') this.end();
+      }),
     );
   }
   private get id() { return this.boss.sovereign; }
@@ -135,13 +140,14 @@ export class Duel {
   update(dt: number) {
     const { ctx, boss } = this;
     if (!ctx.actors.list.includes(boss)) { this.end(); return; }
+    if (this.state === 'waiting') { const p = ctx.player; if (p.onGround && !ctx.combat.dead && this.arena.distance(p.pos) > Math.min(this.site.radius, 30) * 0.72 + 4) (this.gate ??= new THREE.Vector3()).copy(p.pos); }
     if (this.state !== 'running') return;
     this.flow.tick(dt); this.wall.tick(dt);
     if (!this.barrier) return;
     this.barrier.update(ctx.time, ctx.camera.position);
     if (!this.won) this.keepInside();
     if (boss.fighting) {
-      ctx.ui.boss({ name: boss.title.name, title: boss.title.title, hp: boss.hp / boss.maxHp, phase: boss.phase, phases: boss.phases, color: boss.color });
+      ctx.ui.boss({ name: boss.title.name, title: boss.title.title, hp: boss.hp / boss.maxHp, phase: boss.phase, phases: boss.phases, color: boss.color, stagger: boss.strain, broken: boss.staggered > 0 });
       ctx.audio.intensity(boss.quiet ? 0 : 0.25 + (0.75 * (boss.phase - 1)) / (boss.phases - 1));
     }
     if ((this.clock -= dt) <= 0) { this.clock = 1; if (!this.won) this.clearOut(); }

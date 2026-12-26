@@ -56,10 +56,10 @@ const CALM: Mood = {
 const ARENAS: Record<SovereignId, Mood> = {
   kagerou: {
     ...DUSK,
-    zenith: [0.03, 0.001, 0.007], horizon: [0.42, 0.012, 0.026], glow: [1.0, 0.05, 0.04],
-    ambient: [0.2, 0.105, 0.17], key: [3.2, 0.72, 0.52], limb: [12, 2.6, 1.6], corona: [5, 0.26, 0.2], reach: 1.35,
+    zenith: [0.03, 0.001, 0.007], horizon: [0.3, 0.02, 0.04], glow: [1.0, 0.05, 0.04],
+    ambient: [0.19, 0.17, 0.27], key: [2.9, 1.35, 1.1], limb: [12, 2.6, 1.6], corona: [5, 0.26, 0.2], reach: 1.35,
     smoke: [0.016, 0.001, 0.005], smokeLit: [1.5, 0.05, 0.06], cover: 0.68, rush: 3.4,
-    mist: [0.3, 0.016, 0.034], mistiness: 0.9, rim: [2.4, 0.24, 0.2], petals: 1, embers: 0.2, ash: 0.3, wind: [6.5, 0.3, 2],
+    mist: [0.16, 0.02, 0.045], mistiness: 0.7, rim: [2.4, 0.9, 0.75], petals: 1, embers: 0.2, ash: 0.3, wind: [6.5, 0.3, 2],
   },
   raijuna: {
     ...NIGHT,

@@ -401,7 +401,7 @@ export interface RpgApi {
   salvageValue(slot: number): number;
   /** Tidies the bag. */
   sort(): void;
-  /** Drinks the best flask at hand. */
+  /** Drinks the best flask at hand, or as soon as the hands are free. */
   quickFlask(): boolean;
   upgradeWeapon(slot: number): boolean;
   upgradeCost(slot: number): { ash: number; needs: { id: ItemId; count: number }[] };
@@ -442,7 +442,10 @@ export interface UiApi {
   /** Spoken line that does not interrupt play, such as Vey's whispers. */
   subtitle(who: string, text: string, seconds?: number): void;
   toast(text: string): void;
-  boss(b: { name: string; title: string; hp: number; phase: number; phases: number; color: number } | null): void;
+  /** `stagger` is 0..1, how close it is to breaking. `broken` while it can be finished. */
+  boss(b: { name: string; title: string; hp: number; phase: number; phases: number; color: number; stagger?: number; broken?: boolean } | null): void;
+  /** A blow is about to land on the player, and this is the answer to it. */
+  cue(kind: 'parry' | 'dodge'): void;
   damage(at: THREE.Vector3, amount: number, o?: { crit?: boolean; element?: Element; toPlayer?: boolean; text?: string }): void;
   prompt(text: string | null): void;
   /** Fraction 0..1 of the world being ready. */

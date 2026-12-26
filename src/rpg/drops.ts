@@ -158,6 +158,10 @@ export function rollBlock(id: number, placed: boolean, bonus: number, luck: Luck
   return out;
 }
 
+/** Names of the blocks that hold an item, surest first. */
+export const blockSources = (id: ItemId): string[] => [ORES, FINDS].flatMap((t) => Object.entries(t).flatMap(([b, l]) => l.filter((d) => d.id === id).map((d) => ({ name: B.BLOCKS[+b].name, chance: d.chance })))).sort((a, b) => b.chance - a.chance).map((x) => x.name);
+export const inChests = (id: ItemId) => CHEST_SUPPLIES.includes(id) || CHEST_WEAPONS.includes(id) || TIER_MATERIALS.some((t) => t.includes(id));
+
 /** Items the world hands out directly, for checking that every recipe can be made. */
 export function worldSources(): Set<ItemId> {
   const out = new Set<ItemId>([...CHEST_SUPPLIES, ...CHEST_WEAPONS, ...TIER_MATERIALS.flat(), 'sun-shard']);

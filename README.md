@@ -22,11 +22,13 @@ Made with TypeScript and Three.js. Everything is generated in code, with no down
 | Right mouse | Guard. Just before a hit it parries |
 | Middle mouse or T | Lock on |
 | Q R F G, X | Powers, and your Domain |
-| Z | Drink a flask |
+| Z | Drink a flask and heal, even mid-fight |
 | E | Talk, open, use |
 | V | First or third person |
 | I J M K L | Bag, journal, map, powers, skills |
 | 1-9 | Hotbar. Hold a block or the pick to build and dig |
+
+New to the game? Press J and open **How to survive**: fighting, healing, what to gather, and how each Sovereign is beaten.
 
 ## Where things are
 
@@ -43,4 +45,5 @@ Made with TypeScript and Three.js. Everything is generated in code, with no down
 | `src/rpg` | Items, crafting, enchantments, skills, loot |
 | `src/story`, `src/ui` | Campaign, dialogue, menus |
 | `src/audio` | Music and sound effects |
-| `tools` | Automatic playtest |
+| `src/rpg/guide.ts` | What items are for, boss tells and suggested strength |
+| `tools` | Automatic playtests: `smoke.mjs` for the basics, `lessons.mjs` for the opening |

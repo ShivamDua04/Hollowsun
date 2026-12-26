@@ -91,4 +91,5 @@ export const MOVESETS: Record<WeaponClass, Moveset> = {
 /** Last hit of an air combo: drives the enemy back into the ground. */
 export const AIR_FINISH: Tweak = { damage: 1.5, poise: 2, lift: -22, push: 2, recover: 0.28, chain: 0.28, roll: 1.4 };
 export const PLUNGE = { damage: 1.5, perBlock: 0.13, maxDamage: 4, poise: 3, radius: 2.6 };
-export const EXECUTE = { damage: 9, bossDamage: 6, seconds: 1.05 };
+/** On a Sovereign it always takes at least `bossShare` of its full health, or breaking one would not be worth the work. */
+export const EXECUTE = { damage: 9, bossDamage: 6, bossShare: 0.045, seconds: 1.05 };

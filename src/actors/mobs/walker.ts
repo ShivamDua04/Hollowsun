@@ -5,6 +5,11 @@ import type { EnemyStats } from '../enemy';
 import { Creature, type Script, type SpawnOpts } from './creature';
 import { ease } from './motion';
 
+/** Seconds between the parry cue and the blow. */
+const WARNING = 0.42;
+/** How long each swing takes to connect, learned from the last time it did. */
+const REACH = new Map<string, number>();
+
 /**
  * Enemies with a human shape. The figure comes from the shared humanoid model; each kind adds its own
  * gear as a second mesh. Gear follows the hands, or hangs behind and above the body with some slack,
@@ -33,9 +38,17 @@ export abstract class Walker extends Creature {
   protected *strike(anim: HumanoidAnim, seconds: number, blow: () => void, o: { ready?: HumanoidAnim; turn?: number; pitch?: number; speed?: number; step?: number; creep?: number } = {}): Script {
     this.act(o.ready ?? 'heavyCharge', { loop: true, speed: 0.6 / seconds });
     this.glint();
-    yield* this.windup(seconds, { turn: o.turn ?? 7, pitch: o.pitch, creep: o.creep ?? 1.5 });
+    // The word comes the same moment before every blow, however quick the swing that carries it.
+    const key = `${anim}/${o.speed ?? 1.2}`, call = seconds - Math.max(0.04, WARNING - (REACH.get(key) ?? 0.15));
+    let time = 0, called = false;
+    yield* this.windup(seconds, { turn: o.turn ?? 7, pitch: o.pitch, creep: o.creep ?? 1.5, each: (dt) => {
+      if ((time += dt) < call || called) return;
+      called = true;
+      if (this.distTo(this.target) < 6) this.ctx.ui.cue('parry');
+    } });
     let landed = false;
-    const land = () => { if (landed || !this.alive || this.staggered > 0) return; landed = true; blow(); };
+    const land = () => { if (landed || !this.alive || this.staggered > 0) return; landed = true; REACH.set(key, this.ctx.time - from); blow(); };
+    const from = this.ctx.time;
     this.ctx.audio.sfx('swing', { at: this.pos, pitch: o.pitch ?? 0.9 });
     // Steps in further when the target has backed off, so walking away is not enough but a dodge is.
     this.vel.addScaledVector(this.forward(_a), Math.min(10, (o.step ?? 0) + Math.max(0, this.distTo(this.target) - 1.6) * 4));
