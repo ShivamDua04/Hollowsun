@@ -87,7 +87,7 @@ export abstract class Creature extends Enemy {
     if (this.script) {
       const s = this.script;
       this.stepping = true;
-      const over = s.next(this.hasStatus('chill') ? dt * 0.7 : dt).done;
+      const over = s.next(this.hasStatus('chill') || this.hasStatus('blind') ? dt * 0.7 : dt).done;
       this.stepping = false;
       // A parry or a death inside its own blow has already replaced or ended the script.
       if (this.script !== s) s.return(); else if (over) this.finish();
@@ -119,6 +119,7 @@ export abstract class Creature extends Enemy {
   private sense(dt: number) {
     if ((this.senseClock -= dt) > 0) return;
     this.senseClock = 0.2;
+    if (this.hasStatus('blind') && !this.isBoss) { this.lose(); return; }
     const t = this.target, d = t.pos.distanceTo(this.pos);
     if (!t.alive) { if (this.aware) { this.aware = false; this.mood = 'idle'; } return; }
     if (this.site && this.aware && this.pos.distanceTo(this.home) > this.leash && d > 5) { this.aware = false; this.mood = 'return'; return; }
@@ -130,9 +131,16 @@ export abstract class Creature extends Enemy {
     } else if (this.aware && (this.unseen += 0.2) > 5) { this.aware = false; this.mood = 'search'; this.restClock = 6; }
   }
 
+  /** Cannot see: drops what it was doing and gropes towards where the target was. */
+  private lose() {
+    if (!this.aware) return;
+    this.cancel();
+    this.aware = false; this.mood = 'search'; this.restClock = 6;
+  }
+
   /** Spots the target and calls the others nearby. */
   notice(call = true) {
-    if (this.aware || !this.alive || this.mood === 'return') return;
+    if (this.aware || !this.alive || this.mood === 'return' || this.hasStatus('blind')) return;
     this.aware = true; this.unseen = 0; this.lastSeen.copy(this.target.pos);
     this.ready = Math.max(this.ready, 0.7 + Math.random() * 0.6);
     this.cry();

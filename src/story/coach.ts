@@ -1,6 +1,8 @@
 import { SOVEREIGNS, type Ctx, type Damage, type SovereignId } from '../core/contract';
 import { READY, TELLS, bestBlade, foundOn, howTo, usedFor } from '../rpg/guide';
 import type { UI } from '../ui/ui';
+import { foundCount } from '../combat/reactions/discovery';
+import { chance, pair } from '../combat/reactions/hints';
 
 const FLASK = 'ember-flask';
 
@@ -85,6 +87,7 @@ export class Coach {
       else if (c.hp < c.maxHp * 0.45 && flasks > 0) this.tip('heal', 6, ['Z'], `Drink. ${flasks} left`, 4, true);
       else if (c.hp < c.maxHp * 0.3 && !flasks) this.tip('dry', 2, [], this.duel ? 'No flasks left. Finishing moves heal you, and every new form gives one flask back' : 'No flasks left. Finishing moves heal you, or run and rest at a lantern', 5);
       else if (this.unarmed > 1.5) this.tip('unarmed', 5, [String(Math.max(0, r.slots.findIndex((s) => s && r.items.get(s.id)?.kind === 'weapon')) + 1)], 'That is not a sword. Switch back to it');
+      else if (this.react()) return;
       else if (this.idleDread > 18) { this.idleDread = 0; this.tip('rite', 3, ['Q'], 'Your red bar has enough for a rite'); }
       else if (!c.lockOn && this.duel) this.tip('lock', 2, ['T'], 'Lock on, so you never lose sight of them');
       return;
@@ -95,7 +98,15 @@ export class Coach {
     const slot = this.bestSlot(), cost = slot >= 0 ? r.upgradeCost(slot) : null;
     if (told('forge') && cost && cost.ash > 0 && r.ash >= cost.ash && cost.needs.every((n) => r.stock(n.id) >= n.count)) if (this.tip('forge', 6, [], `You can afford ${r.items.get(r.slots[slot]!.id)!.name} +${(r.slots[slot]!.level ?? 0) + 1}. Visit Maren’s forge`)) return;
     if (told('lamp') && !r.homestead.hearth && !r.count('hearth') && r.recipes.some((x) => x.out.id === 'hearth' && r.canCraft(x))) if (this.tip('hearth', 2, ['Tab'], 'You have the parts for a hearth. Make one, and wherever you put it is home', 6)) return;
+    const two = foundCount(ctx) ? null : pair(ctx);
+    if (two && this.tip('pair', 2, two.keys, two.text, 5.5)) return;
     if (r.charms.some((x) => !x) && r.slots.some((s) => s && r.items.get(s.id)?.kind === 'charm')) this.tip('charm', 3, ['Tab'], 'A charm in the bag does nothing. Double-click it to wear it');
+  }
+  /** Points at a reaction within reach. Once a few are known, finding the rest is the player's own business. */
+  private react(): boolean {
+    if (foundCount(this.ctx) >= 3) return false;
+    const c = chance(this.ctx);
+    return !!c && this.tip('react', 5, c.keys, c.text, 4);
   }
   private bestSlot() { const { rpg: r } = this.ctx, best = bestBlade(this.ctx); return r.slots.findIndex((s) => s && r.items.get(s.id)?.kind === 'weapon' && (s.level ?? 0) === best); }
 

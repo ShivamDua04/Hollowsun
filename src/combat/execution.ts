@@ -17,7 +17,7 @@ export class Execution {
 
   constructor(private ctx: Ctx, private combat: Combat, private hits: Hits) {
     ctx.events.on('damage', ({ target, info }) => {
-      if (target === combat.actor || info.kind === 'dot' || !target.alive || !target.hasStatus('stagger') || this.staggered.has(target)) return;
+      if (target === combat.actor || (info.kind === 'dot' && !info.poise) || !target.alive || !target.hasStatus('stagger') || this.staggered.has(target)) return;
       // Poise has just broken. Fodder also has to be weakened, or every second hit would end in a cutscene.
       if (target.isBoss || target.hp < target.maxHp * 0.35) this.expose(target, target.isBoss ? 2.2 : 1.1);
     });
@@ -91,7 +91,7 @@ export class Execution {
     const zone: Zone = { shape: 'arc', from, dir, range: 3, angle: 1, start: from };
     const at = new THREE.Vector3(a.pos.x, a.pos.y + a.height * 0.6, a.pos.z);
     const share = (EXECUTE.bossShare * a.maxHp) / (this.hits.weapon.damage * ctx.rpg.stats.attack);
-    this.hits.strike([a], { damage: a.isBoss ? Math.max(EXECUTE.bossDamage, share) : EXECUTE.damage, poise: 4, push: 9, lift: 5, weight: 1, crit: false }, zone);
+    this.hits.strike([a], { damage: a.isBoss ? Math.max(EXECUTE.bossDamage, share) : EXECUTE.damage, poise: 4, push: 9, lift: 5, weight: 1, crit: false, heavy: true }, zone);
     ctx.hitstop(0.13);
     ctx.slowmo(0.25, 0.45);
     ctx.post.impact(0.9);

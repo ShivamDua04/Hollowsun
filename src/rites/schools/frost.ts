@@ -5,14 +5,10 @@ import { lerp, middle, rand, UP, vec, type Cast, type Rite, type V3 } from '../k
 
 const SNOW = 0xeefcff;
 
-/** Shuts an enemy inside a crystal. */
+/** Shuts an enemy inside a crystal, which combat/reactions/casing.ts draws. */
 export function encase(k: Cast, a: Actor, seconds: number) {
   a.applyStatus('frozen', seconds);
   a.vel.set(0, Math.min(0, a.vel.y), 0);
-  for (let i = 0; i < 7; i++) {
-    const t = (i / 7) * 6.283 + rand(-0.2, 0.2), r = a.radius * 0.75, tilt = rand(0.02, 0.3);
-    k.fx.spike(a.pos.clone().add(vec(Math.cos(t) * r, -0.15, Math.sin(t) * r)), vec(Math.cos(t) * tilt, 1, Math.sin(t) * tilt), { color: k.color, length: a.height * rand(0.65, 1.25), width: a.radius * rand(0.9, 1.4), seconds: seconds * rand(0.95, 1.05), rise: 0.1, fall: 0.06, glow: 0.7 });
-  }
   k.fx.burst(middle(a), { color: SNOW, count: 16, speed: 4, kind: 'flake', size: 0.09, seconds: 1.1, gravity: 4 });
 }
 
