@@ -74,13 +74,13 @@ export class Melee {
     this.execution = new Execution(ctx, combat, this.hits);
   }
 
-  get active() { return !!this.swing || this.execution.active; }
+  get active() { return !!this.swing || this.execution.active || this.combat.arts.active; }
   get plunging() { return this.swing?.kind === 'plunge'; }
   get charge() { return this.swing?.kind === 'charge' ? this.swing.power : 0; }
   /** Past the point where a dodge, guard or rite may take over. Light cuts always are; a heavy cut is not, until it lands. */
   get cancellable() {
     const s = this.swing;
-    if (this.execution.active) return false;
+    if (this.execution.active || this.combat.arts.locked) return false;
     if (!s) return true;
     if (s.kind === 'charge') return s.set.commit.dodge;
     if (s.kind === 'plunge') return false;
@@ -88,16 +88,17 @@ export class Melee {
     return true;
   }
   /** A heavy cut has the body: no dodge and no guard. */
-  get locked() { const s = this.swing; return !!s && ((s.kind === 'charge' && !s.set.commit.dodge) || (s.kind === 'heavy' && s.since < s.set.commit.lock)); }
+  get locked() { const s = this.swing; return this.combat.arts.locked || !!s && ((s.kind === 'charge' && !s.set.commit.dodge) || (s.kind === 'heavy' && s.since < s.set.commit.lock)); }
   /** Builders and rites have to wait while this is true. */
   get committed() { return this.active && !(this.swing && this.swing.since >= 0 && this.cancellable); }
   /** Small hits do not interrupt the current swing. */
-  get armored() { const s = this.swing; return !!s && ((!!s.move.armor && s.since < 0) || s.kind === 'plunge' || (s.kind === 'charge' && !!s.move.armor) || this.unshaken); }
+  get armored() { const s = this.swing; return this.combat.arts.active || !!s && ((!!s.move.armor && s.since < 0) || s.kind === 'plunge' || (s.kind === 'charge' && !!s.move.armor) || this.unshaken); }
   /** The Penitent Plate: a heavy cut that has begun cannot be stopped. */
   get unshaken() { const s = this.swing; return !!s && this.ctx.rpg.wears('penitent-plate') && (s.kind === 'charge' || (s.kind === 'heavy' && s.since < 0)); }
   get moveScale() {
     const s = this.swing;
     if (this.execution.active || s?.kind === 'plunge') return 0;
+    if (this.combat.arts.active) return this.combat.arts.moveScale;
     if (!s) return 1;
     const slow = s.set.commit.slow;
     if (s.kind === 'charge') return slow;
@@ -123,6 +124,7 @@ export class Melee {
   afterDodge(perfect: boolean) { this.dashWindow = perfect ? 0.9 : 0.42; if (perfect) this.sureCrit = true; }
 
   cancel() {
+    this.combat.arts.cancel();
     if (!this.swing) return;
     const { hero } = this.ctx, { kind, move } = this.swing, anim = kind === 'charge' ? 'heavyCharge' : kind === 'plunge' ? 'plunge' : move.anim;
     this.swing = null;
@@ -144,7 +146,7 @@ export class Melee {
     this.execution.update(dt);
 
     if (this.swing) this.run(this.swing, dt);
-    if (this.execution.active) return;
+    if (this.execution.active || combat.arts.active) return;
     if (!combat.canAct) { if (combat.helpless) this.interrupt(); return; }
     if (this.held && this.heldFor >= HOLD && this.swing?.kind !== 'charge' && this.canChange(true)) { this.hold(); return; }
     if (this.wanted > 0 && this.canChange(false)) this.next();
