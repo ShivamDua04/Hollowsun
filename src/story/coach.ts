@@ -6,6 +6,7 @@ import type { Combat } from '../combat/combat';
 import { foundCount } from '../combat/reactions/discovery';
 import { chance, pair } from '../combat/reactions/hints';
 import { hasChain } from '../combat/chain/chain';
+import { ARTS } from '../combat/arts/table';
 
 const FLASK = 'ember-flask';
 
@@ -93,6 +94,7 @@ export class Coach {
       else if (c.hp < c.maxHp * 0.3 && !flasks) this.tip('dry', 2, [], this.duel ? 'No flasks left. Finishing moves heal you, and every new form gives one flask back' : 'No flasks left. Finishing moves heal you, or run and rest at a lantern', 5);
       else if (this.unarmed > 1.5) this.tip('unarmed', 5, [String(Math.max(0, r.slots.findIndex((s) => s && r.items.get(s.id)?.kind === 'weapon')) + 1)], 'That is not a sword. Switch back to it');
       else if (this.mashed()) return;
+      else if (this.art()) return;
       else if (this.react()) return;
       else if (this.idleDread > 18) { this.idleDread = 0; this.tip('rite', 3, ['Q'], 'Your red bar has enough for a rite'); }
       else if (!c.lockOn && this.duel) this.tip('lock', 2, ['T'], 'Lock on, so you never lose sight of them');
@@ -118,6 +120,11 @@ export class Coach {
     if (melee.fumbles < 10) return false;
     melee.fumbles = 0;
     return this.tip('rhythm', 2, ['Click'], 'Clicks before a cut lands are lost and slow you down. Click as each one lands', 5);
+  }
+  /** A weapon art that has never been used, ready in the middle of a fight. */
+  private art(): boolean {
+    const arts = (this.ctx.combat as Combat).arts, id = arts.current;
+    return !!id && arts.ready && !this.ctx.flags.has('art:used') && this.tip('art', 3, ['Right click', 'Click'], `Hold guard and click: ${ARTS[id].name}. Or press H`, 5);
   }
   /** Maren's chain arrives with the first lit lantern. It is taught once, out of a fight. */
   private chain(): boolean {

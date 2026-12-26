@@ -47,6 +47,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) for how to set up, branch and send chang
 | Shift | Tap to dodge, hold to sprint. C while sprinting slides |
 | Left mouse | Attack. Hold for a heavy attack. S + attack launches |
 | Right mouse | Guard. Just before a hit it parries |
+| Right + left mouse, or H | Weapon art: each weapon's own special move, learned by fighting with it |
 | Middle mouse or T | Lock on |
 | B, or a mouse side button | The grave chain. Tap to reel in, hold to swing, let go to fling. Hooks enemies too |
 | Q R F G, X | Powers, and your Domain |
