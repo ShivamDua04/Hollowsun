@@ -15,6 +15,8 @@ You wake in a grave with your own name on it. Where your heart was there is a bl
   3. **Goroth, The Furnace Saint** (ember). Colossal armoured monk, molten core, chains, hammer. Burned his city to keep it warm. Arena: a caldera foundry.
   4. **Shiora, Conductor of the Pale Choir** (frost). Porcelain conductor in a black tailcoat dress, baton, choir of floating masks. Could not bear silence. Arena: a frozen cathedral.
   5. **Nihil, The King Who Is Not There** (void). Empty robes, crown of hands, many eyes, bends gravity. Gave up his own name for peace. Arena: an upturned throne hall.
+- **The Heralds** wait beside the road to each court, one per gap, and fight with a small, forgiving copy of that court's trick: **Ukon** (Raijuna's drummer, drums and the spear to shelter by), **Tetsubin** (Goroth's kettle-monk, kiln-brick plates only heavies crack), **Suzu** (Shiora's understudy, the copy who hums), **Ensō** (Nihil's geometer, down goes away, land on the pale islands) and **The Borrowed** (the shape Vey tried on you first, guard and dodge-behind). Each leaves one charm. Like the Sovereigns they count your cuts: four in a row and they flare.
+- **The Long Night**: after an ending, every Sovereign back to back on your build, timed. It never touches the save; only the best times are kept.
 - **The turn** (after the fifth): the sun was not stolen. *You* opened the sky, 99 days ago, to bring Iori back. Vey answered. Vey is the Sixth Mouth, the one that bit first, and you have been feeding it.
 - **Finale**: the Black Meridian. **Vey** wears your face and uses everything you learned. Then a choice: **Dawn** (give the sun back and lie down again) or **Eclipse** (swallow it and rule the dark).
 

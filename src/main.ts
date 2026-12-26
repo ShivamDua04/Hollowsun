@@ -29,6 +29,10 @@ import { Actors } from './actors/system';
 import { Director } from './actors/director';
 import { Encounters } from './actors/bosses';
 import './actors/mobs';
+import './actors/heralds';
+import { HeraldWatch } from './actors/heralds/watch';
+import { Rush } from './modes/rush';
+import { TRIAL, askNight, takeNight, type NightPlan } from './modes/trial';
 import { Combat } from './combat/combat';
 import { CameraRig } from './combat/camera';
 import { Rites } from './rites/rites';
@@ -109,7 +113,7 @@ class Game {
     this.assemble(seed, mode, saved, stakes);
     this.bind();
     this.applySettings();
-    c.ui.show('title');
+    c.ui.show(this.night && !this.auto ? 'pause' : 'title');
     if (!saved && !fresh && !this.auto && !this.store) c.ui.toast('This browser blocked saving, so progress will not be kept.');
     r.setAnimationLoop((t) => this.frame(t));
   }
@@ -127,6 +131,9 @@ class Game {
     c.time = 0;
     c.interactables = new Map();
     c.flags = new Set(saved?.state.flags);
+    // A Long Night runs on this copy of the world and is never written back.
+    this.night = (saved || this.auto) && c.mode === 'story' ? takeNight() : null;
+    if (this.night) c.flags.add(TRIAL);
     c.hitstop = (s) => { this.stop = Math.max(this.stop, s); };
     c.slowmo = (scale, seconds) => { this.slow = { scale, left: seconds }; };
     c.lightAt = (p, out) => this.lightAt(p, out);
@@ -143,7 +150,8 @@ class Game {
     c.post = new Post(this.renderer);
     c.audio = new Sound();
     c.fx = new Fx(c);
-    c.rpg = new Rpg(c);
+    const rpg = new Rpg(c);
+    c.rpg = rpg;
     c.combat = new Combat(c);
     c.hero = new Hero(c);
     c.cam = new CameraRig(c);
@@ -151,11 +159,12 @@ class Game {
     c.actors = this.actors;
     c.rites = new Rites(c);
     c.ui = new UI(c, {
-      play: () => this.play(), quit: () => { void this.save(); c.ui.show('title'); },
-      newWorld: (o) => void this.newWorld(o), settingsChanged: () => { saveSettings(c.settings); this.applySettings(); }, respawn: () => this.respawn(), again: () => void this.again(),
+      play: () => this.play(), quit: () => { if (this.night) location.reload(); else { void this.save(); c.ui.show('title'); } },
+      newWorld: (o) => void this.newWorld(o), settingsChanged: () => { saveSettings(c.settings); this.applySettings(); }, respawn: () => this.respawn(), again: () => void this.again(), night: (o) => void this.startNight(o),
     });
-    c.story = new Story(c);
-    this.extras = [new Encounters(c), new Director(c), new Ambience(c)];
+    const story = new Story(c);
+    c.story = story;
+    this.extras = this.night ? [new Ambience(c), new Rush(c, this.night, () => rpg.flaskMax)] : [new Encounters(c), new Director(c), new Ambience(c), new HeraldWatch(c, story)];
 
     this.sim = new Simulation(c.world);
     this.debris = new Debris(c.world);
@@ -195,7 +204,7 @@ class Game {
   // --- Saving and lifecycle -----------------------------------------------
 
   save(): Promise<void> {
-    if (!this.store || !this.spawned) return Promise.resolve();
+    if (!this.store || !this.spawned || this.night) return Promise.resolve();
     const c = this.ctx, p = c.player;
     const state: SaveState = {
       seed: c.world.seed, time: c.sky.time, mode: c.mode, spawn: this.spawnPoint.toArray(), flags: [...c.flags], stakes: c.stakes.serialize(),
@@ -237,6 +246,18 @@ class Game {
     location.reload();
   }
 
+  /** Saves, then reloads into a Long Night on the same world. */
+  private async startNight(o: NightPlan) {
+    const c = this.ctx;
+    if (c.mode !== 'story' || c.story.chapter < 7 || this.night) return;
+    await this.save();
+    askNight(o);
+    if (this.auto) return;
+    this.spawned = false;
+    location.reload();
+  }
+  private night: NightPlan | null = null;
+
   private place0() {
     const c = this.ctx, p = c.player;
     p.pos.y = c.world.topSolid(Math.floor(p.pos.x), Math.floor(p.pos.z)) + 1;
@@ -251,7 +272,7 @@ class Game {
     c.ui.show('play');
     c.ui.capture(false);
     if (!this.auto) void this.input.lock();
-    if (first && c.mode === 'story') { const fresh = !c.flags.has('begun'); c.flags.add('begun'); this.begun = true; c.story.begin(fresh); }
+    if (first && c.mode === 'story' && !this.night) { const fresh = !c.flags.has('begun'); c.flags.add('begun'); this.begun = true; c.story.begin(fresh); }
   }
   private begun = false;
 
@@ -535,7 +556,7 @@ class Game {
       c.combat.update(dt);
       c.rites.update(dt);
       c.rpg.update(dt);
-      c.story.update(dt);
+      if (!this.night) c.story.update(dt);
       for (const e of this.extras) e.update(dt);
       this.sim.update(dt);
       this.enterSites();

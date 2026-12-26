@@ -4,6 +4,7 @@ import { TELLS, bestBlade, foundOn, readyFor, readyText, usedFor } from '../../r
 import { hasChain } from '../../combat/chain/chain';
 import { el } from '../dom';
 import { costRow } from './items';
+import { heraldPages } from './heralds';
 import { reactionsPage } from './reactions';
 
 export interface GuidePage { title: string; body: () => HTMLElement[] }
@@ -103,5 +104,6 @@ export function guidePages(ctx: Ctx, known: SovereignId[]): { name: string; page
     ...(known.length ? [{ name: 'Sovereigns', pages: known.map((id): GuidePage => ({ title: SOVEREIGNS[id].name, body: () => [
       el('p', 'goal', ctx.story.slain.has(id) ? 'Given back to the dark.' : readyFor(ctx, id) ? `You are ready. Level ${rpg.level}, weapon +${bestBlade(ctx)}.` : `A fair fight at ${readyText(id)}. You are level ${rpg.level}, with a +${bestBlade(ctx)}.`),
       ...TELLS[id].map(text)] })) }] : []),
+    ...heraldPages(ctx, known),
   ];
 }

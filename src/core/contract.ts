@@ -332,6 +332,8 @@ export interface CombatApi {
   readonly reactions: ReactionsApi;
   readonly dead: boolean;
   readonly invulnerable: boolean;
+  /** In the middle of a dodge. */
+  readonly dodging: boolean;
   /** True while a weapon attack, dodge or cast prevents building. */
   readonly busy: boolean;
   /** 0..1 while a heavy cut is charging. */
@@ -536,6 +538,8 @@ export interface UiHooks {
   settingsChanged(): void; respawn(): void;
   /** New Game+, once an ending has been reached. */
   again(): void;
+  /** The Long Night, a boss rush that never touches the save. */
+  night(o: { heralds: boolean }): void;
 }
 
 // --- World places -----------------------------------------------------------

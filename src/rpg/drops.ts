@@ -21,12 +21,19 @@ export const FOES: Record<string, Foe> = {
   dirgebearer: { xp: 280, ash: 220, drops: [e('spirit-thread', 1, 5, 8), e('frost-tear', 1, 2, 3), e('sun-splinter', 1, 1, 2)] },
   ironpilgrim: { xp: 320, ash: 260, drops: [e('hollow-iron', 1, 6, 9), e('ember-core', 1, 2, 4), e('sun-splinter', 1, 1, 2)] },
   manyhands: { xp: 360, ash: 300, drops: [e('bone-shard', 1, 6, 10), e('void-silk', 1, 2, 4), e('blood-amber', 1, 2, 3), e('sun-splinter', 1, 1, 2)] },
+  'herald-ukon': { xp: 300, ash: 260, drops: [e('storm-glass', 1, 4, 6), e('spirit-thread', 1, 3, 5)] },
+  'herald-tetsubin': { xp: 340, ash: 290, drops: [e('ember-core', 1, 4, 6), e('hollow-iron', 1, 5, 8)] },
+  'herald-suzu': { xp: 380, ash: 320, drops: [e('frost-tear', 1, 4, 6), e('sun-splinter', 1, 1, 1)] },
+  'herald-enso': { xp: 420, ash: 350, drops: [e('void-silk', 1, 4, 6), e('sun-splinter', 1, 1, 2)] },
+  'herald-borrowed': { xp: 460, ash: 380, drops: [e('blood-amber', 1, 4, 6), e('sun-splinter', 1, 1, 2)] },
   ashdeer: { xp: 3, ash: 0, drops: [e('beast-sinew', 0.8, 1, 2)] },
   mournwolf: { xp: 12, ash: 5, drops: [e('beast-sinew', 0.5), e('bone-shard', 0.3), e('blood-amber', 0.05)] },
   gravecrow: { xp: 4, ash: 2, drops: [e('beast-sinew', 0.3), e('fox-coin', 0.01)] },
   emberfox: { xp: 6, ash: 0, drops: [e('ember-core', 0.9), e('cinder', 1, 1, 3)] },
 };
 export const DUNGEON_BOSSES = new Set(['dirgebearer', 'ironpilgrim', 'manyhands']);
+/** One of each, on the road to each court. Not a source anybody should be sent to for materials. */
+export const HERALD_KINDS = new Set(['herald-ukon', 'herald-tetsubin', 'herald-suzu', 'herald-enso', 'herald-borrowed']);
 export const SOVEREIGN_DROPS: Record<SovereignId, Drop[]> = {
   kagerou: [{ id: 'blood-amber', count: 4 }, { id: 'spirit-thread', count: 6 }],
   raijuna: [{ id: 'storm-glass', count: 8 }, { id: 'spirit-thread', count: 4 }],
@@ -88,7 +95,7 @@ const materialsFor = (tier: number) => TIER_MATERIALS.slice(0, Math.max(1, tier)
 
 /** A charm the player lacks from the given rarities, preferring the rarest, or null when they have them all. */
 export function newCharm(rarities: readonly Rarity[], owns: (id: ItemId) => boolean, luck: Luck): ItemId | null {
-  const pool = CHARMS.filter((c) => rarities.includes(c.rarity) && !owns(c.id));
+  const pool = CHARMS.filter((c) => rarities.includes(c.rarity) && !c.herald && !owns(c.id));
   const best = pool.filter((c) => c.rarity === rarities[rarities.length - 1]);
   return pool.length ? luck.pick(best.length && luck.hit('charm/best', 0.65) ? best : pool).id : null;
 }
