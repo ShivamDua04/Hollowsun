@@ -17,7 +17,7 @@ You need a computer with a keyboard and mouse (Mac, Windows or Linux), Google Ch
 3. The first start takes a minute while it fetches its libraries. Then the game opens in your browser at `http://localhost:5280`.
 4. **Keep the black window open while you play.** Close it to stop the game.
 
-Saves live in your browser, tied to that address: use the same browser each time, and do not clear its site data.
+Saves live in your browser, tied to that address: use the same browser each time, and do not clear its site data. To keep a copy, or move a world to another computer, press Esc and choose **Download save**; **Load save** brings it back.
 
 **Updating:** with Git, run `git pull` and start the game again. With a ZIP, download the new one, unzip it over the old folder (your saves are in the browser, so they stay). The launcher rebuilds the game each time it starts.
 
@@ -29,6 +29,14 @@ Saves live in your browser, tied to that address: use the same browser each time
 | "Port 5280 is in use" | The game is already running in another window. Use that one, or close it |
 | Blank or black page | Use a recent Chrome or Edge, and turn on hardware acceleration in its settings |
 | Slow | Press Esc, open Settings and lower the view distance or quality |
+
+## Reporting a problem
+
+Press **F8** (on a Mac laptop, **fn + F8**) the moment something looks or feels wrong, anywhere: in a fight, in a menu, on the death screen. The game pauses and asks for one line ("the Goroth fight felt unfair"). Enter saves the report, Esc saves it without a line. Your browser downloads one file, `hollowsun-report-<date>.json`. Send that file to whoever makes the game.
+
+It holds a picture of the screen, your whole save, your settings, which build you play, your browser and graphics chip, the frame rate, where you stand and what is around you, the last minute of what happened, and any errors. Nothing is sent anywhere by itself.
+
+For developers: `npm run build && node tools/replay.mjs hollowsun-report-<date>.json` prints what the report says and opens the game at that save, place and camera in headless Chrome, writing `.shots/replay.png`. The report file is also a save: **Load save** in the menu accepts it, to play from that moment.
 
 ## Work on it with us
 
@@ -55,6 +63,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) for how to set up, branch and send chang
 | V | First or third person |
 | I J M K L | Bag, journal, map, powers, skills |
 | 1-9 | Hotbar. Hold a block or the pick to build and dig |
+| F8 | Report a problem (on a Mac laptop, fn + F8) |
 
 New to the game? Press J and open **How to survive**: fighting, healing, what to gather, and how each Sovereign is beaten.
 
@@ -74,4 +83,5 @@ New to the game? Press J and open **How to survive**: fighting, healing, what to
 | `src/story`, `src/ui` | Campaign, dialogue, menus |
 | `src/audio` | Music and sound effects |
 | `src/rpg/guide.ts` | What items are for, boss tells and suggested strength |
-| `tools` | Automatic playtests: `smoke.mjs` for the basics, `lessons.mjs` for the opening, `chain.mjs` for the grave chain |
+| `src/report` | F8 bug reports, the event journal behind them, and save files |
+| `tools` | Automatic playtests: `smoke.mjs` for the basics, `lessons.mjs` for the opening, `chain.mjs` for the grave chain, `report.mjs` for bug reports and save files; `replay.mjs` opens a bug report |

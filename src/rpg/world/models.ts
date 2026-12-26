@@ -168,3 +168,28 @@ export const altarHalo = () => once('altar-halo', () => {
   for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; s.slab([[-0.035, 0], [0.035, 0], [0, 0.13 + (i % 3) * 0.05]], 0.012, 0xb765ff, { at: [Math.cos(a) * 0.46, 0, Math.sin(a) * 0.46], turn: [0, -a + Math.PI / 2, 0], glow: 0.85 }); }
   return s;
 });
+
+/** Where the player fell: a long mound of grave soil ringed with stones, their own blade snapped and driven in, and a lantern left burning at the foot. */
+export const graveModel = () => once('grave', () => {
+  const s = new Sculpt(), SOIL = 0x2e2228, LOAM = 0x46343a, ASH = 0x8a8088, STEEL = 0xc9c4d2, CORD = 0xb0142a, FIRE = 0xff4a34, INKY = 0x16121a;
+  for (const [x, z, r, sq] of [[0, 0.05, 0.62, 0.5], [0.06, -0.5, 0.5, 0.46], [-0.05, 0.6, 0.48, 0.42], [0.28, 0.15, 0.36, 0.5], [-0.3, -0.15, 0.38, 0.46]]) s.rock(r, x > 0 ? LOAM : SOIL, { at: [x, 0.02, z] }, sq);
+  // Pale stones laid round it by whoever dug it. Possibly you.
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, r = 0.09 + (i % 3) * 0.02; s.rock(r, i % 2 ? ASH : 0x6b6470, { at: [Math.sin(a) * 0.72, 0.03, Math.cos(a) * 1.18], turn: [0, a, 0] }); }
+  // The blade, broken a hand above the guard and pushed in at the head of the grave.
+  const lean: [number, number, number] = [0.14, 0.3, -0.12], at = (y: number): [number, number, number] => [0.02 - Math.sin(lean[2]) * y, 0.3 + y, -0.86 + Math.sin(lean[0]) * y];
+  s.slab([[-0.055, -0.3], [0.055, -0.3], [0.055, 0.5], [0.018, 0.42], [-0.006, 0.56], [-0.055, 0.47]], 0.018, STEEL, { at: at(0), turn: lean });
+  s.box(0.24, 0.04, 0.08, INKY, { at: at(0.02), turn: lean });
+  s.post(0.028, 0.028, 0.34, 6, 0x2a1c1a, { at: at(-0.17), turn: lean });
+  for (let i = 0; i < 5; i++) s.ring(0.032, 0.01, CORD, { at: at(-0.04 - i * 0.065), turn: lean }, 8);
+  s.box(0.04, 0.34, 0.01, CORD, { at: [0.05, 0.3, -0.78], turn: [0.25, 0.3, 0.18] });
+  // The lantern at the foot.
+  const [lx, ly, lz] = GRAVE_LANTERN;
+  s.post(0.15, 0.17, 0.06, 6, INKY, { at: [lx, 0.07, lz] });
+  s.post(0.12, 0.105, 0.28, 6, FIRE, { at: [lx, ly, lz], glow: 1 });
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; s.box(0.022, 0.29, 0.022, INKY, { at: [lx + Math.sin(a) * 0.125, ly, lz + Math.cos(a) * 0.125] }); }
+  s.post(0.03, 0.16, 0.1, 6, INKY, { at: [lx, ly + 0.19, lz] });
+  s.ring(0.045, 0.01, INKY, { at: [lx, ly + 0.27, lz], turn: [Math.PI / 2, 0, 0] }, 8);
+  return s;
+});
+/** Where the lantern's flame burns, in the model's own space. */
+export const GRAVE_LANTERN: [number, number, number] = [0.22, 0.24, 1.0];

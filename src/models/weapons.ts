@@ -14,6 +14,8 @@ interface Arm {
   base: number; tip: number;
   /** Where the blade starts and ends along -Z, if it lies across the handle. */
   lies?: [number, number];
+  /** Where forging light runs, when it should reach further down than the cutting part. */
+  shine?: [number, number];
   /** Colour it burns in when nothing is enchanted. */
   aura: number;
 }
@@ -102,7 +104,10 @@ const BUILD: Record<ArmId, (s: Sculpt, off: Sculpt) => Omit<Arm, 'geometry' | 'o
     // Legs folded back from the head.
     for (const e of [1, -1]) for (let i = 0; i < 3; i++) s.spike([0, 1.14 + i * 0.018, 0.02 * e], [0.02 * (i - 1), 1.3 - i * 0.05, (0.17 + i * 0.02) * e], [0.05 * (i - 1), 1.0 - i * 0.09, (0.2 + i * 0.035) * e], { w: 0.024 - i * 0.003, t: 0.014, p: i ? dark : iron, tip: hot(0xe02038, 0.5), seg: 6, belly: 0.1 });
     for (const [x, l] of [[0.02, 0.42], [-0.02, 0.3]]) s.spike([0, 1.06, 0.015], [x, 0.98, 0.13], [x * 2, 1.06 - l, 0.13], { w: 0.045, t: 0.005, p: cord, seg: 5, belly: 0.15 });
-    return { base: 1.0, tip: 1.82, aura: ELEMENT_COLOR.blood };
+    // A thread wound up the shaft. Dull until forged, then it burns: in first person the head is far away and the shaft is what you see.
+    const thread = hot(0x3a1620, 0);
+    for (let i = 0; i < 54; i++) { const a = (i / 54) * Math.PI * 9, b = ((i + 1) / 54) * Math.PI * 9, y = 0.24 + i * 0.0155; s.rod([Math.sin(a) * 0.0172, y, Math.cos(a) * 0.0172], [Math.sin(b) * 0.0172, y + 0.0155, Math.cos(b) * 0.0172], 0.0042, 0.0042, thread, 4); }
+    return { base: 1.0, tip: 1.82, shine: [0.24, 1.82], aura: ELEMENT_COLOR.blood };
   },
   // A spine for a shaft and a whole harvest moon for a blade.
   lastharvest(s) {
@@ -263,7 +268,7 @@ export function makeWeapon(id: ArmId, enchant: Element | null = null, uniforms: 
   const u: ToonUniforms = { ...uniforms, uTint: { value: new THREE.Color(enchant ? ELEMENT_COLOR[enchant] : a.aura) }, uTintGlow: { value: glow } };
   const materials: THREE.Material[] = [], groups: THREE.Group[] = [];
   const build = (g: THREE.BufferGeometry) => {
-    const group = new THREE.Group(), edge = blade(g, ...(a.lies ?? [a.base, a.tip] as const), !!a.lies);
+    const group = new THREE.Group(), edge = blade(g, ...(a.lies ?? a.shine ?? [a.base, a.tip] as const), !!a.lies);
     const mats = [bodyMaterial(u, tier ? runeUniforms(tier, edge) : undefined), inkMaterial(u), ...(enchant ? [shimmerMaterial(u)] : [])];
     for (const [i, m] of mats.entries()) { const mesh = new THREE.Mesh(g, m); mesh.castShadow = i === 0; mesh.renderOrder = i; group.add(mesh); }
     if (tier) for (const light of [halo(tier, edge, u), ...(tier >= 2 ? [embers(tier, edge, u)] : [])]) { group.add(light); mats.push(light.material); }

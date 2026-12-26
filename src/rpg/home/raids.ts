@@ -4,6 +4,7 @@ import type { Ctx } from '../../core/contract';
 import { Creature } from '../../actors/mobs/creature';
 import { ITEMS } from '../items';
 import type { Homestead } from './homestead';
+import type { OwedRaid } from './homestead';
 import { assess, WEAK } from './safety';
 
 /** What the land around the hearth would send, and how strong. Weights per kind. */
@@ -19,10 +20,20 @@ const SIEGE = 12;
 /** After this long they give up. */
 const GIVE_UP = 180;
 const CROWD = 40;
+/** Inside this distance of the fire the walls are the player's, and stone is meant to hold. Outside it is only land. */
+const YARD = 12;
+/** Seconds a raider will spend stuck against land it cannot dig before it goes under and comes up nearer. */
+const BURROW = 3;
 const RED = 0xff2e3c;
 const WINDS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
 
-interface Raider { c: Creature; best: number; stuck: number; aware: boolean; /** Its own copy of the fire, to march to. */ goal: THREE.Vector3 }
+interface Raider {
+  c: Creature; best: number; stuck: number; aware: boolean;
+  /** Its own copy of the fire, to march to, and a place beside a wall to try instead. */
+  goal: THREE.Vector3; side: THREE.Vector3;
+  /** Seconds spent against something it cannot dig, and which way it last went round. */
+  blocked: number; turn: number;
+}
 interface Raid {
   /** Where they come from, and the word for it. */
   from: THREE.Vector3; wind: string; angle: number;
@@ -72,6 +83,9 @@ export class Raids {
     }
     if (this.raid) { this.step(dt, d); return; }
     if (!here || this.home.doused) return;
+    // A raid that was under way when the game was left comes back, with whoever was still coming.
+    const owed = this.home.log.owed;
+    if (owed) { if (ctx.world.isReady(h.x, h.z) && !ctx.actors.list.some((a) => a.isBoss && a.alive) && !this.start(owed)) this.home.log.owed = undefined; return; }
     this.home.log.calm += dt;
     if ((this.rollClock -= dt) > 0) return;
     this.rollClock = ROLL;
@@ -81,23 +95,28 @@ export class Raids {
     if (Math.random() < (ROLL / Raids.mean(s.score)) * (ctx.sky.isNight ? 1.6 : 0.5)) this.start();
   }
 
-  /** Sends a raid on its way. Returns false if there is no open ground for them to come from. */
-  start(): boolean {
+  /**
+   * Sends a raid on its way. Returns false if there is no open ground for them to come from.
+   * `owed` is one that was cut short by leaving the game: it comes from the same side, as many as were still coming.
+   */
+  start(owed?: OwedRaid): boolean {
     const h = this.home.hearth;
     if (!h || this.raid || this.home.doused) return false;
-    const plan = this.plan(), base = Math.random() * Math.PI * 2;
+    const plan = this.plan(), base = owed?.angle ?? Math.random() * Math.PI * 2;
     for (let i = 0; i < 16; i++) {
       const angle = base + i * 2.4, from = this.ground(this.fire.x + Math.cos(angle) * 33, this.fire.z + Math.sin(angle) * 33);
       if (!from) continue;
-      const s = this.home.safety?.score ?? 50, level = this.ctx.rpg.level;
-      const total = THREE.MathUtils.clamp(3 + plan.tier + Math.floor(level / 4) + (s < 30 ? 2 : s < 52 ? 1 : 0), 4, 12), first = total >= 7 ? Math.ceil(total * 0.6) : total;
+      const s = this.home.safety?.score ?? 50, level = this.ctx.rpg.level, tier = owed?.tier ?? plan.tier;
+      const total = owed ? THREE.MathUtils.clamp(Math.round(owed.count), 1, 12) : THREE.MathUtils.clamp(3 + plan.tier + Math.floor(level / 4) + (s < 30 ? 2 : s < 52 ? 1 : 0), 4, 12);
+      const first = total >= 7 ? Math.ceil(total * 0.6) : total;
       const bearing = Math.round(((Math.atan2(from.x - this.fire.x, -(from.z - this.fire.z)) / (Math.PI * 2)) * 8 + 8)) % 8;
-      this.raid = { from, wind: WINDS[bearing], angle, left: WARN, waves: first < total ? [first, total - first] : [total], wave: 0, total, members: [], siege: 0, time: 0, beacon: 0, tier: plan.tier, told: new Set() };
+      this.raid = { from, wind: WINDS[bearing], angle, left: WARN, waves: first < total ? [first, total - first] : [total], wave: 0, total, members: [], siege: 0, time: 0, beacon: 0, tier, told: new Set() };
+      this.home.log.owed = { angle, count: total, tier };
       const { audio, ui } = this.ctx;
       audio.sfx('bell', { at: from, pitch: 0.45 });
       audio.sfx('roar', { at: from, volume: 0.6, pitch: 0.7 });
-      ui.subtitle('Vey', `Something is coming for the fire. From the ${this.raid.wind}.`, 5);
-      ui.toast(`A raid. About ${WARN} seconds. Get ready.`);
+      ui.subtitle('Vey', owed ? `They did not forget. ${total === 1 ? 'One is' : `${total} are`} still coming, from the ${this.raid.wind}.` : `Something is coming for the fire. From the ${this.raid.wind}.`, 5);
+      ui.toast(owed ? `The raid is not over. About ${WARN} seconds.` : `A raid. About ${WARN} seconds. Get ready.`);
       return true;
     }
     return false;
@@ -138,6 +157,7 @@ export class Raids {
     if (near && !held) { r.siege += TICK; this.say(r, 'fire', 'They are at the fire. Get back there.'); } else r.siege = Math.max(0, r.siege - TICK * 0.5);
     let left = alive;
     for (let i = r.wave; i < r.waves.length; i++) left += r.waves[i];
+    if (this.home.log.owed) this.home.log.owed.count = left;
     ctx.ui.boss({ name: 'Raid', title: 'Keep them off the fire', hp: left / r.total, phase: r.wave, phases: r.waves.length, color: RED, stagger: r.siege / SIEGE });
     if (r.siege >= SIEGE) this.lose();
     else if (!left) this.win(false);
@@ -167,10 +187,11 @@ export class Raids {
       const c = actors.spawn(kind, at, { tier: r.tier });
       if (!(c instanceof Creature)) continue;
       if (lead) c.crown();
+      c.brand();
       c.sight = 30;
       const goal = this.fire.clone();
       c.march = goal; c.marchPace = 0.85;
-      r.members.push({ c, best: Infinity, stuck: 0, aware: false, goal });
+      r.members.push({ c, best: Infinity, stuck: 0, aware: false, goal, side: new THREE.Vector3(), blocked: 0, turn: Math.random() < 0.5 ? 1 : -1 });
     }
     r.wave++;
   }
@@ -181,17 +202,48 @@ export class Raids {
     if (!c.aware && !c.acting && !c.march && Math.hypot(c.pos.x - this.fire.x, c.pos.z - this.fire.z) > 3.2) { c.march = m.goal; c.marchPace = 0.85; }
     const d = Math.hypot(goal.x - c.pos.x, goal.z - c.pos.z);
     if (m.aware !== c.aware) { m.aware = c.aware; m.best = d; m.stuck = 0; }
-    if (d < m.best - 0.4) { m.best = d; m.stuck = 0; } else m.stuck += TICK;
-    if (m.stuck >= 1.2 && d > 2.6 && !c.flying) this.claw(m, goal, d);
+    if (d < m.best - 0.4) { m.best = d; m.stuck = 0; m.blocked = 0; } else m.stuck += TICK;
+    if (m.stuck < 1.2 || d <= 2.6 || c.flying) return;
+    const met = this.claw(m, goal, d);
+    if (met !== 'dug') this.around(m, goal, d, met === 'stone');
   }
 
-  private claw(m: Raider, goal: THREE.Vector3, d: number) {
+  /**
+   * Nothing to dig, or only stone. At the player's walls they try along the wall for a weaker place, since stone is meant
+   * to hold. Out on the land, a cliff or a boulder is not a defence, so after a while they go under it and come up nearer.
+   */
+  private around(m: Raider, goal: THREE.Vector3, d: number, stone: boolean) {
+    const c = m.c, home = Math.hypot(c.pos.x - this.fire.x, c.pos.z - this.fire.z) < YARD;
+    // In the yard with nothing in front, it is only finding its feet in a hole it dug.
+    if (home && !stone) return;
+    m.blocked += TICK;
+    if (!home && m.blocked >= BURROW) {
+      const back = Math.max(YARD + 2, d - 12), ax = (c.pos.x - goal.x) / d, az = (c.pos.z - goal.z) / d;
+      for (const lean of [0, 0.35, -0.35, 0.7, -0.7]) {
+        const cos = Math.cos(lean), sin = Math.sin(lean), at = this.ground(this.fire.x + (ax * cos - az * sin) * back, this.fire.z + (az * cos + ax * sin) * back);
+        if (!at) continue;
+        c.resurface(at);
+        m.best = Infinity; m.stuck = 0; m.blocked = 0;
+        return;
+      }
+      return;
+    }
+    if (c.march === m.side || m.blocked < 1.2) return;
+    // Five blocks along the wall, the other way from last time.
+    m.turn = -m.turn;
+    const dx = (goal.x - c.pos.x) / d, dz = (goal.z - c.pos.z) / d;
+    m.side.set(c.pos.x - dz * 5 * m.turn, c.pos.y, c.pos.z + dx * 5 * m.turn);
+    c.march = m.side; c.marchPace = 0.85;
+  }
+
+  /** Digs at whatever weak block stands in the way. Says whether it dug, met stone, or found nothing in front. */
+  private claw(m: Raider, goal: THREE.Vector3, d: number): 'dug' | 'stone' | 'clear' {
     const c = m.c, { world, audio, fx } = this.ctx, dx = (goal.x - c.pos.x) / d, dz = (goal.z - c.pos.z) / d;
     for (const reach of [c.radius + 0.5, c.radius + 1.2]) for (let h = 0; h < 2; h++) {
       const x = Math.floor(c.pos.x + dx * reach), y = Math.floor(c.pos.y + 0.2) + h, z = Math.floor(c.pos.z + dz * reach), id = world.get(x, y, z);
       if (id <= 0 || !B.SOLID[id]) continue;
       // Stone holds. They look for another way, which the walls may not have.
-      if (!WEAK[id] || B.isFurniture(id) || world.gen.structures.isProtected(x, y, z)) { m.stuck = 0.6; return; }
+      if (!WEAK[id] || B.isFurniture(id) || world.gen.structures.isProtected(x, y, z)) return 'stone';
       c.yaw = Math.atan2(-dx, -dz);
       const key = ((x + 0x8000) * 0x10000 + (z + 0x8000)) * 128 + y, done = (this.chips.get(key) ?? 0) + TICK / (1.2 + B.BLOCKS[id].hardness * 5);
       const at = _v.set(x + 0.5, y + 0.5, z + 0.5);
@@ -199,16 +251,17 @@ export class Raids {
         this.chips.set(key, done);
         audio.sfx('hit', { at, volume: 0.35, pitch: 0.6 + Math.random() * 0.2 });
         fx.burst(at, { color: 0x6b5a50, count: 4, speed: 1.6, size: 0.06, seconds: 0.5, gravity: 6 });
-        return;
+        return 'dug';
       }
       this.chips.delete(key);
       world.set(x, y, z, B.AIR);
       this.ctx.debris(x, y, z, id);
       audio.sfx('hitHeavy', { at, volume: 0.7, pitch: 0.7 });
       this.say(this.raid!, 'wall', 'They are through the wall.');
-      m.stuck = 0; m.best = Infinity;
-      return;
+      m.stuck = 0; m.best = Infinity; m.blocked = 0;
+      return 'dug';
     }
+    return 'clear';
   }
 
   // --- How it ends ----------------------------------------------------------
@@ -246,6 +299,7 @@ export class Raids {
   private end() {
     for (const m of this.raid?.members ?? []) if (m.c.alive) m.c.crumble();
     this.raid = null;
+    this.home.log.owed = undefined;
     this.chips.clear();
     this.home.log.calm = 0;
     this.ctx.ui.boss(null);

@@ -52,6 +52,15 @@ export class SaveStore {
 
   clear(): Promise<void> { return this.run((s) => s.clear()); }
 
+  /** Everything at once, for a save loaded from a file. */
+  replace(state: SaveState, edits: Iterable<[number, Edits]>): Promise<void> {
+    return this.run((s) => {
+      s.clear();
+      s.put(state, 'state');
+      for (const [k, e] of edits) s.put(e, k);
+    });
+  }
+
   private run(fn: (s: IDBObjectStore) => void): Promise<void> {
     return new Promise((resolve, reject) => {
       const t = this.db.transaction(STORE, 'readwrite');
