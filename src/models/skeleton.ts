@@ -112,6 +112,9 @@ export class PoseSkeleton extends THREE.Skeleton {
   override init() {}
   override update() {}
 
+  /** Takes over the body's pose from another set of clothes. Strands are left to the cloth. */
+  copyPose(from: PoseSkeleton) { for (let i = 0; i < CORE; i++) { this.q[i].copy(from.q[i]); this.p[i].copy(from.p[i]); } }
+
   /** Places a bone from its parent, with a rotation relative to the model. */
   follow(i: number) {
     const parent = this.rig.parent[i];

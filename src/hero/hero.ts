@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import type { Ctx, Element, HeroAnim, HeroApi, HeroMotion, WeaponId } from '../core/contract';
+import type { Ctx, Element, GarbId, HeroAnim, HeroApi, HeroMotion, WeaponId } from '../core/contract';
 import { itemMaterial } from '../materials';
 import { Aura, chestFlame, CHEST_WOUND, handFlame, type Flames } from '../models/aura';
 import { Figure } from '../models/figure';
 import type { GaitInput } from '../models/gait';
+import { dressed, GARB_LOOKS } from '../models/garbs';
 import { BONE } from '../models/skeleton';
 import type { ArmId } from '../models/weapons';
 import { isFlat, itemGeometry } from '../rpg/icons';
@@ -27,6 +28,11 @@ export class Hero implements HeroApi {
   private first = true;
   private weapon: WeaponId | null = null;
   private enchant: Element | null = null;
+  private level = 0;
+  private garb: GarbId = 'grave-coat';
+  /** What the garb's lights head for, and the blaze of a proud moment. */
+  private lamps = 0;
+  private pride = 0;
   private armed: ArmId | null = null;
   private block: number | null = null;
   private blockMaterial = itemMaterial();
@@ -61,10 +67,17 @@ export class Hero implements HeroApi {
   }
   stop(anim?: HeroAnim) { if (!anim || anim === this.current) this.body.animator.stop(); }
 
-  setWeapon(id: WeaponId | null, enchant: Element | null) { this.weapon = id; this.enchant = enchant; this.arm(id); }
+  setWeapon(id: WeaponId | null, enchant: Element | null, level = 0) { this.weapon = id; this.enchant = enchant; this.level = level; this.arm(id); }
+  setGarb(id: GarbId) {
+    if (id === this.garb) return;
+    this.garb = id;
+    for (const f of [this.body, this.view.figure]) { f.dress(dressed(HERO_LOOK, id)); f.uniforms.uTint.value.set(GARB_LOOKS[id].light); }
+  }
+  setGarbGlow(v: number) { this.lamps = v; }
+  flare() { this.pride = 1; }
   private arm(id: ArmId | null) {
     this.armed = id;
-    this.body.setWeapon(id, this.enchant); this.view.figure.setWeapon(id, this.enchant);
+    for (const f of [this.body, this.view.figure]) f.setWeapon(id, this.enchant, this.level);
     this.carry();
   }
   setBlock(id: number | null) {
@@ -110,7 +123,13 @@ export class Hero implements HeroApi {
     this.root.position.copy(m.pos);
     this.root.rotation.y = this.yaw;
     this.flash = Math.max(0, this.flash - dt * 6);
-    for (const f of [body, this.view.figure]) { f.uniforms.uLight.value.copy(m.light); f.uniforms.uFlash.value = this.flash; }
+    this.pride = Math.max(0, this.pride - dt * 0.9);
+    const pride = this.pride * this.pride, tint = body.uniforms.uTintGlow, lamps = tint.value + (this.lamps + pride * 0.8 - tint.value) * (1 - Math.exp(-dt * 10));
+    for (const f of [body, this.view.figure]) {
+      f.uniforms.uTintGlow.value = lamps;
+      if (f.weapon) f.weapon.blaze = pride * 1.6;
+      f.uniforms.uLight.value.copy(m.light); f.uniforms.uFlash.value = this.flash;
+    }
     (this.blockMaterial.uniforms.uLightColor.value as THREE.Color).copy(m.light);
     body.setVisible(!this.first);
     body.update(dt, g, d);

@@ -1,0 +1,26 @@
+import { dot, fill, line, type Layer } from './layer';
+
+/** Coat on a hanger: body, both sleeves, and the dark gap down the front. */
+const coat = (a: string, b: string, inside: string, hem = 'L78 92L68 88L60 94L50 88L40 94L32 88L22 92'): Layer[] => [
+  fill('M30 22L8 60L20 68L34 46ZM70 22L92 60L80 68L66 46Z', [a, b]),
+  fill(`M36 12C42 20 58 20 64 12L76 24L72 50${hem}L28 50L24 24Z`, [a, b]),
+  fill('M43 17L57 17L54 50L60 90L50 88L40 90L46 50Z', inside),
+];
+
+/** Flat pictures of the garbs and of what they are made from. The bag shows the real model; these lie on the ground. */
+export const GARB_ART: Record<string, Layer[]> = {
+  'grave-coat': [...coat('#5a4c50', '#1c1518', '#a01424'), line('M36 14L46 50M64 14L54 50', '#a01424', 3), line('M10 58L21 66M90 58L79 66', '#c8102e', 5)],
+  'wolf-pelt': [...coat('#6a4e3e', '#2c1e18', '#1a1210'), fill('M36 10L22 22L10 40L20 38L18 50L30 42L34 52L42 40L50 48L58 40L66 52L70 42L82 50L80 38L90 40L78 22L64 10L50 24Z', ['#d4d2d6', '#6c6a74']), fill('M34 60L42 50L58 50L66 60L56 84L50 90L44 84Z', ['#c8c6cc', '#7a7882']), fill('M34 60L34 44L43 52ZM66 60L66 44L57 52Z', '#8a8892'), fill('M40 63L47 66L41 67ZM60 63L53 66L59 67Z', '#ffa23c', { glow: '#ffa23c' }), fill(dot(50, 87, 3), '#120d10')],
+  'crow-mantle': [fill('M50 10C70 12 84 26 88 48L96 84L82 74L78 94L66 80L58 96L50 82L42 96L34 80L22 94L18 74L4 84L12 48C16 26 30 12 50 10Z', ['#3d4c78', '#0c0c14']), line('M50 20L50 78M38 24L30 76M62 24L70 76M27 34L16 70M73 34L84 70', '#7f93ff', 2, { alpha: 0.8 }), fill('M40 12C44 4 58 4 62 13L84 24L60 26C50 28 40 22 40 12Z', ['#efe4cc', '#8a7a64']), fill(dot(54, 15, 3), '#7f93ff', { glow: '#7f93ff' })],
+  'penitent-plate': [fill('M22 40C22 12 78 12 78 40L78 92L22 92Z', ['#7a7680', '#34313a']), line('M34 40C34 26 66 26 66 40', '#ffd08a', 2.6, { glow: '#ffd08a' }), line('M36 52L64 52M36 62L56 62M40 72L62 72', '#ffd08a', 2.4, { alpha: 0.75 }), line('M12 24L88 90M88 24L12 90', '#120e14', 8), line('M12 24L88 90M88 24L12 90', '#b4a89e', 4, { alpha: 0.95 })],
+  'crimson-haori': [...coat('#d8243a', '#5c0a16', '#19151b', 'L82 78L74 74L70 90L60 78L50 92L40 78L30 90L26 74L18 78'), line('M8 60L20 68M92 60L80 68', '#efe6da', 4), line('M62 30L60 46M66 30L64 46M70 31L68 47M58 42L74 32', '#ffd9d9', 2)],
+  'storm-train': [...coat('#f4f2fa', '#9a9cc0', '#232c52', 'L84 94L72 86L64 97L50 88L36 97L28 86L16 94'), line('M22 24A34 34 0 0 1 78 24', '#e0b45c', 3.4), fill([[22, 24], [33, 11], [50, 6], [67, 11], [78, 24]].map(([x, y]) => dot(x, y, 5)).join(''), ['#d8f0ff', '#4a7ac0'], { glow: '#6fb7ff' }), line('M34 54L30 84M66 54L70 84', '#e0b45c', 2.4)],
+  'furnace-habit': [...coat('#4c4250', '#16121a', '#0d0a0e', 'L80 92L70 86L62 95L50 87L38 95L30 86L20 92'), fill('M22 14C10 18 6 32 10 42L32 34L34 14ZM78 14C90 18 94 32 90 42L68 34L66 14Z', ['#6a5c6c', '#1c181d']), fill(dot(50, 48, 15), ['#ffcf6b', '#ff4a10'], { glow: '#ff7a1f' }), line('M42 35L42 61M50 33L50 63M58 35L58 61', '#1c181d', 3), line('M22 92L30 86L38 95L50 87L62 95L70 86L78 92', '#ff7a1f', 3, { glow: '#ff7a1f' })],
+  'pale-tailcoat': [...coat('#2c2c3a', '#08080c', '#e8eef4', 'L74 60L64 96L56 60L50 58L44 60L36 96L26 60'), line('M66 62L63 88M62 62L61 84M34 62L37 88M38 62L39 84', '#b9c6d4', 1.6), fill('M22 14C30 14 33 22 31 30C29 36 24 38 20 36C14 32 13 16 22 14ZM78 14C70 14 67 22 69 30C71 36 76 38 80 36C86 32 87 16 78 14Z', ['#ffffff', '#b8b4c0']), fill('M20 29L27 29L23 33ZM73 29L80 29L77 33Z', '#a8f0ff', { glow: '#a8f0ff' })],
+  'empty-robe': [...coat('#4a3270', '#0e0818', '#3d1a78', 'L88 94L76 86L68 97L58 87L50 97L42 87L32 97L24 86L12 94'), fill('M50 34C62 34 70 42 74 48C70 54 62 62 50 62C38 62 30 54 26 48C30 42 38 34 50 34Z', '#e0d8ee'), fill(dot(50, 48, 11), ['#c890ff', '#5a1ac0'], { glow: '#9a4dff' }), fill('M47 39L53 39L53 57L47 57Z', '#050308')],
+  'haori-scrap': [fill('M16 14L78 8L88 40L74 44L84 66L66 62L64 90L50 72L36 94L34 68L18 78L24 48L10 44Z', ['#d8243a', '#5c0a16']), line('M18 16L78 10', '#efe6da', 6), line('M40 30L36 52M48 29L44 51M56 28L52 50M64 27L60 49M32 47L70 30', '#ffd9d9', 2.6)],
+  'veil-train': [fill('M34 6L66 6C70 34 84 62 94 90L80 82L70 96L58 84L46 97L34 84L20 94L6 88C18 62 30 34 34 6Z', ['#f4f2fa', '#8a8cb4']), line('M50 10L48 80M42 12C38 40 30 64 22 86M58 12C62 40 72 64 80 80', '#e0b45c', 2.4), fill('M6 88L18 72L26 84L34 74L46 90L58 76L70 88L80 72L94 90L80 82L70 96L58 84L46 97L34 84L20 94Z', '#2a2438')],
+  'saints-plate': [fill('M20 16L50 6L80 16L84 50L66 88L50 96L34 88L16 50Z', ['#6a5c6c', '#1c181d']), line('M50 8L44 30L58 44L46 62L56 78L50 94M44 30L24 38M58 44L80 40M46 62L30 74', '#ff7a1f', 4, { glow: '#ff5a14' }), line('M22 18L50 9L78 18', '#c08a4a', 4)],
+  'choir-button': [fill(dot(50, 50, 40), ['#ffffff', '#a8a4b4']), line(dot(50, 50, 31), '#c8c4d0', 3), fill(`${dot(40, 42, 4.6)}${dot(60, 42, 4.6)}`, '#120e16'), fill('M42 60C42 54 58 54 58 60C58 70 42 70 42 60Z', '#120e16'), line('M40 42L60 42', '#a8f0ff', 2.4, { glow: '#a8f0ff' }), line('M72 20L62 34L70 44', '#8a8494', 2)],
+  'empty-sleeve': [fill('M30 6L64 12L78 60L90 88L70 82L58 96L44 84L28 94L20 80Z', ['#4a3270', '#0e0818']), fill('M20 80L32 74L56 78L78 72L90 88L70 82L58 96L44 84L28 94Z', '#2a0a58'), line('M44 78C40 60 46 52 44 40M54 80C54 64 60 56 58 46M64 78C68 66 70 62 70 56', '#8a6ab8', 4.6), line('M44 40L41 33M58 46L58 38M70 56L73 49', '#d8c8f0', 3)],
+};

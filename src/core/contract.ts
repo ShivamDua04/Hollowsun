@@ -39,6 +39,11 @@ export const WEAPON_CLASS: Record<WeaponId, WeaponClass> = {
   sixthmouth: 'katana',
 };
 
+/** What the hero wears. The first is what he was buried in, the last five are made from what Sovereigns leave. */
+export type GarbId =
+  | 'grave-coat' | 'wolf-pelt' | 'crow-mantle' | 'penitent-plate'
+  | 'crimson-haori' | 'storm-train' | 'furnace-habit' | 'pale-tailcoat' | 'empty-robe';
+
 // --- Actors and damage ------------------------------------------------------
 
 export type Team = 'player' | 'hollow' | 'beast' | 'neutral';
@@ -138,7 +143,13 @@ export interface HeroApi {
   play(anim: HeroAnim, o?: { speed?: number; onHit?: () => void }): number;
   stop(anim?: HeroAnim): void;
   readonly current: HeroAnim | null;
-  setWeapon(id: WeaponId | null, enchant: Element | null): void;
+  /** `level` is how far it has been forged, which changes how it looks. */
+  setWeapon(id: WeaponId | null, enchant: Element | null, level?: number): void;
+  setGarb(id: GarbId): void;
+  /** How brightly the garb's lights burn, 0..1. Shows what its effect has stored. */
+  setGarbGlow(v: number): void;
+  /** Lets the held weapon and the garb blaze up for a moment. */
+  flare(): void;
   /** Shows a block (or nothing) in the hand instead of a weapon. */
   setBlock(id: number | null): void;
   /** Flaming aura around the body. 0 is off, 1 is full power. */
@@ -197,7 +208,7 @@ export interface FxApi {
   /** Warning shape on the ground before an enemy attack lands. */
   telegraph(at: THREE.Vector3, o: { color: number; radius: number; seconds: number; dir?: THREE.Vector3; angle?: number; length?: number }): void;
   /** Ribbon that follows two moving points until `alive` returns false. */
-  trail(sample: (base: THREE.Vector3, tip: THREE.Vector3) => void, o: { color: number; seconds?: number; alive: () => boolean }): void;
+  trail(sample: (base: THREE.Vector3, tip: THREE.Vector3) => void, o: { color: number; seconds?: number; alive: () => boolean; boost?: number }): void;
   /** Short-lived glow. There is no per-block light cost. */
   light(at: THREE.Vector3, o: { color: number; intensity: number; radius: number; seconds: number }): void;
   smoke(at: THREE.Vector3, o: { color: number; count?: number; size?: number; seconds?: number; rise?: number }): void;
@@ -345,7 +356,7 @@ export type ItemId = string; // weapons use WeaponId, blocks use `block:<number>
 export type Rarity = 'common' | 'rare' | 'cursed' | 'sovereign';
 export interface EnchantDef { id: string; name: string; element: Element; description: string; maxLevel: number }
 export interface ItemDef {
-  id: ItemId; name: string; kind: 'weapon' | 'tool' | 'block' | 'consumable' | 'material' | 'charm' | 'key';
+  id: ItemId; name: string; kind: 'weapon' | 'tool' | 'block' | 'consumable' | 'material' | 'charm' | 'garb' | 'key';
   rarity: Rarity; description: string; stack: number;
   weapon?: { class: WeaponClass; damage: number; speed: number; poise: number; element: Element };
   use?: (ctx: Ctx) => boolean;
@@ -372,6 +383,9 @@ export interface RpgApi {
   readonly heldDef: ItemDef | null;
   /** Equipped charms, up to 3. */
   readonly charms: (ItemStack | null)[];
+  /** What is worn over it all, and everything in the wardrobe, which takes no room in the bag. */
+  readonly garb: GarbId;
+  readonly garbs: ReadonlySet<GarbId>;
   readonly level: number; readonly xp: number; readonly xpNext: number;
   /** Ash: dropped by the Hollow, spent on forging, enchanting and skills. */
   ash: number;
@@ -383,6 +397,12 @@ export interface RpgApi {
   select(slot: number): void;
   move(from: number, to: number): void;
   equipCharm(slot: number, index: number): void;
+  /** Puts on a garb you own. */
+  equipGarb(id: GarbId): boolean;
+  /** True while a charm or garb is worn. */
+  wears(id: ItemId): boolean;
+  /** The garb's chance to make a blow miss. True if it did. */
+  wardOff(d: Damage): boolean;
   /** Uses a consumable in a slot. */
   use(slot: number): boolean;
   canCraft(r: Recipe): boolean;
@@ -490,6 +510,13 @@ export interface GameEvents {
   damage: { target: Actor; info: Damage; dealt: number };
   kill: { actor: Actor; byPlayer: boolean; info: Damage };
   parry: { attacker: Actor | null };
+  /** A blow was stopped by the guard, but not parried. */
+  blocked: { attacker: Actor | null };
+  /** A jump taken off nothing but air. */
+  airJump: Record<string, never>;
+  perfectDodge: { attacker: Actor | null };
+  /** The player's weapon came down. `victims` are those it hurt or was stopped by. */
+  swung: { kind: 'light' | 'heavy' | 'sprint' | 'launcher' | 'air' | 'charge' | 'plunge'; from: THREE.Vector3; dir: THREE.Vector3; range: number; landed: number; victims: readonly Actor[] };
   playerDeath: Record<string, never>;
   respawn: Record<string, never>;
   cast: { rite: RiteDef; charge: number };
@@ -501,6 +528,8 @@ export interface GameEvents {
   chestOpened: { marker: Marker };
   itemGained: { id: ItemId; count: number };
   crafted: { recipe: Recipe };
+  /** A weapon was tempered to a new level. */
+  forged: { stack: ItemStack };
   enchanted: { stack: ItemStack; enchant: string };
   levelUp: { level: number };
   riteLearned: { rite: RiteDef };

@@ -1,6 +1,7 @@
 import { BLOCKS } from '../../blocks';
-import type { Ctx, ItemStack } from '../../core/contract';
+import type { Ctx, GarbId, ItemStack } from '../../core/contract';
 import { button, el } from '../dom';
+import { Mirror, Wardrobe } from './garb';
 import { itemCard } from './items';
 import { Recipes } from './craft';
 
@@ -9,7 +10,7 @@ type Cell = { kind: 'slot' | 'charm'; i: number };
 /** Slots that can be rearranged by dragging, or by clicking one and then another. */
 export class Bag {
   readonly root = el('div', 'bag');
-  private grid = el('div', 'grid'); private bar = el('div', 'grid hot'); private charms = el('div', 'grid charms'); private info = el('div', 'info'); private craft: Recipes;
+  private grid = el('div', 'grid'); private bar = el('div', 'grid hot'); private charms = el('div', 'grid charms'); private wardrobe: Wardrobe; private mirror = new Mirror(); private sheet = el('dl', 'stats'); private info = el('div', 'info'); private craft: Recipes;
   private ghost = el('img', { class: 'ghost', attr: { alt: '' } });
   /** What the detail pane goes back to when nothing is under the pointer. */
   private chosen: Cell; private sure = false;
@@ -20,10 +21,9 @@ export class Bag {
     this.ghost.hidden = true;
     this.chosen = { kind: 'slot', i: ctx.rpg.selected };
     this.craft = new Recipes(ctx, 'hand', () => { this.paint(); this.redraw(); });
-    const s = ctx.rpg.stats, pct = (v: number) => `${Math.round(v * 100)}%`;
-    const stats: [string, string][] = [['Health', String(Math.round(s.maxHp))], ['Dread', String(Math.round(s.maxDread))], ['Stamina', String(Math.round(s.maxStamina))], ['Attack', pct(s.attack)], ['Rites', pct(s.rite)], ['Defence', pct(s.defense)], ['Critical', `${pct(s.critChance)} for ${pct(s.critDamage)}`], ['Lifesteal', pct(s.lifesteal)]];
+    this.wardrobe = new Wardrobe(ctx, (id) => { this.mirror.shows = id; }, (...content) => this.info.replaceChildren(...content), () => this.tally());
     this.root.append(
-      el('div', 'left', el('div', 'bag-head', el('h2', {}, 'What you carry'), button([el('span', {}, 'Sort'), el('kbd', {}, 'R')], 'small', () => this.sort())), this.grid, el('h4', {}, 'In reach'), this.bar, el('h4', {}, 'Charms'), this.charms, el('dl', 'stats', ...stats.map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v))))),
+      el('div', 'left', el('div', 'bag-head', el('h2', {}, 'What you carry'), button([el('span', {}, 'Sort'), el('kbd', {}, 'R')], 'small', () => this.sort())), this.grid, el('h4', {}, 'In reach'), this.bar, el('div', 'wear', this.mirror.root, el('div', {}, el('h4', {}, 'Garb'), this.wardrobe.root, el('h4', {}, 'Charms'), this.charms)), this.sheet),
       el('div', 'right', this.info, el('h2', {}, 'Made by hand'), this.craft.root), this.ghost);
     for (let i = 9; i < 36; i++) this.grid.append(this.cell({ kind: 'slot', i }));
     for (let i = 0; i < 9; i++) this.bar.append(this.cell({ kind: 'slot', i }));
@@ -33,6 +33,12 @@ export class Bag {
     this.root.querySelector('.left')!.addEventListener('pointerleave', () => this.describe());
     this.root.addEventListener('keydown', (e) => { if (e.code === 'KeyR') this.sort(); else if (e.code === 'KeyX') this.salvage(); });
     this.paint();
+  }
+
+  private tally() {
+    const s = this.ctx.rpg.stats, pct = (v: number) => `${Math.round(v * 100)}%`;
+    const stats: [string, string][] = [['Health', String(Math.round(s.maxHp))], ['Dread', String(Math.round(s.maxDread))], ['Stamina', String(Math.round(s.maxStamina))], ['Attack', pct(s.attack)], ['Rites', pct(s.rite)], ['Defence', pct(s.defense)], ['Critical', `${pct(s.critChance)} for ${pct(s.critDamage)}`], ['Lifesteal', pct(s.lifesteal)]];
+    this.sheet.replaceChildren(...stats.map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v))));
   }
 
   private at(c: Cell): ItemStack | null { return (c.kind === 'slot' ? this.ctx.rpg.slots : this.ctx.rpg.charms)[c.i] ?? null; }
@@ -123,6 +129,7 @@ export class Bag {
   }
 
   private paint() {
+    this.tally();
     const r = this.ctx.rpg;
     this.sig = JSON.stringify([r.slots, r.charms]);
     for (const { el: e, at } of this.cells) {
@@ -136,7 +143,7 @@ export class Bag {
     this.craft.paint();
     this.describe();
   }
-  update() { if (!this.held && JSON.stringify([this.ctx.rpg.slots, this.ctx.rpg.charms]) !== this.sig) this.paint(); }
+  update(dt: number) { this.mirror.update(dt); if (!this.held && JSON.stringify([this.ctx.rpg.slots, this.ctx.rpg.charms]) !== this.sig) this.paint(); }
 }
 
 /** Builder mode: every block there is, for free. */
@@ -144,6 +151,7 @@ export function blockShelf(ctx: Ctx): HTMLElement {
   const root = el('div', 'shelf'), name = el('span', 'hover', 'Click a block to hold it. Press 1 to 9 to choose where it goes.'), bar = el('div', 'grid hot');
   const paint = () => bar.replaceChildren(...ctx.rpg.slots.slice(0, 9).map((s, i) => el('button', { class: `slot${i === ctx.rpg.selected ? ' on' : ''}`, attr: { type: 'button', 'aria-label': s ? ctx.rpg.items.get(s.id)?.name ?? s.id : 'Empty slot' }, on: { click: () => { ctx.rpg.select(i); paint(); } } }, s ? el('img', { attr: { src: ctx.rpg.icon(s.id), alt: '' } }) : null, el('kbd', {}, String(i + 1)))));
   const take = (id: string) => { ctx.rpg.slots[ctx.rpg.selected] = { id, count: 99 }; ctx.audio.sfx('equip', { volume: 0.6 }); paint(); };
+  const wear = (id: string) => { ctx.rpg.equipGarb(id as GarbId); };
   const groups = el('div', 'groups');
   for (const cat of ['Building', 'Decoration', 'Nature', 'Colour'] as const) {
     groups.append(el('h4', {}, cat), el('div', 'grid wide', ...BLOCKS.filter((b) => b?.category === cat).map((b) => {
@@ -151,8 +159,7 @@ export function blockShelf(ctx: Ctx): HTMLElement {
       return el('button', { class: 'slot', attr: { type: 'button', 'aria-label': b.name }, on: { click: () => take(id), pointerenter: say, focus: say } }, el('img', { attr: { src: ctx.rpg.icon(id), alt: '' } }));
     })));
   }
-  const extras = [...ctx.rpg.items.values()].filter((d) => d.kind === 'weapon' || d.kind === 'tool');
-  if (extras.length) groups.append(el('h4', {}, 'Arms'), el('div', 'grid wide', ...extras.map((d) => { const say = () => { name.textContent = d.name; }; return el('button', { class: 'slot', data: { rarity: d.rarity }, attr: { type: 'button', 'aria-label': d.name }, on: { click: () => take(d.id), pointerenter: say, focus: say } }, el('img', { attr: { src: ctx.rpg.icon(d.id), alt: '' } })); })));
+  for (const [title, kinds, choose] of [['Arms', ['weapon', 'tool'], take], ['Garbs', ['garb'], wear]] as const) groups.append(el('h4', {}, title), el('div', 'grid wide', ...[...ctx.rpg.items.values()].filter((d) => (kinds as readonly string[]).includes(d.kind)).map((d) => { const say = () => { name.textContent = d.name; }; return el('button', { class: 'slot', data: { rarity: d.rarity }, attr: { type: 'button', 'aria-label': d.name }, on: { click: () => choose(d.id), pointerenter: say, focus: say } }, el('img', { attr: { src: ctx.rpg.icon(d.id), alt: '' } })); })));
   paint();
   root.append(el('div', 'shelf-head', el('h2', {}, 'Everything'), name), groups, bar);
   root.addEventListener('keydown', (e) => { const n = /^Digit([1-9])$/.exec(e.code); if (n) { ctx.rpg.select(+n[1] - 1); paint(); } });

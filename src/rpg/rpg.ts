@@ -1,6 +1,6 @@
 import { type ArmId, weaponIcon } from '../models/weapons';
 import * as THREE from 'three';
-import type { Actor, Ctx, ItemDef, ItemId, ItemStack, Marker, PlayerStats, Rarity, Recipe, SovereignId } from '../core/contract';
+import type { Actor, Ctx, Damage, GarbId, ItemDef, ItemId, ItemStack, Marker, PlayerStats, Rarity, Recipe, SovereignId } from '../core/contract';
 import { SOVEREIGNS } from '../core/contract';
 import { blockId } from '../blocks';
 import { CHARM_BY_ID, type Condition } from './charms';
@@ -8,11 +8,15 @@ import { FLASK } from './consumables';
 import { DUNGEON_BOSSES, FOES, Luck, SOVEREIGN_DROPS, foeAsh, foeXp, hasFinds, newCharm, rollBlock, rollChest, rollFoe, type ChestType, type Drop } from './drops';
 import { BASE_FLASKS, DEATH_TOLL, DUPLICATE_ASH, MAX_LEVEL, MAX_WEAPON_LEVEL, SOVEREIGN_REWARD, UPGRADE_DISCOUNT, enchantAsh, enchantReagents, ashScale, enchantSlots, salvageAsh, tierScale, upgradeAsh, upgradeNeeds, weaponPower, xpForLevel } from './economy';
 import { ENCHANTS, ENCHANT_BY_ID } from './enchants';
+import { GarbEffects } from './garb-effects';
+import { FIRST_GARB, GARBS, isGarb, REMNANTS } from './garbs';
 import type { RpgHost } from './host';
 import { itemIcon } from './icons';
 import { itemArt } from './art/paint';
+import { garbIcon } from '../models/mannequin';
 import { HOTBAR, Inventory, SLOTS } from './inventory';
 import { ITEMS, SOVEREIGN_RELIC, SOVEREIGN_WEAPON, blockItem } from './items';
+import { Moments } from './moments';
 import { noMods, type PartialMods } from './mods';
 import { Procs } from './procs';
 import { RECIPES } from './recipes';
@@ -26,7 +30,7 @@ type Slot = ItemStack | null;
 /** Fields may be missing in saves from older versions, and unknown in saves from newer ones. */
 interface Saved {
   version: number;
-  slots: Slot[]; charms: Slot[]; selected: number;
+  slots: Slot[]; charms: Slot[]; garb: GarbId; garbs: GarbId[]; selected: number;
   level: number; xp: number; ash: number; bonusPoints: number; ranks: Record<string, number>;
   forged: number; crafted: string[]; slain: SovereignId[]; seen: ItemId[]; home: [number, number, number] | null;
   misses: Record<string, number>; placed: string[]; ground: SavedPickup[]; remains: SavedRemains | null;
@@ -48,6 +52,8 @@ export class Rpg implements RpgHost, StatSource {
   readonly enchants = ENCHANTS;
   readonly skills = SKILLS;
   readonly charms: Slot[] = [null, null, null];
+  garb: GarbId = FIRST_GARB;
+  readonly garbs = new Set<GarbId>([FIRST_GARB]);
   readonly stats: PlayerStats = newStats();
   readonly buffs = new Map<string, Buff>();
   selected = 0; level = 1; xp = 0; ash = 0;
@@ -65,13 +71,15 @@ export class Rpg implements RpgHost, StatSource {
   private duelling = false;
   private crafted = new Set<string>();
   private fallen = new Set<SovereignId>();
-  /** Charms and weapons ever held, so chests keep offering new ones even after old ones are sold. */
+  /** Charms, garbs and weapons ever held, so chests keep offering new ones even after old ones are sold. */
   private seen = new Set<ItemId>();
   /** Placed blocks that would otherwise pay out as if they were natural. */
   private placed = new Set<string>();
   private unknown: ItemStack[] = [];
   private luck = new Luck();
   private procs: Procs;
+  private tricks: GarbEffects;
+  private moments: Moments;
   private glow = new Glow();
   private pickups: Pickups;
   private props: PlacedProps;
@@ -83,9 +91,11 @@ export class Rpg implements RpgHost, StatSource {
   constructor(private ctx: Ctx) {
     this.free = ctx.mode === 'builder';
     this.procs = new Procs(ctx);
+    this.tricks = new GarbEffects(ctx, this.procs);
+    this.moments = new Moments(ctx, () => this.duelling);
     this.pickups = new Pickups(ctx, {
       collect: (id, n) => this.collect(id, n), ash: (n) => { this.ash += n; },
-      room: (id) => this.bag.room(id) > 0, range: () => 5.5 + this.mods.magnet,
+      room: (id) => isGarb(id) || this.bag.room(id) > 0, range: () => 5.5 + this.mods.magnet,
     });
     this.props = new PlacedProps(ctx, {
       loot: (type, tier, at) => this.openChest(type, tier, at),
@@ -102,6 +112,7 @@ export class Rpg implements RpgHost, StatSource {
   private stock() {
     const put = (i: number, id: ItemId, count: number) => { this.slots[i] = { id, count }; };
     if (this.free) {
+      for (const g of GARBS) this.garbs.add(g.id);
       put(0, 'gravebrand', 1); put(1, 'gravepick', 1);
       BUILDER_BLOCKS.forEach((k, i) => put(i + 2, blockItem(blockId(k)), 99));
       BUILDER_BAG.forEach((id, i) => put(HOTBAR + i, id, ITEMS.get(id)!.stack));
@@ -139,24 +150,33 @@ export class Rpg implements RpgHost, StatSource {
   get flaskPower() { return Math.max(0.1, 1 + this.mods.flaskHeal); }
   get slain() { return this.fallen.size; }
 
-  count(id: ItemId) { return this.bag.count(id); }
+  count(id: ItemId) { return isGarb(id) ? +this.garbs.has(id) : this.bag.count(id); }
   owns(id: ItemId) { return this.count(id) > 0 || this.wears(id); }
-  wears(id: string) { return this.charms.some((c) => c?.id === id); }
+  wears(id: string) { return this.garb === id || this.charms.some((c) => c?.id === id); }
+  wardOff(d: Damage) { return this.tricks.wardOff(d); }
 
   /** Whatever does not fit is laid at the player's feet, never lost. */
   give(id: ItemId, count = 1, silent = false) {
     if (!ITEMS.has(id) || !(count > 0)) return;
+    if (isGarb(id)) { this.hang(id, silent); return; }
     const left = this.bag.add(id, Math.floor(count));
     if (left < count) this.note(id);
     if (left > 0) { this.pickups.item(id, left, this.ctx.player.pos.clone().setY(this.ctx.player.pos.y + 1)); if (!silent) this.ctx.ui.toast('Your bag is full. It fell at your feet.'); }
     if (left < count && !silent) this.ctx.events.emit('itemGained', { id, count: count - left });
   }
+  /** Garbs go to the wardrobe. A second copy is only cloth. */
+  private hang(id: GarbId, silent = false) {
+    if (this.garbs.has(id)) { this.ash += DUPLICATE_ASH[ITEMS.get(id)!.rarity]; return; }
+    this.garbs.add(id);
+    if (!silent) this.ctx.events.emit('itemGained', { id, count: 1 });
+  }
   take(id: ItemId, count = 1) { return this.bag.take(id, Math.floor(count), this.selected); }
 
-  private note(id: ItemId) { const k = ITEMS.get(id)?.kind; if (k === 'charm' || k === 'weapon') this.seen.add(id); }
+  private note(id: ItemId) { const k = ITEMS.get(id)?.kind; if (k === 'charm' || k === 'weapon' || Object.values(REMNANTS).some((r) => r.id === id)) this.seen.add(id); }
   private hasSeen = (id: ItemId) => this.seen.has(id) || this.owns(id);
 
   private collect(id: ItemId, count: number): number {
+    if (isGarb(id)) { this.hang(id); return 0; }
     const left = this.bag.add(id, count);
     if (left < count) this.note(id);
     if (left < count && !id.startsWith('block:')) this.ctx.events.emit('itemGained', { id, count: count - left });
@@ -208,11 +228,20 @@ export class Rpg implements RpgHost, StatSource {
     this.refresh();
   }
 
+  equipGarb(id: GarbId): boolean {
+    if (!this.garbs.has(id) || this.garb === id) return false;
+    this.garb = id;
+    this.ctx.audio.sfx('equip', { pitch: 0.8 });
+    this.refresh();
+    return true;
+  }
+
   use(slot: number): boolean {
     const s = this.slots[slot], def = s && ITEMS.get(s.id);
     if (!s || !def?.use) return false;
     if (s.count <= 0) { this.refuse('Empty. A lantern will fill it.'); return false; }
     if (this.ctx.combat.dead || !def.use(this.ctx)) return false;
+    if (s.id === FLASK) this.tricks.drank();
     if (!this.free) {
       s.count--;
       if (s.count <= 0 && s.id !== FLASK) { this.slots[slot] = null; this.bag.refill(slot, s.id); }
@@ -322,6 +351,7 @@ export class Rpg implements RpgHost, StatSource {
     w.s.level = level + 1;
     this.forged = Math.max(this.forged, level + 1);
     this.ctx.audio.sfx('craft', { pitch: 1 + level * 0.03 });
+    this.ctx.events.emit('forged', { stack: w.s });
     if (level + 1 === 5 || level + 1 === MAX_WEAPON_LEVEL) { this.ctx.audio.sfx('levelUp'); this.ctx.ui.toast(level + 1 === 5 ? 'The blade opens. It can hold one more enchantment.' : `${w.d.name} has nothing left to prove.`); }
     this.refresh();
     return true;
@@ -445,7 +475,7 @@ export class Rpg implements RpgHost, StatSource {
   private sovereignFell(id: SovereignId) {
     if (this.fallen.has(id)) return;
     this.fallen.add(id);
-    const { ctx } = this, weapon = SOVEREIGN_WEAPON[id], relic = SOVEREIGN_RELIC[id], reward = SOVEREIGN_REWARD[id];
+    const { ctx } = this, weapon = SOVEREIGN_WEAPON[id], relic = SOVEREIGN_RELIC[id], remnant = REMNANTS[id], reward = SOVEREIGN_REWARD[id];
     const boss = ctx.actors.list.find((a) => a.kind === id), at = (boss?.pos ?? ctx.player.pos).clone();
     at.y += 1.6;
     // The weapon arrives close to what you already carry, so it is a choice and not a chore.
@@ -454,6 +484,7 @@ export class Rpg implements RpgHost, StatSource {
     ctx.events.emit('itemGained', { id: weapon, count: 1 });
     this.give('sun-shard');
     if (relic) this.give(relic);
+    if (remnant) this.give(remnant.id);
     this.throwOut(SOVEREIGN_DROPS[id], at, 2);
     this.pickups.ash(reward.ash, at);
     this.bonusPoints += 2;
@@ -469,6 +500,7 @@ export class Rpg implements RpgHost, StatSource {
     this.bonusPoints++;
     this.pickups.ash(Math.round(90 * ashScale(tier)), ctx.player.pos.clone().setY(ctx.player.pos.y + 2.5));
     this.pickups.item('sun-splinter', 1, ctx.player.pos.clone().setY(ctx.player.pos.y + 2.5), { force: 1.4 });
+    if (!this.garbs.has('penitent-plate')) this.pickups.item('penitent-plate', 1, ctx.player.pos.clone().setY(ctx.player.pos.y + 2.5), { force: 1.6 });
     this.addXp(Math.round(120 * tierScale(tier)));
     ctx.ui.toast('Dungeon cleared. 1 skill point.');
   }
@@ -523,6 +555,7 @@ export class Rpg implements RpgHost, StatSource {
     if (id.startsWith('block:')) return itemIcon(+id.slice(6));
     // Weapons show their real model; the painted version covers a failed render.
     const arm = ITEMS.get(id)?.kind === 'weapon' || id === 'gravepick';
+    if (isGarb(id)) return garbIcon(id) || itemArt(id);
     return (arm && weaponIcon(id as ArmId)) || itemArt(id);
   }
 
@@ -536,6 +569,8 @@ export class Rpg implements RpgHost, StatSource {
     // Conditional charms follow health and Dread, and other systems may change slots directly.
     if (changed || this.clock <= 0) { this.clock = 0.1; this.refresh(); }
     this.procs.update();
+    this.tricks.update(dt);
+    this.moments.update(dt);
     this.glow.begin(this.ctx.time);
     this.pickups.update(dt, this.glow);
     this.props.update(dt, this.glow);
@@ -548,7 +583,7 @@ export class Rpg implements RpgHost, StatSource {
 
   serialize(): Saved {
     return {
-      version: 1, slots: this.slots, charms: this.charms, selected: this.selected,
+      version: 1, slots: this.slots, charms: this.charms, garb: this.garb, garbs: [...this.garbs], selected: this.selected,
       level: this.level, xp: this.xp, ash: this.ash + this.pickups.pendingAsh, bonusPoints: this.bonusPoints, ranks: Object.fromEntries(this.ranks),
       forged: this.forged, crafted: [...this.crafted], slain: [...this.fallen], seen: [...this.seen], home: this.home ? [this.home.x, this.home.y, this.home.z] : null,
       misses: this.luck.misses, placed: [...this.placed], ground: this.pickups.serialize(), remains: this.remains.serialize(),
@@ -570,6 +605,9 @@ export class Rpg implements RpgHost, StatSource {
     };
     for (let i = 0; i < SLOTS; i++) this.slots[i] = arrive(d.slots?.[i]);
     for (let i = 0; i < 3; i++) { const c = arrive(d.charms?.[i]); this.charms[i] = c && CHARM_BY_ID.has(c.id) ? c : null; }
+    this.garbs.clear();
+    for (const id of [FIRST_GARB, ...(d.garbs ?? [])]) if (isGarb(id)) this.garbs.add(id);
+    this.garb = d.garb && this.garbs.has(d.garb) ? d.garb : FIRST_GARB;
     this.selected = clampInt(d.selected, 0, HOTBAR - 1);
     this.level = clampInt(d.level, 1, MAX_LEVEL); this.xp = clampInt(d.xp, 0, 1e9); this.ash = clampInt(d.ash, 0, 1e9);
     this.bonusPoints = clampInt(d.bonusPoints, 0, 1000); this.forged = clampInt(d.forged, 0, MAX_WEAPON_LEVEL);
@@ -588,6 +626,8 @@ export class Rpg implements RpgHost, StatSource {
       const i = ITEMS.has(s.id) ? this.bag.freeSlot(false) : -1;
       if (i >= 0) this.slots[i] = arrive(s); else this.unknown.push(s);
     }
+    // Sovereigns beaten before there were garbs still owe their remnant.
+    for (const id of this.fallen) { const r = REMNANTS[id]; if (r && ![r.id, r.garb].some(this.hasSeen)) this.give(r.id, 1, true); }
     this.refresh();
   }
 }

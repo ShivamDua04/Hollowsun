@@ -1,4 +1,5 @@
 import { SOVEREIGNS, type Ctx, type Damage, type SovereignId } from '../core/contract';
+import { isProud } from '../rpg/moments';
 import { READY, TELLS, bestBlade, foundOn, howTo, usedFor } from '../rpg/guide';
 import type { UI } from '../ui/ui';
 
@@ -61,7 +62,7 @@ export class Coach {
   /** First time something new goes into the bag: what it is for. */
   private found(id: string) {
     const { ctx } = this, d = ctx.rpg.items.get(id), key = `known:${id}`;
-    if (!this.on || !d || d.kind === 'block' || d.kind === 'key' || d.rarity === 'sovereign' || ctx.flags.has(key)) return;
+    if (!this.on || !d || d.kind === 'block' || d.kind === 'key' || isProud(d) || ctx.flags.has(key)) return;
     ctx.flags.add(key);
     const use = usedFor(id), from = foundOn(id), text = d.kind === 'material' ? [use && `For ${use}.`, from && `More from ${from}.`].filter(Boolean).join(' ') : `${d.kind === 'consumable' ? `${d.description} ` : ''}${howTo(id)}`;
     if (id !== FLASK && text) this.ui.notice({ kind: d.kind === 'material' ? 'New material' : d.kind === 'charm' ? 'Charm' : d.kind === 'weapon' ? 'New weapon' : 'Supplies', title: d.name, text, icon: `<img src="${ctx.rpg.icon(id)}" alt="">`, color: '#cfc4b0', seconds: 5.5 });
@@ -95,6 +96,7 @@ export class Coach {
     const slot = this.bestSlot(), cost = slot >= 0 ? r.upgradeCost(slot) : null;
     if (told('forge') && cost && cost.ash > 0 && r.ash >= cost.ash && cost.needs.every((n) => r.count(n.id) >= n.count)) if (this.tip('forge', 6, [], `You can afford ${r.items.get(r.slots[slot]!.id)!.name} +${(r.slots[slot]!.level ?? 0) + 1}. Visit Maren’s forge`)) return;
     if (r.charms.some((x) => !x) && r.slots.some((s) => s && r.items.get(s.id)?.kind === 'charm')) this.tip('charm', 3, ['Tab'], 'A charm in the bag does nothing. Double-click it to wear it');
+    else if (r.garb === 'grave-coat' && r.garbs.size > 1) this.tip('garb', 2, ['Tab'], 'You have something better to wear than a burial coat. Pick it under Garb');
   }
   private bestSlot() { const { rpg: r } = this.ctx, best = bestBlade(this.ctx); return r.slots.findIndex((s) => s && r.items.get(s.id)?.kind === 'weapon' && (s.level ?? 0) === best); }
 

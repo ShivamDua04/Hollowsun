@@ -26,7 +26,7 @@ export class UI implements UiApi {
   screen: Screen = 'title';
   private menu: Menu; private hud: Hud; private banners = new Banner(); private subs: Subtitles; private toasts = new Toasts(); private notices: Notices;
   private numbers: Numbers; private talk: Dialogue; private embers = new Embers();
-  private panel: { id: PanelId; view: { update?(): void } } | null = null;
+  private panel: { id: PanelId; view: { update?(dt: number): void } } | null = null;
   private waiting: { lines: Line[]; done?: (c: number) => void; opts?: SceneOptions }[] = [];
   /** Seconds the camera has been away from the player. */
   private away = 0; private frame = live(document.body);
@@ -94,7 +94,7 @@ export class UI implements UiApi {
     const { ctx } = this, redraw = () => this.head();
     this.ctx.audio.sfx('open', { volume: 0.6 });
     if (this.screen !== 'panel') { this.show('panel'); document.exitPointerLock?.(); }
-    let view: { root: HTMLElement; update?(): void };
+    let view: { root: HTMLElement; update?(dt: number): void };
     switch (id) {
       case 'inventory': view = ctx.mode === 'builder' ? { root: blockShelf(ctx) } : new Bag(ctx, redraw); break;
       case 'forge': view = new Forge(ctx); break;
@@ -157,7 +157,7 @@ export class UI implements UiApi {
     if (playing || s === 'dead') this.banners.update(dt);
     this.toasts.update(dt);
     this.numbers.update(playing ? dt : 0);
-    if (s === 'panel') this.panel?.view.update?.();
+    if (s === 'panel') this.panel?.view.update?.(dt);
     this.embers.update(dt, s === 'title' || s === 'dead' || s === 'pause', s === 'title' ? 1 : 0.5);
     this.away = this.ctx.cam.inCinematic ? this.away + dt : 0;
     this.frame.toggle('cinema', s === 'dialogue' || (playing && this.away > 0.9));
