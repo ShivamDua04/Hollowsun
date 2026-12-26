@@ -203,22 +203,22 @@ export const mournersknot: Rite = {
     k.pose('castPoint', 1.4);
     if (!foe) { ctx.combat.dread = Math.min(ctx.combat.maxDread, ctx.combat.dread + 22); fx.burst(k.hand(), { color: k.color, count: 6, speed: 2, seconds: 0.3 }); k.sfx('chainMiss'); return; }
     k.sfx('chainThrow');
-    const hand = k.hand(), link = fx.beam(hand, hand, { color: k.color, width: 0.07, seconds: 0.8, flow: 2 }), tip = vec();
+    const hand = k.hand(), link = fx.beam(hand, hand, { color: k.color, width: 0.11, seconds: 0.8, flow: 2, bright: 1.5 }), tip = vec();
     yield* over(0.2, (t) => { k.hand(undefined, hand); tip.lerpVectors(hand, middle(foe), t); link.move(hand).set(4, tip.x, tip.y, tip.z).hold(0.3); fx.burst(tip, { color: FRESH, count: 1, speed: 0.5, size: 0.06, seconds: 0.3 }); });
     if (!foe.alive) { link.kill(); return; }
     k.sfx('chainBiteFlesh', foe.pos); k.sfx('chainTaut', foe.pos, { pitch: 0.8 }); ctx.hitstop(0.04);
     fx.impact(middle(foe), { color: k.color, size: 1.4 }); spill(k, middle(foe), 0.5);
     foe.applyStatus('bared', KNOT);
     foe.takeDamage(k.damage(8, { poise: 15 }));
-    const knot = fx.circle(foe.pos, UP, { color: FRESH, size: foe.radius + 1.2, seconds: KNOT, sides: 4, ink: 0.85 });
+    const knot = fx.circle(foe.pos, UP, { color: FRESH, size: foe.radius + 1.6, seconds: KNOT, sides: 4, ink: 0.85, bright: 1.6 }), bind = fx.ward(middle(foe), { color: k.color, radius: foe.radius + 0.5, seconds: KNOT, bright: 0.4 });
     try {
       for (let t = 0; t < KNOT && foe.alive && foe.hasStatus('bared');) {
         t += yield 0;
-        knot.set(0, foe.pos.x, foe.pos.y + 0.12, foe.pos.z);
+        middle(foe, tip); knot.set(0, foe.pos.x, foe.pos.y + 0.12, foe.pos.z); bind.move(tip);
         // The chain hangs on for a breath, then lets go and leaves only the knot.
-        if (t < 0.5) { k.hand(undefined, hand); const m = middle(foe); link.move(hand).set(4, m.x, m.y, m.z).hold(0.2); } else if (t - 0.5 < 0.02) { link.kill(); k.sfx('chainRelease', foe.pos, { volume: 0.5 }); }
+        if (t < 0.5) { k.hand(undefined, hand); link.move(hand).set(4, tip.x, tip.y, tip.z).hold(0.2); } else if (t - 0.5 < 0.02) { link.kill(); k.sfx('chainRelease', foe.pos, { volume: 0.5 }); }
       }
-    } finally { knot.kill(); link.kill(); }
+    } finally { knot.kill(); bind.kill(); link.kill(); }
   },
 };
 

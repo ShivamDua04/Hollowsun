@@ -42,7 +42,9 @@ Contents: [The basics](#the-basics) · [Fighting](#fighting) · [Moving](#moving
 | Domain | X | Your ultimate | When Dread is full |
 | Flask | Z | Heals 45% | Step out of reach first |
 
-**Sovereigns answer mashing.** A Sovereign counts the cuts of one unbroken run (a dodge, a parry, a block or a short pause ends the run). After a full string of four it flares (its colour, low bell) and bursts around itself: dodge out and it stands open for a moment, keep cutting and you take a heavy blow and its next attack follows at once. Cuts past four in the same run glance off for 30% damage. Light cuts barely shake a Sovereign's balance: parries, heavy cuts, powers and reactions break it. The rhythm a Sovereign wants: **read, dodge or parry, string, step out**.
+**Sovereigns answer mashing.** A Sovereign counts the cuts of one unbroken run (a dodge, a parry, a block or a pause of about a second ends the run). After a full string of four it flares (its colour, low bell) and answers in its own way: Kagerou draws all the way round, Raijuna lets bolts out of her skirts, Goroth shoulders you, Shiora hushes and the air freezes, Nihil presses the air flat. Dodge out and it stands open; keep cutting and you take a heavy blow, the next answer you stand through hits a third harder, and its next attack follows at once. Cuts past four in the same run glance off for 30% damage and earn no Dread and no enchantment. Standing in its face for about four and a half seconds without ever stepping out is answered too, more gently: this is how Goroth deals with anyone living at his knees.
+
+**Reading pays.** Dodge as a blow lands (or parry it, or perfect-dodge it) and the Sovereign stands **OPEN** for two and a half seconds: cuts do 40% more, shake its balance fully and do not count towards the four. A perfect dodge *into* the attacker steps **THROUGH** it and leaves it **Bared**: every heavy cut that lands in the next moment is a counter. A Sovereign braces for a rite it saw in the last eight seconds: the same rite again does half, a third time less. The rhythm a Sovereign wants: **read, dodge or parry, string, step out, and vary your rites**.
 
 **Ordinary enemies** cannot be staggered again for a moment after they get up, so a player who keeps clicking gets hit back.
 
@@ -415,6 +417,7 @@ Powers cost Dread, the red bar filled by landing hits. Put them on Q, R, F and G
 |---|---|---|---|---|---|
 | Forked Tongue | 14 | 1.8 s | tap | Level 2 | Lightning that tells one man a secret, and then tells everyone standing near him. |
 | Heaven's Nail | 34 | 8 s | hold | Level 7 | Point at the ground and hold. The sky has been waiting for someone to choose. |
+| Second Thunder | 12 | 4 s | tap | Level 9 | Hold a storm in your skin for a moment. Dodge a blow at the last instant and it falls on the one who swung. Dodge nothing and it was only weather. |
 | Step Between Thunder | 18 | 2.6 s | tap | Level 11 | There is a flash, and then a sound. Be somewhere else by the sound. |
 | The Bride's Spear | 58 | 22 s | hold | Defeat Raijuna | One spear thrown as an invitation. Every cloud for a mile attends. |
 
@@ -422,6 +425,7 @@ Powers cost Dread, the red bar filled by landing hits. Put them on Q, R, F and G
 | Power | Dread | Cooldown | Input | Unlocks | What it does |
 |---|---|---|---|---|---|
 | Cinder Arrow | 16 | 2.2 s | hold | Level 3 | Draw a bow made of burning air. The longer you wait, the less of them there is to bury. |
+| Bellows Stance | 18 | 6 s | tap | Level 5 | Plant your feet and breathe in. A blow inside that breath feeds the fire, and the fire goes back to its sender, who is left bare. Breathe in at nothing and you only stood still. |
 | Saint's Footfall | 30 | 9 s | tap | Level 8 | Stamp once. Three rings of the ground remember being lava. |
 | Kiln Breath | 26 | 8 s | tap | Level 12 | Open your palm as if to ask a question. The furnace answers for as long as it likes. |
 | The Small Sun | 85 | 60 s | hold | Defeat Goroth | Hold until the sky goes out. Let go, and for one second there is a sun again. |
@@ -446,6 +450,7 @@ Powers cost Dread, the red bar filled by landing hits. Put them on Q, R, F and G
 | Power | Dread | Cooldown | Input | Unlocks | What it does |
 |---|---|---|---|---|---|
 | Red Harvest | 10 | 3 s | tap | Level 6 | Six blades, drawn from your own wrist. They cost you a little. They cost everyone else more. |
+| Mourner's Knot | 22 | 12 s | tap | Level 11 | Throw a length of grave chain and tie it the way mourners do. For four seconds every heavy cut that lands on them is a counter. Light cuts waste it. |
 | Heart Thread | 26 | 12 s | tap | Level 15 | Tie a red string to every heart nearby. Then pull. |
 | Grudge Doll | 20 | 12 s | tap | Level 18 | For three seconds, whatever is done to you is done to them. With interest. |
 | The Sixth Bite | 55 | 22 s | tap | Level 20 | Vey says it is only a loan. The ground opens its mouth all the same. |

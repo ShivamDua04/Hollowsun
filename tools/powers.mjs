@@ -1,6 +1,6 @@
 // The rites that ask for timing: Bellows Stance swallows one blow and lays the sender bare, Second Thunder only
 // falls after a perfect dodge, Mourner's Knot makes heavy cuts counters, and every one of them does nothing for
-// a player who uses it at the wrong moment.
+// a player who uses it at the wrong moment. A perfect dodge into the attacker steps through it.
 //   npm run build && node tools/powers.mjs
 import { open } from './harness.mjs';
 
@@ -91,6 +91,15 @@ try {
   });
   check('Second Thunder falls on whoever you dodged at the last instant, and pays for itself', thunder.primed.foe > 40 && thunder.primed.dread >= 10, JSON.stringify(thunder));
   check('a perfect dodge without it, or after it faded, calls nothing', thunder.bare === 0 && thunder.late === 0, JSON.stringify(thunder));
+
+  // --- Stepping through ---
+  const through = await g.js(async () => {
+    const c = game.ctx, dodge = async (a, forward) => { c.player.wish.x = 0; c.player.wish.y = forward ? 1 : 0; c.combat.dodge(); await step(0.08); blow(a); await step(0.3); return a.hasStatus('bared'); };
+    await fresh(); const into = await dodge(foe(-3), true);
+    await fresh(); const away = await dodge(foe(-3), false);
+    return { into, away };
+  });
+  check('a perfect dodge into the attacker steps through and leaves it bare; one away does not', through.into && !through.away, JSON.stringify(through));
 
   // --- Mourner's Knot ---
   const knot = await g.js(async () => {

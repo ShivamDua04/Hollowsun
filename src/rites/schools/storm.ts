@@ -45,12 +45,12 @@ export const afterclap: Rite = {
     k.sfx('zap', undefined, { pitch: 1.4, volume: 0.6 });
     const seen: { by: Actor | null; struck: boolean } = { by: null, struck: false };
     const stop = ctx.events.on('perfectDodge', (e) => { if (!seen.struck) { seen.struck = true; seen.by = e.attacker; } });
-    const skin = fx.ward(k.chest(), { color: k.color, radius: 1.1, seconds: PRIMED + 0.1, bright: 0.6 });
+    const c = k.chest(), skin = fx.ward(c, { color: k.color, radius: 0.95, seconds: PRIMED + 0.1, bright: 0.35 });
     try {
       for (let t = 0; t < PRIMED && !seen.struck;) {
         t += yield 0;
-        skin.move(k.chest());
-        if (Math.random() < 0.35) { const c = k.chest(), r = () => c.clone().add(vec(rand(-0.7, 0.7), rand(-0.9, 0.9), rand(-0.7, 0.7))); fx.lightning(r(), r(), { color: k.color, width: 0.02, seconds: 0.12, branches: 0, jag: 0.6 }); }
+        skin.move(k.chest(c));
+        if (Math.random() < 0.35) { const r = () => c.clone().add(vec(rand(-0.7, 0.7), rand(-0.9, 0.9), rand(-0.7, 0.7))); fx.lightning(r(), r(), { color: k.color, width: 0.02, seconds: 0.12, branches: 0, jag: 0.6 }); }
       }
     } finally { stop(); skin.kill(); }
     if (!seen.struck) { fx.burst(k.chest(), { color: k.color, count: 8, speed: 2, size: 0.05, seconds: 0.3 }); return; }

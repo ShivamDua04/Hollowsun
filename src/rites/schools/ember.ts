@@ -167,7 +167,7 @@ const BREATH = 0.75;
 export const bellows: Rite = {
   def: {
     id: 'bellows', name: 'Bellows Stance', school: 'ember', cost: 18, cooldown: 6, input: 'tap', unlock: { level: 5 },
-    description: 'Plant your feet and breathe in. The next blow inside that breath feeds the fire, and the fire goes back to whoever sent it, laid bare. Breathe in at nothing and you only stood still.',
+    description: 'Plant your feet and breathe in. A blow inside that breath feeds the fire, and the fire goes back to its sender, who is left bare. Breathe in at nothing and you only stood still.',
   },
   lock: BREATH,
   *run(k) {
@@ -177,13 +177,13 @@ export const bellows: Rite = {
     k.sfx('charge', undefined, { pitch: 0.55, volume: 0.7 }); k.sfx('fire', undefined, { pitch: 0.6, volume: 0.35 });
     const caught: { by: Damage | null } = { by: null };
     ctx.combat.brace(BREATH, (d) => { caught.by = d; });
-    const seal = fx.circle(k.feet, UP, { color: k.color, size: 2.4, seconds: BREATH + 0.2, sides: 6, ink: 0.6 }), core = fx.orb(k.chest(), { color: k.color, radius: 0.5, seconds: BREATH + 0.2, grow: 0.2 });
+    const chest = k.chest(), seal = fx.circle(k.feet, UP, { color: k.color, size: 2.4, seconds: BREATH + 0.2, sides: 6, ink: 0.6 }), core = fx.orb(chest, { color: k.color, radius: 0.5, seconds: BREATH + 0.2, grow: 0.2 });
     for (let t = 0; t < BREATH && !caught.by;) {
       t += yield 0;
       // The circle draws in with the breath, so its size says how long is left.
       seal.set(0, k.feet.x, k.feet.y + 0.1, k.feet.z).set(12, lerp(2.4, 0.8, t / BREATH));
-      core.move(k.chest()).set(12, lerp(0.5, 0.2, t / BREATH));
-      fx.gather(k.chest(), { color: k.color, radius: 2.6, count: 4, seconds: 0.25, kind: 'mote', size: 0.08, swirl: 2 });
+      core.move(k.chest(chest)).set(12, lerp(0.5, 0.2, t / BREATH));
+      fx.gather(chest, { color: k.color, radius: 2.6, count: 4, seconds: 0.25, kind: 'mote', size: 0.08, swirl: 2 });
     }
     seal.kill(); core.kill();
     const blow = caught.by;
@@ -201,8 +201,6 @@ export const bellows: Rite = {
     k.sfx('explosion', undefined, { pitch: 1.3, volume: 0.7 }); k.sfx('roar', undefined, { pitch: 1.6, volume: 0.3 }); ctx.cam.punch(9);
     for (let i = 0; i < 14; i++) fx.ball(from.clone().addScaledVector(dir, 0.6), { color: k.color, radius: rand(0.3, 0.55), seconds: rand(0.4, 0.7), vel: dir.clone().add(vec(rand(-0.2, 0.2), rand(-0.15, 0.2), rand(-0.2, 0.2))).normalize().multiplyScalar(rand(18, 30)), drag: 2, rise: 2, grow: 3, cool: 1, soot: 0.5, delay: i * 0.012 });
     fx.burst(from, { color: GOLD, count: 40, speed: 26, dir, spread: 0.35, seconds: 0.5, gravity: -2 });
-    const d = k.damage(12, { poise: 10 }); d.knockback = dir.clone().multiplyScalar(5).setY(1);
-    ctx.actors.damageCone('player', from, dir, 7, 0.45, d);
     if (foe?.alive && foe.team !== 'player') {
       k.strike(foe, 34 + Math.min(80, blow.amount * 1.5), k.feet, { push: 6, lift: 2, poise: 90, status: 'burn', seconds: 4, power: 4 });
       foe.applyStatus('bared', 2.5);
