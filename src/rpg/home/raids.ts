@@ -113,8 +113,8 @@ export class Raids {
       this.raid = { from, wind: WINDS[bearing], angle, left: WARN, waves: first < total ? [first, total - first] : [total], wave: 0, total, members: [], siege: 0, time: 0, beacon: 0, tier, told: new Set() };
       this.home.log.owed = { angle, count: total, tier };
       const { audio, ui } = this.ctx;
-      audio.sfx('bell', { at: from, pitch: 0.45 });
-      audio.sfx('roar', { at: from, volume: 0.6, pitch: 0.7 });
+      audio.sfx('raidBell', { at: this.fire });
+      audio.sfx('raidApproach', { at: from });
       ui.subtitle('Vey', owed ? `They did not forget. ${total === 1 ? 'One is' : `${total} are`} still coming, from the ${this.raid.wind}.` : `Something is coming for the fire. From the ${this.raid.wind}.`, 5);
       ui.toast(owed ? `The raid is not over. About ${WARN} seconds.` : `A raid. About ${WARN} seconds. Get ready.`);
       return true;
@@ -168,6 +168,8 @@ export class Raids {
   private signal(r: Raid) {
     const { fx } = this.ctx, top = _v.copy(r.from).setY(r.from.y + 28);
     r.beacon = r.left > 0 ? 1.2 : 99;
+    // Their drums, louder as they come.
+    if (r.left > 0) this.ctx.audio.sfx('raidApproach', { at: r.from, volume: 0.5 + 0.5 * (1 - r.left / WARN) });
     fx.beam(r.from, top, { color: RED, width: 1.6, seconds: 1.5 });
     fx.burst(r.from, { color: RED, count: 12, speed: 2.5, size: 0.12, seconds: 1.8, gravity: -5 });
     fx.light(_w.copy(r.from).setY(r.from.y + 1.5), { color: RED, intensity: 3, radius: 12, seconds: 1.3 });

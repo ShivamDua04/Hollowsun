@@ -1,5 +1,6 @@
 import type { Bar, Track } from '../score';
 import { CHORD, FRAGMENT, harmony, line, THEME, THEME_CHORDS, type Note } from '../theme';
+import { STIR, stir } from './battle';
 
 const D = 38, F = 41, C = 36;
 /** Root, fifth, tenth: wide enough to stay clear in a low register. */
@@ -68,11 +69,45 @@ function wander(b: Bar, volume: number) {
   });
 }
 
+/** Instruments the land adds. */
+const COLOURS = ['chime', 'box', 'groan', 'felt', 'oo', 'heart', 'shaku', 'koto'] as const;
+
+/**
+ * What the land adds to a calm track, on top of what it is already playing: glass in the snow, iron groaning near
+ * the furnaces, a choir drowned in the marsh, petals of koto under the blossom, and the flute higher on the peaks.
+ */
+function colour(b: Bar, chord: readonly number[], k: number) {
+  switch (b.land) {
+    case 'snow':
+      if (k % 2 === 0 && b.chance(0.7)) b.play('chime', b.pick([0, 1, 2]), b.pick(chord) + 24, 0, 0.32);
+      if (b.chance(0.35)) b.play('box', b.pick([0.5, 1.5, 2.5, 3]), b.pick(chord) + 36, 0, 0.18);
+      break;
+    case 'ember':
+      if (k % 4 === 1 && b.chance(0.6)) b.strike('groan', b.pick([0, 1.5]), 0.34, b.pick([-5, 0, 1]) + 38 - 60);
+      if (k % 2 === 0) b.strike('heart', 0, 0.22);
+      break;
+    case 'marsh':
+      if (k % 4 === 2) b.chord('oo', 0, [chord[0], chord[2] + 1], 7, 0.24, { attack: 2, release: 3, cut: 900 });
+      break;
+    case 'blossom':
+      if (b.chance(0.6)) for (const [i, s] of [chord[0] + 24, chord[2] + 24, chord[1] + 36].entries()) b.play('felt', 2 + i * 0.5, s, 2, 0.2);
+      break;
+    case 'peak':
+      if (k % 4 === 3 && b.chance(0.7)) b.play('shaku', 0.5, b.pick(chord) + 36, 3, 0.32, { bend: [-80, 0] });
+      break;
+    case 'plain':
+      if (k % 8 === 5 && b.chance(0.5)) b.play('koto', 3, chord[0] + 36, 0, 0.3);
+      break;
+  }
+}
+
 export const explore: Track = {
   tempo: 58, meter: 4, tonic: D, trim: 3.5, space: 'open', enter: 4, leave: 2.2, resume: 4,
-  band: ['drone', 'wind', 'koto', 'shaku', 'strings', 'sub', 'bonsho', 'heart', 'oo', 'odaiko'],
+  band: ['drone', 'wind', 'koto', 'shaku', 'strings', 'sub', 'bonsho', 'heart', 'oo', ...COLOURS, ...STIR],
   write(b) {
     const k = b.n % 16, chord = CHORD[(['i', 'VI', 'iv', 'v'] as const)[Math.floor(k / 4)]];
+    if (b.alert) stir(b, chord, k);
+    colour(b, chord, k);
     if (k % 4 === 0) {
       b.play('drone', 0, k === 4 ? -4 : 0, 16.5, 0.55); b.play('wind', 0, b.pick([-3, 0, 2]), 17, 0.9);
       b.chord('strings', 1, open(chord), 14, 0.34, { swell: 0.55, release: 3, cut: 1100 });
@@ -83,15 +118,16 @@ export const explore: Track = {
     else if (k % 2 === 1 && b.chance(0.3)) b.play('shaku', 1, step(b.pick([5, 6, 8, 9])) + 24 - (b.chance(0.5) ? 12 : 0), 3.6, 0.4, { bend: [b.pick([-60, 0]), 0] });
     if (k === 8 && b.chance(0.6)) b.strike('bonsho', 0, 0.28, D - 60);
     if (k === 6 && b.chance(0.5)) b.chord('oo', 0, [24, 31], 7, 0.22, { attack: 2, release: 3 });
-    if (b.heat > 0.55) { b.strike('heart', 0, 0.4 * b.heat); b.strike('odaiko', 2, 0.2 * b.heat); }
   },
 };
 
 export const night: Track = {
   tempo: 50, meter: 4, tonic: D, trim: 3, space: 'open', enter: 4, leave: 2.2, resume: 4,
-  band: ['drone', 'wind', 'koto', 'shaku', 'strings', 'groan', 'heart', 'bonsho', 'oo', 'sub'],
+  band: ['drone', 'wind', 'koto', 'shaku', 'strings', 'groan', 'heart', 'bonsho', 'oo', 'sub', ...COLOURS, ...STIR],
   write(b) {
     const k = b.n % 16;
+    if (b.alert) stir(b, CHORD[k < 8 ? 'i' : 'bII'], k);
+    if (b.land !== 'plain') colour(b, CHORD.i, k);
     if (k % 4 === 0) { b.play('drone', 0, k === 8 ? 1 : 0, 16.5, 0.7); b.play('wind', 0, b.pick([-7, -5, -2]), 17, 1); }
     // Two violins a semitone apart, barely moving. They want you to look behind you.
     if (k % 4 === 1) { const s = b.pick([36, 41, 42]); b.play('strings', 0, s, 7, 0.24, { swell: 0.7, release: 2.5 }); b.play('strings', 1.5, s + 1, 6, 0.24, { swell: 0.8, release: 2.5, bend: [0, b.pick([-50, 40])] }); }
@@ -135,9 +171,10 @@ export const sanctuary: Track = {
 
 export const dungeon: Track = {
   tempo: 52, meter: 4, tonic: C, trim: 1.5, space: 'stone', enter: 3, leave: 1.8, resume: 4,
-  band: ['drone', 'groan', 'box', 'ah', 'oo', 'odaiko', 'biwa', 'strings', 'sub', 'heart', 'bonsho', 'taiko'],
+  band: ['drone', 'groan', 'box', 'ah', 'oo', 'biwa', 'strings', 'sub', 'heart', 'bonsho', ...STIR],
   write(b) {
     const k = b.n % 16;
+    if (b.alert) stir(b, CHORD[[0, 1].includes(k >> 2) ? 'i' : k >> 2 === 2 ? 'bII' : 'v'], k);
     if (k % 4 === 0) { b.play('drone', 0, k === 12 ? 1 : 0, 16.5, 0.9); b.play('sub', 0, 0, 14, 0.3, { attack: 2, release: 2 }); }
     if (b.chance(0.34)) b.strike('groan', b.pick([0, 1.5, 3]), 0.5, C - 60 + b.pick([0, 0, 1, -5, 7]));
     // Water, falling a long way.
@@ -148,7 +185,6 @@ export const dungeon: Track = {
     if (k % 4 === 2) b.strike('odaiko', b.pick([0, 2]), 0.26);
     if (k === 14) b.play('strings', 0, 37, 7, 0.2, { swell: 0.8, release: 2, bend: [0, -40] });
     if (k === 0) b.strike('bonsho', 0, 0.3, C - 60 - 5);
-    if (b.heat > 0.5) { b.drum('taiko', 'o..o..o.o..o..x.', 0.4 * b.heat); b.strike('heart', 0, 0.45 * b.heat); b.strike('heart', 2, 0.4 * b.heat); }
   },
 };
 

@@ -3,7 +3,7 @@ import type { Lab } from '../lab';
 import { BELL, recipe, type Recipe } from './recipe';
 
 /** Rolling low noise that heaves instead of fading evenly. */
-function rumble(l: Lab, t: number, dur: number, volume: number, cut: [number, number], to: AudioNode = l.out) {
+export function rumble(l: Lab, t: number, dur: number, volume: number, cut: [number, number], to: AudioNode = l.out) {
   const heave = l.gain(0.6, to);
   l.jitter(heave.gain, t, dur, 5, 0.42);
   l.noise(t, dur, [[0, 0], [0.04, volume], [dur * 0.25, volume * 0.6], [dur * 0.98, 0]], l.filter('lowpass', [[0, cut[0]], [dur, cut[1]]], 0.6, heave, t), 'brown');
@@ -16,7 +16,7 @@ function chorus(l: Lab, t: number, dur: number, notes: number[], volume: [number
   });
 }
 /** Electric tearing: a buzz gated at random, plus crackle. */
-function arc(l: Lab, t: number, dur: number, volume: number, to: AudioNode = l.out) {
+export function arc(l: Lab, t: number, dur: number, volume: number, to: AudioNode = l.out) {
   const env = l.gain([[0, volume], [dur * 0.4, volume * 0.6], [dur, 0]], to, t), gate = l.gain(0.5, l.filter('highpass', 500, 0.7, env));
   l.jitter(gate.gain, t, dur, 160, 0.9);
   const o = l.osc(t, dur, [[0, l.range(190, 240)], [dur, 70]], 0.5, l.drive(8, gate), 'sawtooth');
