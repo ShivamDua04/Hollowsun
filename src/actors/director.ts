@@ -5,6 +5,7 @@ import { BIOMES } from '../worldgen';
 import { Creature } from './mobs/creature';
 import { pack } from './mobs/pack';
 import { refillSearches } from './mobs/pathing';
+import { Raids } from '../rpg/home/raids';
 
 const WAKE = 46, SLEEP = 78, CAP = 26;
 /** Nothing appears within HOME of the player's hearth, and nobody new sets out for a player who is within REST of it. */
@@ -42,8 +43,11 @@ export class Director {
   private tide = 0; private building = false; private tideLeft = 25;
   private beastLeft = 6; private eventLeft = 150; private foxLeft = 60 + Math.random() * 120;
   private duel = false;
+  /** The dead coming for the player's hearth: the one exception to the peace around it. */
+  readonly raids: Raids;
 
   constructor(private ctx: Ctx) {
+    this.raids = new Raids(ctx, () => this.raidPlan());
     const { events, flags } = ctx;
     events.on('parry', ({ attacker }) => { if (attacker instanceof Creature) attacker.parried(); });
     events.on('kill', ({ actor }) => {
@@ -64,6 +68,7 @@ export class Director {
   update(dt: number) {
     pack.tick(dt); refillSearches();
     if (dt <= 0) return;
+    this.raids.update(dt);
     this.tideLeft -= dt; this.beastLeft -= dt; this.eventLeft -= dt; this.foxLeft -= dt;
     this.tide = THREE.MathUtils.clamp(this.tide + (this.building ? dt / 60 : -dt / 25), 0, 1);
     if (this.tideLeft <= 0) { this.building = !this.building; this.tideLeft = this.building ? 50 + Math.random() * 50 : (this.ctx.sky.isNight ? 25 : 60) + Math.random() * 35; }
@@ -156,6 +161,13 @@ export class Director {
     const p = player.pos, past = new THREE.Vector3(p.x + (Math.random() - 0.5) * 16, p.y, p.z + (Math.random() - 0.5) * 16), walk = (c: Creature) => { if (night) c.march = past.clone(); };
     this.group(kind, few + Math.floor(Math.random() * (many - few + 1)), at, tier, walk);
     if (escort && n) this.group(escort, n, at, tier, walk);
+  }
+
+  /** The Hollow of the land the player stands in, at the strength of its hunts. */
+  private raidPlan() {
+    const { world, player } = this.ctx, tier = this.tier, land = BIOMES[world.gen.column(Math.floor(player.pos.x), Math.floor(player.pos.z)).biome] ?? '';
+    const kinds = Object.entries(LANDS.find(([r]) => r.test(land))?.[1] ?? LANDS[LANDS.length - 1][1]).filter(([k]) => tier >= (NEEDS_TIER[k] ?? 1) && !BEASTS.has(k));
+    return { kinds, tier };
   }
 
   private beasts() {

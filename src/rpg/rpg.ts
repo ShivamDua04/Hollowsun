@@ -107,6 +107,7 @@ export class Rpg implements RpgHost, StatSource {
     this.homestead = new Homestead(ctx, {
       rest: () => { this.recover(); ctx.save(); }, wake: (at) => this.wakeAt(at),
       spend: (id) => this.free || this.take(id), drop: (id, at) => this.pickups.item(id, 1, at, { force: 0.45, wait: 0.25 }), changed: () => this.refresh(),
+      spoils: (type, tier, at) => this.openChest(type, tier, at),
     });
     this.remains = new Remains(ctx, (ash, at) => this.reclaim(ash, at));
     ctx.scene.add(this.glow.mesh);
