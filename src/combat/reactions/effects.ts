@@ -25,7 +25,7 @@ function* homeward(m: Moment, color: THREE.Color, seconds: number, each: (from: 
 /** The ice goes, and everyone standing close catches a piece of it. */
 function* shatter(m: Moment): Script {
   const { fx, ctx, at } = m;
-  ctx.audio.sfx('shatter', { at, pitch: 0.85 }); ctx.audio.sfx('crit', { at, volume: 0.7 });
+  ctx.audio.sfx('rxShatter', { at });
   ctx.hitstop(0.09); ctx.cam.shake(0.45); ctx.post.impact(0.5);
   fx.impact(at, { color: m.color, size: 2.6, ink: 0.4 }); fx.halo(at, UP, { color: SNOW, size: 7, seconds: 0.4 });
   fx.spikeBurst(at, { color: m.color, count: 14, length: 2.6, seconds: 0.55, spread: 2.6, glow: 1.3 });
@@ -51,7 +51,7 @@ function* grave(m: Moment): Script {
   const { fx, ctx } = m, held = m.near(14, 10, (a) => a.hasStatus('gravity')), y = ctx.player.yaw, dir = v3(-Math.sin(y), 0, -Math.cos(y));
   // Leaning back, a level cut shows its face instead of its edge.
   const face = dir.clone().addScaledVector(UP, 1.3).normalize();
-  ctx.audio.sfx('void', { at: m.at, pitch: 1.3 });
+  ctx.audio.sfx('rxGrave', { at: m.at });
   for (const a of held) {
     const c = m.middle(a);
     m.spend(a);
@@ -61,7 +61,6 @@ function* grave(m: Moment): Script {
   }
   yield 0.13;
   ctx.hitstop(0.1); ctx.cam.shake(0.5); ctx.post.impact(0.6);
-  ctx.audio.sfx('cleave', { at: m.at, pitch: 0.7 }); ctx.audio.sfx('hitHeavy', { at: m.at, pitch: 0.7 });
   for (const a of held) {
     const c = m.middle(a), size = 2.2 + a.radius;
     fx.slash(c, face, { color: CRIMSON, size, roll: -0.35, seconds: 0.5, thickness: 1.1, curl: 0.6, reveal: 0.12 });
@@ -77,7 +76,7 @@ function* coldwire(m: Moment): Script {
   const { fx, ctx, color } = m;
   const chain = m.near(12, 9, (a) => a.hasStatus('chill') || a.ice > 0 || m.wet(a));
   let from = m.at.clone();
-  ctx.audio.sfx('zap', { at: from, pitch: 1.5 }); ctx.audio.sfx('ice', { at: from, pitch: 1.4 });
+  ctx.audio.sfx('rxColdwire', { at: from });
   ctx.hitstop(0.05); ctx.cam.shake(0.3);
   if (chain.length < 2) for (let i = 0; i < 4; i++) {
     const a = (i / 4) * 6.283 + 0.6, to = v3(m.floor.x + Math.cos(a) * 2.6, m.floor.y, m.floor.z + Math.sin(a) * 2.6);
@@ -105,9 +104,8 @@ function* backdraft(m: Moment): Script {
   const { fx, ctx, at, color } = m;
   // It breathes in first, or it would be only another explosion.
   fx.gather(at, { color: GOLD, radius: 3.6, count: 46, seconds: 0.16, swirl: 2 });
-  ctx.audio.sfx('charge', { at, pitch: 2, volume: 0.5 });
+  ctx.audio.sfx('rxBackdraft', { at });
   yield 0.15;
-  ctx.audio.sfx('explosion', { at, pitch: 1.15 }); ctx.audio.sfx('zap', { at, pitch: 0.7 });
   ctx.hitstop(0.08); ctx.cam.shake(0.5); ctx.post.impact(0.5);
   const floor = m.floor, top = v3(at.x, floor.y + 8.5, at.z);
   fx.explosion(at, { color, radius: 2.1 }); fx.scorch(floor, { color, radius: 3 });
@@ -126,7 +124,7 @@ function* backdraft(m: Moment): Script {
 /** A cloud that hides the player and nobody else. */
 function* whiteout(m: Moment): Script {
   const { fx, ctx, floor } = m, R = 5, rim = v3();
-  ctx.audio.sfx('fire', { at: m.at, pitch: 1.9 }); ctx.audio.sfx('ice', { at: m.at, pitch: 0.6, volume: 0.7 });
+  ctx.audio.sfx('rxWhiteout', { at: m.at });
   ctx.cam.shake(0.25);
   fx.shock(m.at, { color: STEAM, radius: R, seconds: 0.5, bright: 1.2 }); fx.ring(floor, { color: STEAM, radius: R + 1, seconds: 0.6 });
   fx.burst(m.at, { color: STEAM, count: 60, speed: 14, seconds: 0.7, gravity: -2 });
@@ -147,7 +145,7 @@ function* whiteout(m: Moment): Script {
 /** A small eclipse. It eats the fire, then whoever was near it. */
 function* eatensun(m: Moment): Script {
   const { fx, ctx } = m, at = m.at.clone().setY(m.floor.y + 1.5), look = v3();
-  ctx.audio.sfx('void', { at, pitch: 0.8 }); ctx.audio.sfx('fire', { at, pitch: 0.6 });
+  ctx.audio.sfx('rxEatensun', { at });
   const orb = fx.orb(at, { color: m.color, radius: 0.2, seconds: 3, bright: 2.2 }), held = m.near(8.5, 12);
   for (const a of held) m.spend(a);
   fx.sigil(m.floor, { color: m.color, radius: 3.5, seconds: 1.1, sides: 12 });
@@ -166,7 +164,6 @@ function* eatensun(m: Moment): Script {
   });
   orb.kill();
   yield 0.06;
-  ctx.audio.sfx('explosion', { at, pitch: 0.75 }); ctx.audio.sfx('shatter', { at, pitch: 0.5, volume: 0.6 });
   ctx.hitstop(0.1); ctx.cam.shake(0.6); ctx.post.impact(0.7);
   fx.flare(at, { color: GOLD, size: 7, seconds: 0.25 }); fx.shock(at, { color: m.color, radius: 5, seconds: 0.35, bright: 2.6 });
   fx.explosion(at, { color: m.color, radius: 1.8 }); fx.burst(at, { color: GOLD, count: 60, speed: 17, seconds: 0.7 });
@@ -178,7 +175,7 @@ const _gold = new THREE.Color(GOLD).multiplyScalar(2), _red = new THREE.Color(CR
 /** Their wound closes the player's. */
 function* cauterise(m: Moment): Script {
   const { fx, ctx, at } = m, { combat } = ctx;
-  ctx.audio.sfx('fire', { at, pitch: 1.5 }); ctx.audio.sfx('heal');
+  ctx.audio.sfx('rxCauterise', { at });
   fx.slash(at, v3(-Math.sin(ctx.player.yaw), 0, -Math.cos(ctx.player.yaw)).negate(), { color: 0xff7a1f, size: 1.5, roll: 0.8, seconds: 0.6, thickness: 0.35 });
   fx.burst(at, { color: 0xff7a1f, count: 26, speed: 6, seconds: 0.5 }); fx.smoke(at, { color: 0x4a0010, count: 6, size: 0.6, rise: 1.6 });
   if (m.target.alive) m.hurt(m.target, 0.9, { poise: 20 });
@@ -194,7 +191,7 @@ function* cauterise(m: Moment): Script {
 /** Current runs from the wound into the hand that made it. */
 function* redcircuit(m: Moment): Script {
   const { fx, ctx, at } = m, { combat } = ctx, hand = v3();
-  ctx.audio.sfx('zap', { at, pitch: 0.55 }); ctx.audio.sfx('blood', { at });
+  ctx.audio.sfx('rxRedcircuit', { at });
   ctx.hitstop(0.05); ctx.cam.shake(0.25);
   fx.burst(at, { color: CRIMSON, count: 40, speed: 9, seconds: 0.6 });
   if (m.target.alive) m.hurt(m.target, 0.9, { poise: 25 });

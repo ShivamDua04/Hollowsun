@@ -1,5 +1,4 @@
 import type * as THREE from 'three';
-import type { Mixer } from './mixer';
 
 /** How one sound sits in the mix. */
 export interface Mix {
@@ -14,7 +13,11 @@ export interface Mix {
 }
 export interface Shot { name: string; buffer: AudioBuffer; mix: Mix; volume: number; pitch: number; at: THREE.Vector3 | null }
 
-const COUNT = 26;
+/**
+ * How much sound may start at once before more of it only makes mush. Recent starts add their volume here and
+ * fade over `LOAD_TIME`; past `LOAD`, new sounds come in quieter, so twelve raiders hitting a wall read as one crowd.
+ */
+const LOAD = 2.6, LOAD_TIME = 0.14;
 
 /** One reusable channel: source, distance filter, volume, pan and reverb send. */
 class Strip {
@@ -24,29 +27,35 @@ class Strip {
   /** World position, valid when `placed`. */
   x = 0; y = 0; z = 0; placed = false;
 
-  constructor(ctx: BaseAudioContext, dry: AudioNode, wet: AudioNode) {
+  constructor(ctx: BaseAudioContext, dry: AudioNode, wet: AudioNode | null) {
     this.filter = ctx.createBiquadFilter(); this.gain = ctx.createGain(); this.pan = ctx.createStereoPanner(); this.send = ctx.createGain();
     this.filter.type = 'lowpass'; this.filter.Q.value = 0.4;
-    this.filter.connect(this.gain); this.gain.connect(this.pan).connect(dry); this.gain.connect(this.send).connect(wet);
+    this.filter.connect(this.gain); this.gain.connect(this.pan).connect(dry);
+    if (wet) this.gain.connect(this.send).connect(wet);
   }
 }
 
-/** Plays rendered sounds in the world: distance, direction, voice limits and stealing. */
+/** Plays rendered sounds in the world: distance, direction, voice limits and stealing. One per bus. */
 export class Voices {
   private strips: Strip[];
   /** The nuke gets a channel of its own that ignores the silence it creates. */
-  private front: Strip;
+  private front: Strip | null;
   private ear = { x: 0, y: 0, z: 0, rx: 1, rz: 0 };
   private lastStart = new Map<string, number>();
+  private load = 0; private loadAt = 0;
+  /** Counted since the start, for tests and for anyone tuning the mix. */
+  readonly stats = { started: 0, refused: 0, softened: 0 };
 
-  constructor(private mixer: Mixer) {
-    const c = mixer.ctx;
-    this.strips = Array.from({ length: COUNT }, () => new Strip(c, mixer.sfx, mixer.sfxWet));
-    this.front = new Strip(c, mixer.front, mixer.front);
+  constructor(private ctx: BaseAudioContext, dry: AudioNode, wet: AudioNode | null, count: number, front: AudioNode | null = null) {
+    this.strips = Array.from({ length: count }, () => new Strip(ctx, dry, wet));
+    this.front = front ? new Strip(ctx, front, front) : null;
   }
 
+  /** Channels sounding right now. */
+  get busy() { const now = this.ctx.currentTime; return this.strips.reduce((n, s) => n + (s.source && s.until > now ? 1 : 0), 0); }
+
   listen(p: THREE.Vector3, yaw: number) {
-    const e = this.ear, now = this.mixer.ctx.currentTime;
+    const e = this.ear, now = this.ctx.currentTime;
     e.x = p.x; e.y = p.y; e.z = p.z; e.rx = Math.cos(yaw); e.rz = -Math.sin(yaw);
     // Only long sounds are worth steering while they play.
     for (const s of this.strips) if (s.placed && s.until - now > 0.25 && now - s.start > 0.05) this.steer(s, now, 0.06);
@@ -54,20 +63,25 @@ export class Voices {
 
   /** Returns false if the sound was too far away or one too many. */
   play(o: Shot, front = false): boolean {
-    const now = this.mixer.ctx.currentTime, { mix } = o;
-    if (now - (this.lastStart.get(o.name) ?? -9) < mix.gap) return false;
-    if (o.at && this.distance(o.at.x, o.at.y, o.at.z) > 55 * mix.reach) return false;
-    const s = front ? this.front : this.pick(o.name, mix.cap, now), busy = s.source !== null && s.until > now;
-    const at = busy ? now + 0.008 : now, g = s.gain.gain;
+    const now = this.ctx.currentTime, { mix } = o;
+    if (now - (this.lastStart.get(o.name) ?? -9) < mix.gap || (o.at && this.distance(o.at.x, o.at.y, o.at.z) > 55 * mix.reach)) { this.stats.refused++; return false; }
+    const s = (front && this.front) || this.pick(o.name, mix.cap, now), busy = s.source !== null && s.until > now;
+    // A few milliseconds of looseness, so that hits in the same frame do not land as one flammed click.
+    const at = (busy ? now + 0.008 : now) + (mix.spread > 0 ? Math.random() * 0.006 : 0), g = s.gain.gain;
     if (busy) { g.cancelScheduledValues(now); g.setTargetAtTime(0, now, 0.0018); s.source!.stop(at); }
     this.lastStart.set(o.name, now);
+    this.load = this.load * Math.exp(-(now - this.loadAt) / LOAD_TIME) + o.volume;
+    this.loadAt = now;
+    const crowd = this.load > LOAD ? Math.sqrt(LOAD / this.load) : 1;
+    if (crowd < 1) this.stats.softened++;
+    this.stats.started++;
 
-    const src = this.mixer.ctx.createBufferSource(), rate = o.pitch * (1 + (Math.random() * 2 - 1) * mix.spread);
+    const src = this.ctx.createBufferSource(), rate = o.pitch * (1 + (Math.random() * 2 - 1) * mix.spread);
     src.buffer = o.buffer; src.playbackRate.value = rate;
     src.connect(s.filter);
     src.onended = () => { src.disconnect(); if (s.source === src) s.source = null; };
     src.start(at);
-    s.source = src; s.name = o.name; s.mix = mix; s.volume = o.volume; s.start = at; s.until = at + o.buffer.duration / rate;
+    s.source = src; s.name = o.name; s.mix = mix; s.volume = o.volume * crowd; s.start = at; s.until = at + o.buffer.duration / rate;
     s.placed = !!o.at;
     if (o.at) { s.x = o.at.x; s.y = o.at.y; s.z = o.at.z; }
     if (!busy) g.cancelScheduledValues(now);
@@ -80,7 +94,7 @@ export class Voices {
 
   /** Fades out every copy of a sound near `at` (or everywhere). */
   release(name: string, at: THREE.Vector3 | null, seconds: number) {
-    const now = this.mixer.ctx.currentTime;
+    const now = this.ctx.currentTime;
     for (const s of this.strips) {
       if (s.name !== name || !s.source || s.until <= now) continue;
       if (at && s.placed && Math.hypot(at.x - s.x, at.y - s.y, at.z - s.z) > 6) continue;

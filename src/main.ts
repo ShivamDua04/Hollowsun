@@ -156,7 +156,7 @@ class Game {
     c.player.canFly = mode === 'builder';
     c.sky = new Sky(c.scene, seed);
     c.post = new Post(this.renderer);
-    c.audio = new Sound();
+    c.audio = new Sound(c);
     c.fx = new Fx(c);
     c.rpg = new Rpg(c);
     c.combat = new Combat(c);
@@ -404,6 +404,8 @@ class Game {
     c.post.setQuality(s.fancy);
     c.audio.setVolume(s.volume / 100);
     c.audio.setMusicVolume(s.music / 100);
+    c.audio.setEffectsVolume(s.effects / 100);
+    c.audio.setAmbienceVolume(s.ambience / 100);
     c.player.autoJump = s.autoJump;
     // With 4x smoothing, 1.5 looks as clean as full Retina and costs little more than half.
     this.sharp.max = Math.min(devicePixelRatio, s.fancy ? 1.5 : 1); this.sharp.min = s.fancy ? Math.min(1, this.sharp.max) : 0.75;

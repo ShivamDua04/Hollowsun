@@ -25,6 +25,25 @@ export function race(b: Bar, c: readonly number[], fast: boolean, volume: number
   b.riff('spic', up, fast ? 0.25 : 0.5, 0.2, volume, [0, 3, 6, 8, 11, 14], { cut: [6500, 2400] });
 }
 
+const FIGHT = { layer: 'fight' } as const;
+/** Instruments of the fight layer, for the bands of the tracks that carry it. */
+export const STIR = ['odaiko', 'taiko', 'shime', 'ka', 'bass', 'spic', 'horn'] as const;
+
+/**
+ * The fight layer of a calm track: drums at twice its pace, a bass that digs at the root, and short strings when it
+ * gets bad. It is always written and only heard as loud as the fighting, so it can rise on any beat and fall away.
+ */
+export function stir(b: Bar, chord: readonly number[], k: number) {
+  const r = under(chord[0]), hot = b.heat > 0.7;
+  b.drum('odaiko', k % 2 ? 'X.....x.X...x...' : 'X.......X..x....', 0.62, 0, FIGHT);
+  b.drum('taiko', k % 4 === 3 ? '....X..x..x.XxXX' : '....X.......X..x', 0.42, 0, FIGHT);
+  b.drum('shime', hot ? 'xoxoXoxoxoxoXoxo' : 'x.o.x.o.x.o.x.oo', 0.32, 0, FIGHT);
+  if (hot) b.drum('ka', '..x...x...x..x.x', 0.3, 0, FIGHT);
+  for (let i = 0; i < 8; i++) { const s = [r, null, r, r + 7, null, r, r + 12, r + 7][i]; if (s !== null) b.play('bass', i * (b.beats / 8), s, b.beats / 16, i % 4 ? 0.42 : 0.6, { ...FIGHT, cut: [1200, 450] }); }
+  if (hot) for (let i = 0; i < 16; i++) b.play('spic', i * (b.beats / 16), [chord[0], chord[2], chord[1], chord[2]][i % 4] + 24, b.beats / 20, i % 4 ? 0.22 : 0.36, { ...FIGHT, cut: [6000, 2400] });
+  if (k % 4 === 0) b.chord('horn', 0, [r + 12, r + 19], b.beats * 2, 0.4, { ...FIGHT, swell: 0.8, cut: [700, 1800] });
+}
+
 const FORMS: ChordName[][] = [
   ['i', 'i', 'i', 'i', 'VI', 'VI', 'VII', 'VII'], ['i', 'i', 'bII', 'bII', 'VI', 'VI', 'V', 'V'],
   THEME_CHORDS, ['i', 'i', 'i', 'i', 'bII', 'bII', 'V', 'V'],

@@ -258,16 +258,28 @@ export type SfxName =
   | 'swing' | 'swingHeavy' | 'hit' | 'hitHeavy' | 'crit' | 'guard' | 'parry' | 'dash' | 'jump' | 'hurt' | 'heal' | 'death'
   | 'cleave' | 'thunder' | 'zap' | 'fire' | 'explosion' | 'nuke' | 'ice' | 'shatter' | 'void' | 'blood' | 'domain' | 'charge' | 'ready'
   | 'enemyHurt' | 'enemyDie' | 'enemyAlert' | 'roar' | 'bossDown' | 'telegraph'
-  | 'click' | 'open' | 'close' | 'equip' | 'craft' | 'enchant' | 'loot' | 'coin' | 'levelUp' | 'quest' | 'shrine' | 'whisper' | 'talk' | 'denied' | 'bell';
-export type MusicMood = 'title' | 'explore' | 'night' | 'sanctuary' | 'dungeon' | 'combat' | 'dialogue' | 'victory' | 'death' | SovereignId;
+  | 'click' | 'open' | 'close' | 'equip' | 'craft' | 'enchant' | 'loot' | 'coin' | 'levelUp' | 'quest' | 'shrine' | 'whisper' | 'talk' | 'denied' | 'bell'
+  // The grave chain
+  | 'chainThrow' | 'chainWhistle' | 'chainBiteStone' | 'chainBiteFlesh' | 'chainTaut' | 'chainReel' | 'chainYank' | 'chainCreak' | 'chainRelease' | 'chainArrive' | 'chainMiss' | 'chainRetract'
+  // The blade: heavy and light cuts, and what they leave behind
+  | 'heavyCharge' | 'heavyFull' | 'heavyImpact' | 'daze' | 'hobble' | 'lightTick' | 'bleedTear' | 'execute' | 'executeReady'
+  // Home, graves and raids
+  | 'graveAppear' | 'graveRecover' | 'raidBell' | 'raidApproach' | 'hearthLight' | 'strongbox' | 'forge' | 'forge3' | 'forge6' | 'forge10'
+  // One readable signature per elemental reaction, and a Sovereign changing phase
+  | 'rxShatter' | 'rxGrave' | 'rxColdwire' | 'rxBackdraft' | 'rxWhiteout' | 'rxEatensun' | 'rxCauterise' | 'rxRedcircuit' | 'phaseTurn';
+export type MusicMood = 'title' | 'explore' | 'night' | 'sanctuary' | 'dungeon' | 'combat' | 'dialogue' | 'victory' | 'death' | 'dawn' | 'eclipse' | SovereignId;
 export type BlockSound = 'grass' | 'stone' | 'wood' | 'sand' | 'snow' | 'glass' | 'cloth';
 
 export interface AudioApi {
   /** Must be called from a click or key press. */
   start(): void;
+  /** Master volume. Each is 0..1. */
   setVolume(v: number): void;
   setMusicVolume(v: number): void;
+  setEffectsVolume(v: number): void;
+  setAmbienceVolume(v: number): void;
   sfx(name: SfxName, o?: { at?: THREE.Vector3; volume?: number; pitch?: number }): void;
+  /** Sovereign fights, victories and endings hold the music; exploring moods hand it back to the world. */
   music(mood: MusicMood): void;
   /** Boss phase or danger, 0..1, adds layers to the current track. */
   intensity(v: number): void;

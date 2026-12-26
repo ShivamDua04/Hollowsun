@@ -14,7 +14,11 @@ export interface NoteOptions {
   /** Glides from one offset to another, in cents. */
   bend?: [number, number];
   reverse?: boolean;
+  /** Notes of the fight layer, which rises and falls with the fighting on top of a calm track. */
+  layer?: 'fight';
 }
+/** The kind of land the music is walking through, for the colour the calm tracks add. */
+export type Land = 'plain' | 'snow' | 'ember' | 'marsh' | 'blossom' | 'peak';
 export interface Player { note(id: InstrumentId, at: number, midi: number, seconds: number, volume: number, o: NoteOptions): void }
 
 /** One bar being written. Tracks describe music in beats; the bar turns it into sounds with times. */
@@ -28,6 +32,12 @@ export class Bar {
     /** 0..1, how dangerous things are. */
     readonly heat: number,
     readonly tonic: number, readonly rnd: Rnd,
+    /** Where the player is. */
+    readonly land: Land,
+    /** A Sovereign's phase, from 1. `turn` is true in the first bar of a new one. */
+    readonly phase: number, readonly turn: boolean,
+    /** Enemies are about: calm tracks write their fight layer, ready to be heard. */
+    readonly alert: boolean,
   ) {}
 
   chance(p: number) { return this.rnd() < p; }
@@ -49,11 +59,11 @@ export class Bar {
     }
   }
   /** Even steps across the bar: `X` accent, `x` normal, `o` ghost, `.` rest. */
-  drum(id: InstrumentId, pattern: string, volume: number, tune = 0) {
+  drum(id: InstrumentId, pattern: string, volume: number, tune = 0, o: NoteOptions = {}) {
     const step = this.beats / pattern.length;
     [...pattern].forEach((c, i) => {
       const v = c === 'X' ? 1 : c === 'x' ? 0.62 : c === 'o' ? 0.32 : 0;
-      if (v) this.play(id, i * step, 60 - this.tonic + tune, 0, v * volume);
+      if (v) this.play(id, i * step, 60 - this.tonic + tune, 0, v * volume, o);
     });
   }
   /** One unpitched hit. */

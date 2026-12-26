@@ -34,7 +34,7 @@ export class StrongboxPanel {
     return e;
   }
 
-  private moved() { this.ctx.audio.sfx('equip', { volume: 0.5 }); this.paint(); }
+  private moved() { this.ctx.audio.sfx('strongbox', { volume: 0.7 }); this.paint(); }
 
   private describe(s: ItemStack | null) { this.info.replaceChildren(s ? itemCard(this.ctx, s) : el('p', 'empty', 'Click a stack to move it to the other side.')); }
 

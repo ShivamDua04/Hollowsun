@@ -372,9 +372,8 @@ export class Rpg implements RpgHost, StatSource {
     this.pay(cost.needs);
     w.s.level = level + 1;
     this.forged = Math.max(this.forged, level + 1);
-    this.ctx.audio.sfx('craft', { pitch: 1 + level * 0.03 });
     this.ctx.events.emit('forged', { stack: w.s });
-    if (level + 1 === 5 || level + 1 === this.forgeCap) { this.ctx.audio.sfx('levelUp'); this.ctx.ui.toast(level + 1 === 5 ? 'The blade opens. It can hold one more enchantment.' : `${w.d.name} has nothing left to prove.`); }
+    if (level + 1 === 5 || level + 1 === this.forgeCap) { this.ctx.ui.toast(level + 1 === 5 ? 'The blade opens. It can hold one more enchantment.' : `${w.d.name} has nothing left to prove.`); }
     this.refresh();
     return true;
   }
@@ -547,7 +546,6 @@ export class Rpg implements RpgHost, StatSource {
     const { ctx } = this, at = g.pos, n = g.items.reduce((k, s) => k + s.count, 0);
     this.ash += g.ash;
     for (const s of g.items) this.give(s.id, s.count, true);
-    ctx.audio.sfx('loot', { pitch: 0.7 }); ctx.audio.sfx('coin');
     ctx.fx.ring(at, { color: 0xff2036, radius: 4, seconds: 0.5 });
     ctx.fx.burst(at.clone().setY(at.y + 1), { color: 0xff5a3a, count: 40, speed: 5, seconds: 0.8 });
     ctx.ui.toast(`You take back ${worth(g.ash, n)}.`);
