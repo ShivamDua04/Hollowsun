@@ -101,8 +101,16 @@ export class Homestead implements HomesteadApi {
     return true;
   }
 
+  /** Set by whoever runs raids: true while one is coming or under way. */
+  besieged: () => boolean = () => false;
+
   mayBreak(x: number, y: number, z: number): boolean {
-    const p = this.at(x, y, z), full = p && (p.trophy || p.slots.some((s) => s));
+    const p = this.at(x, y, z);
+    if (p && p.kind === 'hearth' && p === this.burning && this.besieged()) {
+      if (this.ctx.time - this.hushed > 2.5) { this.hushed = this.ctx.time; this.refuse('Not now. They are coming for it.'); }
+      return false;
+    }
+    const full = p && (p.trophy || p.slots.some((s) => s));
     if (!full) return true;
     // Asked every frame while the player keeps digging.
     if (this.ctx.time - this.hushed > 2.5) { this.hushed = this.ctx.time; this.refuse(p.trophy ? 'Take the weapon off it first.' : 'It is not empty. Take your things out first.'); }

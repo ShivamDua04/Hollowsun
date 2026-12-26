@@ -48,6 +48,7 @@ export class Director {
 
   constructor(private ctx: Ctx) {
     this.raids = new Raids(ctx, () => this.raidPlan());
+    ctx.rpg.homestead.besieged = () => this.raids.state !== 'calm';
     const { events, flags } = ctx;
     events.on('parry', ({ attacker }) => { if (attacker instanceof Creature) attacker.parried(); });
     events.on('kill', ({ actor }) => {

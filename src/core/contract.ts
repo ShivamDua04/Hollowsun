@@ -393,6 +393,8 @@ export interface Safety {
 
 /** The player's own place: a hearth to wake at, strongboxes to fill and weapons on show. */
 export interface HomesteadApi {
+  /** True while a raid is coming or under way; set by the director. */
+  besieged: () => boolean;
   /** The burning hearth, or null. `stand` is where a traveller arrives. */
   readonly hearth: { readonly x: number; readonly y: number; readonly z: number; readonly stand: THREE.Vector3 } | null;
   nearHearth(x: number, z: number, radius: number): boolean;
