@@ -1,16 +1,17 @@
 import type { Ctx, QuestView } from '../../core/contract';
 import type { Story } from '../../story/story';
+import { everythingPage } from './everything';
 import { guidePages } from './guide';
 import { button, el } from '../dom';
 
 export class Journal {
-  readonly root = el('div', 'journal'); private tab: 'quests' | 'guide' | 'lore' = 'quests'; private pick = '';
+  readonly root = el('div', 'journal'); private tab: 'quests' | 'guide' | 'index' | 'lore' = 'quests'; private pick = '';
   private story: Story;
   constructor(private ctx: Ctx) { this.story = ctx.story as Story; this.pick = this.story.trackedQuest?.id ?? ''; this.paint(); }
 
   private paint() {
-    const s = this.story, tabs = el('div', 'subtabs', button(el('span', {}, 'What must be done'), this.tab === 'quests' ? 'on' : '', () => { this.tab = 'quests'; this.pick = s.trackedQuest?.id ?? ''; this.paint(); }), button(el('span', {}, 'How to survive'), this.tab === 'guide' ? 'on' : '', () => { this.tab = 'guide'; this.pick = ''; this.paint(); }), button(el('span', {}, `Things left behind  ${s.lore.length}/${s.loreTotal}`), this.tab === 'lore' ? 'on' : '', () => { this.tab = 'lore'; this.pick = s.lore.at(-1)?.id ?? ''; this.paint(); }));
-    this.root.replaceChildren(tabs, ...(this.tab === 'quests' ? this.quests() : this.tab === 'guide' ? this.guide() : this.lore()));
+    const s = this.story, tabs = el('div', 'subtabs', button(el('span', {}, 'What must be done'), this.tab === 'quests' ? 'on' : '', () => { this.tab = 'quests'; this.pick = s.trackedQuest?.id ?? ''; this.paint(); }), button(el('span', {}, 'How to survive'), this.tab === 'guide' ? 'on' : '', () => { this.tab = 'guide'; this.pick = ''; this.paint(); }), button(el('span', {}, 'Look it up'), this.tab === 'index' ? 'on' : '', () => { this.tab = 'index'; this.paint(); }), button(el('span', {}, `Things left behind  ${s.lore.length}/${s.loreTotal}`), this.tab === 'lore' ? 'on' : '', () => { this.tab = 'lore'; this.pick = s.lore.at(-1)?.id ?? ''; this.paint(); }));
+    this.root.replaceChildren(tabs, ...(this.tab === 'quests' ? this.quests() : this.tab === 'guide' ? this.guide() : this.tab === 'index' ? [el('div', 'page-text guide index', el('h2', {}, 'Everything'), ...everythingPage(this.ctx))] : this.lore()));
   }
 
   private quests() {

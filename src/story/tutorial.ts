@@ -91,7 +91,8 @@ export class Tutorial {
     if (id === 'lantern') { if (this.age > 12) this.ui.teach(null); return; }
     // Nobody dies while learning.
     if (c.hp < c.maxHp * 0.3 && id !== 'heal') c.heal(c.maxHp * 0.35);
-    if (this.done >= this.goal) { if ((this.wait -= dt) <= 0 && !ctx.cam.inCinematic) this.next(); return; }
+    // Vey finishes the thought before the next lesson starts, or it would be cut off. Not for ever, though.
+    if (this.done >= this.goal) { if ((this.wait -= dt) <= 0 && !ctx.cam.inCinematic && (!this.ui.speaking || this.wait < -8)) this.next(); return; }
 
     const began = now !== this.was ? now : null, foe = this.fights && ctx.actors.hostiles('player', ctx.player.pos, 7).length > 0;
     this.was = now;
