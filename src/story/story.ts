@@ -255,12 +255,15 @@ export class Story implements StoryApi {
     const gap = Math.hypot(p.x - h.x, p.z - h.z), { learned } = this.lesson!;
     if (learned) { if (gap < (this.ctx.actors.hostiles('player', p, 20).length ? 15 : h.radius - 2)) this.arrive(); }
     // The light is easy to walk to by accident, so ask before letting the lessons go.
-    else if (gap < h.radius + 5 && !this.playing && !this.ctx.cam.inCinematic && !this.ctx.combat.dead) this.play(GATE);
+    else if (gap < (this.asked ? 14 : h.radius + 5) && !this.playing && !this.ctx.cam.inCinematic && !this.ctx.combat.dead && !this.ctx.hero.current && !this.ctx.actors.hostiles('player', p, 14).length) this.play(GATE); // never in the middle of a fight
   }
 
-  /** Back down the road, where there is room to practise. */
+  /** Said yes to the lessons once already, so do not keep asking at the edge of the village. */
+  private asked = false;
+  /** Back down the road, where there is room to practise, and beside the open grave rather than in it. */
   private stepBack() {
-    const { ctx } = this, p = ctx.player, h = this.home, g = this.grave, d = Math.hypot(g.x - h.x, g.z - h.z) || 1, r = Math.min(d, h.radius + 24), x = h.x + ((g.x - h.x) / d) * r, z = h.z + ((g.z - h.z) / d) * r;
+    this.asked = true;
+    const { ctx } = this, p = ctx.player, h = this.home, g = this.grave, d = Math.hypot(g.x - h.x, g.z - h.z) || 1, r = Math.min(d, h.radius + 24), ux = (g.x - h.x) / d, uz = (g.z - h.z) / d, x = h.x + ux * r - uz * 8, z = h.z + uz * r + ux * 8;
     p.pos.set(x, floorNear(ctx.world, x, z, p.pos.y) ?? ctx.world.topSolid(Math.floor(x), Math.floor(z)) + 1, z); p.vel.set(0, 0, 0);
     ctx.post.flash(0x08060b, 0.9, 0.6);
   }
