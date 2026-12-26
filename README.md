@@ -72,6 +72,7 @@ New to the game? Press J and open **How to survive**: fighting, healing, what to
 
 | Folder | Holds |
 |---|---|
+| `docs/COMPENDIUM.md` | Everything in the game: every item, recipe, weapon, charm, enchantment, garb, skill, power, reaction, enemy and resident, and how each is got and used |
 | `docs/BIBLE.md` | Story, art direction and shared names |
 | `src/core/contract.ts` | How all the systems talk to each other |
 | `src/main.ts`, `src/world.ts` | Game loop, controls, chunk streaming |

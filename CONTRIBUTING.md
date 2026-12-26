@@ -62,6 +62,7 @@ Fix any conflicts, run the checks again, and push.
 - **No downloaded assets, fonts or network calls.** Art and sound are made in code.
 - **Saves must keep loading.** If you add saved data, old saves without it must still work.
 - **Text in the game:** short, plain, dry lines. No lore dumps. Original characters and names only: inspired by anime and soulslikes, never copied.
+- **Changed an item, recipe, weapon, skill or power?** Run `node tools/compendium.mjs` so `docs/COMPENDIUM.md` stays true. The prose parts live in `docs/compendium-*.md`.
 - **New behaviour gets a test** in `tools/` (see `tools/lessons.mjs` for the style), and it is added to `npm test`.
 - **Never commit** `dist`, `node_modules`, zip files, passwords or personal details. `.gitignore` already keeps most of them out.
 
