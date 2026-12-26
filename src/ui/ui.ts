@@ -36,6 +36,8 @@ export class UI implements UiApi {
   private away = 0; private frame = live(document.body);
   /** Finds the speaker in the world, set by the story. */
   look: SceneOptions['look'];
+  /** Others with faces to keep moving while the world is paused for talk. */
+  readonly listening = new Set<(dt: number) => void>();
 
   constructor(private ctx: Ctx, private hooks: UiHooks) {
     this.menu = new Menu(ctx, hooks);
@@ -158,7 +160,7 @@ export class UI implements UiApi {
   update(dt: number) {
     const s = this.screen, playing = s === 'play' || (s === 'panel' && this.ctx.mode === 'builder');
     this.talk.update(dt);
-    if (s === 'dialogue') (this.ctx.story as Story).animate(dt);
+    if (s === 'dialogue') { (this.ctx.story as Story).animate(dt); for (const f of this.listening) f(dt); }
     if (playing) { this.hud.update(dt); this.subs.update(dt); this.notices.update(dt, this.banners.loud); }
     if (playing || s === 'dead') this.banners.update(dt);
     this.toasts.update(dt);

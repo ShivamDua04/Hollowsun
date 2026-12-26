@@ -53,6 +53,7 @@ const MATERIALS: [id: string, name: string, rarity: Rarity, text: string][] = [
   ['frost-tear', 'Frost Tear', 'rare', 'Wept in tune. Never melts, only gets quieter.'],
   ['void-silk', 'Void Silk', 'rare', 'Cloth cut from the space behind a door.'],
   ['blood-amber', 'Blood Amber', 'rare', 'There is something in the middle. It has your eyes.'],
+  ['eclipse-glass', 'Eclipse Glass', 'cursed', 'Falls out of the sky on a red night, still warm. The people at your hearth know what to do with it.'],
   ['sun-splinter', 'Sun Splinter', 'cursed', 'A crumb from the meal. Four of them remember being a shard.'],
   ['sun-shard', 'Sun Shard', 'sovereign', 'A fifth of the morning. Warm the way a hand is warm.'],
 ];

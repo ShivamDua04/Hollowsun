@@ -7,7 +7,7 @@ import { HOTBAR } from '../inventory';
 import { ITEMS } from '../items';
 import type { Glow } from '../world/glow';
 import { FURNITURE, isFurnitureId, type FurnitureId } from './furniture';
-import { HearthProp, StrongboxProp, TrophyProp, type Spot } from './pieces';
+import { HearthProp, PlainProp, StrongboxProp, TrophyProp, type Spot } from './pieces';
 import { hasRoom, roomNear } from './room';
 import { BOX_SLOTS, countIn, drain, pour, type Slot } from './store';
 
@@ -15,7 +15,7 @@ import { BOX_SLOTS, countIn, drain, pour, type Slot } from './store';
 export const REACH = 16;
 
 interface Piece extends Spot { kind: FurnitureId; /** Strongboxes only. */ slots: Slot[]; /** Trophy stands only. */ trophy: Slot }
-type Prop = HearthProp | StrongboxProp | TrophyProp;
+type Prop = HearthProp | StrongboxProp | TrophyProp | PlainProp;
 type V3 = [number, number, number];
 export interface SavedHomestead {
   pieces: { kind: string; at: V3; yaw: number; slots?: Slot[]; trophy?: Slot }[];
@@ -146,7 +146,8 @@ export class Homestead implements HomesteadApi {
     const { ctx } = this;
     if (p.kind === 'hearth') this.props.set(p, new HearthProp(ctx, p, () => p === this.burning && !this.cold, () => this.label(p), () => this.restAt(p)));
     else if (p.kind === 'strongbox') { const box = new StrongboxProp(ctx, p, () => { box.open(); this.look(p); }); this.props.set(p, box); }
-    else { const stand = new TrophyProp(ctx, p, () => this.swap(p, stand)); stand.show(p.trophy, false); this.props.set(p, stand); }
+    else if (p.kind === 'trophy-stand') { const stand = new TrophyProp(ctx, p, () => this.swap(p, stand)); stand.show(p.trophy, false); this.props.set(p, stand); }
+    else this.props.set(p, new PlainProp(ctx, p, p.kind));
   }
 
   // --- Hearth ---------------------------------------------------------------
@@ -265,6 +266,13 @@ export class Homestead implements HomesteadApi {
     for (let i = 0; i < box.slots.length; i++) all = pour(box.slots, i, this.ctx.rpg.slots, HOTBAR) && all;
     this.hooks.changed();
     if (!all) this.refuse('Your bag is full. The rest stays here.');
+  }
+
+  /** Furniture of one kind within reach of the burning hearth, nearest first. */
+  near(kind: FurnitureId): readonly Spot[] {
+    const h = this.burning;
+    if (!h) return [];
+    return this.pieces.filter((p) => p.kind === kind && this.linked(p)).sort((a, b) => Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z));
   }
 
   /** How much of an item the forge can reach in strongboxes near the hearth. */

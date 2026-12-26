@@ -75,3 +75,26 @@ export const trophyBase = () => once('trophy', (s) => {
   for (const [x, z, h] of [[0.34, -0.26, 0.12], [0.39, -0.12, 0.07], [-0.37, -0.2, 0.09]]) s.post(0.03, 0.04, h, 7, BONE, { at: [x, 0.12 + h / 2, z] });
 });
 export const TROPHY_CANDLES: [number, number, number][] = [[0.34, 0.25, -0.26], [0.39, 0.2, -0.12], [-0.37, 0.22, -0.2]];
+
+/** A straw mat with a folded red blanket and a hard pillow. Longer than its cell, as people are. */
+export const bedroll = () => once('bedroll', (s) => {
+  s.box(0.82, 0.06, 1.86, 0x6b5a3e, { at: [0, 0.03, 0] });
+  for (let i = -3; i <= 3; i++) s.box(0.84, 0.02, 0.05, 0x8a7550, { at: [0, 0.065, i * 0.26] });
+  s.box(0.78, 0.09, 1.0, RED, { at: [0, 0.11, 0.36] }); s.box(0.8, 0.05, 0.16, 0x7a0e1e, { at: [0, 0.17, -0.12] });
+  s.box(0.06, 0.1, 1.0, LACQUER, { at: [0.38, 0.12, 0.36] }); s.box(0.06, 0.1, 1.0, LACQUER, { at: [-0.38, 0.12, 0.36] });
+  s.box(0.5, 0.12, 0.28, PAPER, { at: [0, 0.12, -0.7], turn: [0.08, 0, 0] }); s.box(0.52, 0.03, 0.3, BONE, { at: [0, 0.19, -0.7] });
+  s.post(0.05, 0.04, 0.07, 7, BONE, { at: [0.5, 0.04, -0.75] });
+});
+
+/** A scarred table with a vice, a hammer and a saw, and nails driven in where they will be found. */
+export const workbench = () => once('workbench', (s) => {
+  s.box(0.96, 0.09, 0.66, 0x3a2620, { at: [0, 0.83, 0] }); s.box(0.98, 0.03, 0.68, 0x2a1c18, { at: [0, 0.775, 0] });
+  for (const x of [-1, 1]) for (const z of [-1, 1]) s.box(0.09, 0.78, 0.09, DARK, { at: [x * 0.42, 0.39, z * 0.27] });
+  s.box(0.86, 0.06, 0.52, 0x2a1c18, { at: [0, 0.2, 0] });
+  for (const [x, z] of [[-0.2, -0.1], [0.12, 0.08], [-0.05, 0.18]]) s.box(0.2, 0.04, 0.12, IRON, { at: [x, 0.25, z] });
+  s.box(0.16, 0.14, 0.14, IRON, { at: [0.36, 0.94, -0.2] }); s.box(0.04, 0.04, 0.22, INK, { at: [0.36, 0.95, -0.36] });
+  s.box(0.05, 0.03, 0.34, 0x6a4a30, { at: [-0.18, 0.89, -0.05], turn: [0, 0.5, 0] }); s.box(0.14, 0.07, 0.06, IRON, { at: [-0.26, 0.9, -0.18], turn: [0, 0.5, 0] });
+  s.slab([[-0.2, 0], [0.18, 0], [0.18, 0.07], [-0.2, 0.12]], 0.008, 0xb8b0bc, { at: [0.05, 0.88, 0.16], turn: [Math.PI / 2, 0, 0.2] });
+  for (const [x, z] of [[0.3, 0.2], [0.24, 0.24], [0.33, 0.12], [-0.38, 0.22]]) s.post(0.008, 0.008, 0.06, 4, IRON, { at: [x, 0.9, z] });
+  s.box(0.7, 0.02, 0.02, HOT, { at: [0, 0.79, -0.33], glow: 0.4 });
+});

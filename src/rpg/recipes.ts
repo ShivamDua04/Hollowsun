@@ -25,6 +25,8 @@ export const RECIPES: Recipe[] = [
   hand('hearth', 1, { '#blackstone': 12, '#dark_planks': 4, cinder: 2 }, { id: 'hearth-blackstone' }),
   hand('strongbox', 1, { '#dark_planks': 8, 'hollow-iron': 1 }),
   hand('trophy-stand', 1, { '#dark_planks': 4, 'bone-shard': 3 }),
+  hand('bedroll', 1, { 'spirit-thread': 2, '#dark_planks': 1 }),
+  hand('workbench', 1, { '#dark_planks': 6, 'hollow-iron': 2 }),
 
   // Building, by hand
   hand('#dark_planks', 4, { '#crimson_log': 1 }),
