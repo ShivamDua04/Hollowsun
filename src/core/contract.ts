@@ -2,6 +2,7 @@ import type * as THREE from 'three';
 import type { World } from '../world';
 import type { Player } from '../player';
 import type { Settings } from '../settings';
+import type { Difficulty, Stakes } from './stakes';
 
 /**
  * The shared contract. Every system talks to the others only through `Ctx` and the types here,
@@ -430,6 +431,8 @@ export interface RpgApi {
   readonly heldDef: ItemDef | null;
   /** Equipped charms, up to 3. */
   readonly charms: (ItemStack | null)[];
+  /** Ash and materials left where the player died, oldest first. Walking into one takes it all back. */
+  readonly graves: readonly { readonly pos: THREE.Vector3; readonly ash: number; readonly items: readonly ItemStack[] }[];
   /** What is worn over it all, and everything in the wardrobe, which takes no room in the bag. */
   readonly garb: GarbId;
   readonly garbs: ReadonlySet<GarbId>;
@@ -478,6 +481,8 @@ export interface RpgApi {
   rank(skill: string): number;
   learnSkill(id: string): boolean;
   addXp(n: number): void;
+  /** New Game+: Sovereigns may be fought and rewarded again, and any graves come home. */
+  newCycle(): void;
   /** Data-URL icon, at least 64px. */
   icon(id: ItemId): string;
   update(dt: number): void;
@@ -494,6 +499,8 @@ export interface StoryApi {
   readonly slain: ReadonlySet<SovereignId>;
   /** Called once when a story world is first entered, and on every load. */
   begin(fresh: boolean): void;
+  /** New Game+: the story, quests and Sovereigns start over. Maps, lanterns and lore stay. */
+  newCycle(): void;
   update(dt: number): void;
   serialize(): unknown; restore(data: unknown): void;
 }
@@ -525,8 +532,10 @@ export interface UiApi {
 
 /** What the game does when UI buttons are pressed. Provided by main.ts. */
 export interface UiHooks {
-  play(): void; quit(): void; newWorld(o: { seed: string; mode: GameMode }): void;
+  play(): void; quit(): void; newWorld(o: { seed: string; mode: GameMode; difficulty: Difficulty }): void;
   settingsChanged(): void; respawn(): void;
+  /** New Game+, once an ending has been reached. */
+  again(): void;
 }
 
 // --- World places -----------------------------------------------------------
@@ -572,7 +581,8 @@ export interface GameEvents {
   respawn: Record<string, never>;
   cast: { rite: RiteDef; charge: number };
   siteEntered: { site: Site };
-  sovereignEngaged: { id: SovereignId };
+  /** `gate` is where the player stood before stepping in. */
+  sovereignEngaged: { id: SovereignId; gate?: THREE.Vector3 };
   sovereignPhase: { id: SovereignId; phase: number };
   sovereignSlain: { id: SovereignId };
   dungeonCleared: { site: Site };
@@ -606,6 +616,8 @@ export interface Ctx {
   readonly scene: THREE.Scene;
   readonly camera: THREE.PerspectiveCamera;
   readonly settings: Settings;
+  /** Difficulty and New Game+ cycle. Read the rules live: Hard can be eased to Normal mid-game. */
+  readonly stakes: Stakes;
   readonly events: EventBus;
   world: World; player: Player;
   sky: SkyApi; post: PostApi; fx: FxApi; audio: AudioApi; ui: UiApi;

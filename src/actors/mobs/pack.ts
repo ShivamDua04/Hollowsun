@@ -9,7 +9,7 @@ export const pack = {
     if (holders.has(c)) return true;
     let melee = 0, far = 0;
     for (const [k, h] of holders) { if (!k.alive) holders.delete(k); else if (h.ranged) far++; else melee++; }
-    if (ranged ? far >= 1 : melee >= (c.tier >= 4 ? 3 : 2)) return false;
+    if (ranged ? far >= 1 : melee >= (c.tier >= 4 ? 3 : 2) + c.packRoom) return false;
     holders.set(c, { left: 5, ranged });
     return true;
   },

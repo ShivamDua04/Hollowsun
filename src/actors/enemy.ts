@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Actor, Ctx, Damage, StatusKind, Team } from '../core/contract';
+import { SOVEREIGNS, type Actor, type Ctx, type Damage, type StatusKind, type Team } from '../core/contract';
 import { SOLID, waterLevel } from '../blocks';
 
 export interface EnemyStats {
@@ -65,7 +65,7 @@ export abstract class Enemy implements Actor {
   constructor(protected ctx: Ctx, readonly kind: string, at: THREE.Vector3, public stats: EnemyStats, o: { tier?: number; site?: string; marker?: string } = {}) {
     this.tier = o.tier ?? 1; this.site = o.site; this.marker = o.marker;
     const scale = 1 + (this.tier - 1) * 0.45;
-    this.maxHp = this.hp = Math.round(stats.hp * scale);
+    this.maxHp = this.hp = Math.round(stats.hp * scale * ctx.stakes.hp(this.ruler));
     this.radius = stats.radius; this.height = stats.height;
     this.poiseLeft = stats.poise;
     this.pos.copy(at); this.home.copy(at);
@@ -87,8 +87,10 @@ export abstract class Enemy implements Actor {
   /** How much of its speed a hobbled body keeps. */
   get limp() { return this.hasStatus('hobbled') ? (this.isBoss ? 0.7 : 0.45) : 1; }
 
-  /** Damage scaled for tier. */
-  get power() { return this.stats.damage * (1 + (this.tier - 1) * 0.35); }
+  /** Damage scaled for tier, difficulty and New Game+. */
+  get power() { return this.stats.damage * (1 + (this.tier - 1) * 0.35) * this.ctx.stakes.damage(this.ruler); }
+  /** One of the six, as opposed to anything else with a health bar. */
+  private get ruler() { return this.kind in SOVEREIGNS; }
 
   takeDamage(d: Damage): number {
     if (!this.alive || this.immune) return 0;
@@ -105,7 +107,7 @@ export abstract class Enemy implements Actor {
       this.poiseLeft -= d.poise ?? 10; this.poiseRegen = this.isBoss ? 4 : 2.5;
       if (this.poiseLeft <= 0 && this.grit > 0) this.poiseLeft = 1;
       else if (this.poiseLeft <= 0) {
-        this.poiseLeft = this.stats.poise; this.staggered = Math.max(this.staggered, this.isBoss ? 1.6 : 0.7);
+        this.poiseLeft = this.stats.poise; this.staggered = Math.max(this.staggered, this.isBoss ? 1.6 * this.ctx.stakes.rules.broken : 0.7);
         if (!this.isBoss) this.grit = this.staggered + GRIT;
         this.onStagger();
       }

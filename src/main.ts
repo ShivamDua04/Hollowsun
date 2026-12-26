@@ -16,6 +16,8 @@ import { itemMaterial, shared } from './materials';
 import { createTileTexture } from './textures';
 import { clamp } from './noise';
 import { createEvents } from './core/events';
+import { Stakes, type Difficulty, type SavedStakes } from './core/stakes';
+import { carryOver } from './story/again';
 import type { Ctx, GameMode, RiteSlot, Site } from './core/contract';
 import { Post } from './post';
 import { Ambience } from './ambience';
@@ -42,7 +44,7 @@ type Saved = { state: SaveState; edits: Map<number, Edits> };
  * Wires the systems together and runs the frame. Starting a new world reloads the page,
  * so no system ever has to tear itself down.
  *
- * URL switches for testing: ?auto (skip the menu, no saving), &seed=123, &mode=builder
+ * URL switches for testing: ?auto (skip the menu, no saving), &seed=123, &mode=builder, &difficulty=hard, &cycle=1
  */
 class Game {
   readonly renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('view') as HTMLCanvasElement, antialias: true, powerPreference: 'high-performance' });
@@ -97,13 +99,14 @@ class Game {
         saved = await this.store.load();
       } catch (e) { console.warn('Saving is unavailable:', e); }
     }
-    const fresh = JSON.parse(sessionStorage.getItem(NEW_WORLD) ?? 'null') as { seed: number; mode: GameMode } | null;
+    const fresh = JSON.parse(sessionStorage.getItem(NEW_WORLD) ?? 'null') as { seed: number; mode: GameMode; difficulty?: Difficulty } | null;
     sessionStorage.removeItem(NEW_WORLD);
     const seed = saved?.state.seed ?? fresh?.seed ?? (query.has('seed') ? seedFrom(query.get('seed')!) : randomSeed());
     const mode = saved?.state.mode ?? fresh?.mode ?? (query.get('mode') === 'builder' ? 'builder' : 'story');
     this.hasSave = !!saved;
 
-    this.assemble(seed, mode, saved);
+    const stakes = saved?.state.stakes ?? { difficulty: fresh?.difficulty ?? (query.get('difficulty') as Difficulty | null) ?? 'normal', cycle: Number(query.get('cycle')) || 0 };
+    this.assemble(seed, mode, saved, stakes);
     this.bind();
     this.applySettings();
     c.ui.show('title');
@@ -112,13 +115,14 @@ class Game {
   }
 
   /** Creates every system. Order matters only for what constructors read from `ctx`. */
-  private assemble(seed: number, mode: GameMode, saved: Saved | null) {
+  private assemble(seed: number, mode: GameMode, saved: Saved | null, stakes: Partial<SavedStakes>) {
     const c = this.ctx as { -readonly [K in keyof typeof this.ctx]: (typeof this.ctx)[K] };
     c.mode = mode;
     c.scene = new THREE.Scene();
     c.camera = new THREE.PerspectiveCamera(75, 1, 0.08, 1400);
     c.scene.add(c.camera);
     c.settings = loadSettings();
+    c.stakes = new Stakes(stakes);
     c.events = createEvents();
     c.time = 0;
     c.interactables = new Map();
@@ -148,7 +152,7 @@ class Game {
     c.rites = new Rites(c);
     c.ui = new UI(c, {
       play: () => this.play(), quit: () => { void this.save(); c.ui.show('title'); },
-      newWorld: (o) => void this.newWorld(o), settingsChanged: () => { saveSettings(c.settings); this.applySettings(); }, respawn: () => this.respawn(),
+      newWorld: (o) => void this.newWorld(o), settingsChanged: () => { saveSettings(c.settings); this.applySettings(); }, respawn: () => this.respawn(), again: () => void this.again(),
     });
     c.story = new Story(c);
     this.extras = [new Encounters(c), new Director(c), new Ambience(c)];
@@ -194,7 +198,7 @@ class Game {
     if (!this.store || !this.spawned) return Promise.resolve();
     const c = this.ctx, p = c.player;
     const state: SaveState = {
-      seed: c.world.seed, time: c.sky.time, mode: c.mode, spawn: this.spawnPoint.toArray(), flags: [...c.flags],
+      seed: c.world.seed, time: c.sky.time, mode: c.mode, spawn: this.spawnPoint.toArray(), flags: [...c.flags], stakes: c.stakes.serialize(),
       player: { x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, flying: p.flying },
       systems: structuredClone(Object.fromEntries(Object.entries(this.persistent()).map(([k, s]) => [k, s.serialize()]))),
     };
@@ -209,10 +213,27 @@ class Game {
     });
   }
 
-  private async newWorld(o: { seed: string; mode: GameMode }) {
+  private async newWorld(o: { seed: string; mode: GameMode; difficulty: Difficulty }) {
     this.spawned = false; // stops the page-hide save from writing the old world back
     await this.store?.clear();
-    sessionStorage.setItem(NEW_WORLD, JSON.stringify({ seed: o.seed ? seedFrom(o.seed) : randomSeed(), mode: o.mode }));
+    sessionStorage.setItem(NEW_WORLD, JSON.stringify({ seed: o.seed ? seedFrom(o.seed) : randomSeed(), mode: o.mode, difficulty: o.difficulty }));
+    location.reload();
+  }
+
+  /**
+   * New Game+ in the same world: the house you built is still standing. The page reloads afterwards, so that
+   * every scene, duel and villager starts from the new state as if loaded from a save.
+   */
+  private async again() {
+    const c = this.ctx;
+    if (c.mode !== 'story' || c.story.chapter < 7) return;
+    c.stakes.cycle++;
+    c.rpg.newCycle();
+    c.story.newCycle();
+    carryOver(c.flags);
+    await this.save();
+    if (this.auto) return;
+    this.spawned = false;
     location.reload();
   }
 

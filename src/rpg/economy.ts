@@ -5,8 +5,10 @@ import type { ItemId, Rarity, SovereignId } from '../core/contract';
  * against these and checks that something new arrives at least every ten minutes.
  */
 export const MAX_LEVEL = 60;
+/** Highest + on a first walk. Each New Game+ walk lets the forge go one further, up to FORGE_CAP. */
 export const MAX_WEAPON_LEVEL = 10;
-export const BASE_FLASKS = 3;
+export const FORGE_CAP = 12;
+export const forgeCap = (cycle: number) => Math.min(FORGE_CAP, MAX_WEAPON_LEVEL + cycle);
 
 const round5 = (n: number) => Math.round(n / 5) * 5;
 
@@ -22,7 +24,7 @@ export function upgradeNeeds(level: number): { id: ItemId; count: number }[] {
   if (level >= 3) needs.push({ id: 'bone-shard', count: level });
   if (level >= 5) needs.push({ id: 'blood-amber', count: level - 3 });
   if (level >= 7) needs.push({ id: 'sun-splinter', count: level - 6 });
-  if (level === MAX_WEAPON_LEVEL - 1) needs.push({ id: 'sun-shard', count: 1 });
+  if (level >= MAX_WEAPON_LEVEL - 1) needs.push({ id: 'sun-shard', count: level - MAX_WEAPON_LEVEL + 2 });
   return needs;
 }
 
@@ -33,9 +35,6 @@ export const enchantReagents = (nextLevel: number) => nextLevel * 2;
 const ENCHANT_SLOTS: Record<Rarity, number> = { common: 1, rare: 2, cursed: 3, sovereign: 3 };
 /** Half-way up the forge ladder a weapon opens one more slot. */
 export const enchantSlots = (rarity: Rarity, weaponLevel: number) => ENCHANT_SLOTS[rarity] + (weaponLevel >= 5 ? 1 : 0);
-
-/** Share of carried ash left behind on death. */
-export const DEATH_TOLL = 0.5;
 
 export const tierScale = (tier: number) => 1 + (tier - 1) * 0.4;
 /** Ash grows more slowly than experience, or the last third of the game has nothing left to buy. */
