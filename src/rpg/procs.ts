@@ -25,10 +25,10 @@ export class Procs {
   }
 
   private get rpg(): RpgHost { return host(this.ctx); }
-  private later(seconds: number, run: () => void) { this.queue.push({ at: this.ctx.time + seconds, run }); }
+  later(seconds: number, run: () => void) { this.queue.push({ at: this.ctx.time + seconds, run }); }
   private gainDread(n: number) { const c = this.ctx.combat; c.dread = Math.min(c.maxDread, c.dread + n); }
-  private middle(a: Actor) { return new THREE.Vector3(a.pos.x, a.pos.y + a.height * 0.6, a.pos.z); }
-  private hurt(amount: number, element: Element, extra?: Partial<Damage>): Damage {
+  middle(a: Actor) { return new THREE.Vector3(a.pos.x, a.pos.y + a.height * 0.6, a.pos.z); }
+  hurt(amount: number, element: Element, extra?: Partial<Damage>): Damage {
     return { amount, element, source: this.ctx.combat.actor, kind: 'dot', parryable: false, ...extra };
   }
 

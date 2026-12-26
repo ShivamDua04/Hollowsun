@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { shared, SKY_GLSL } from '../materials';
+import { RUNES_GLSL } from './runes';
 
 /** Uniforms one character (body, outline, weapon and its glow) shares between its materials. */
 export interface ToonUniforms {
@@ -30,7 +31,13 @@ varying vec4 vColor, vFx;
 varying vec3 vN, vW, vL;
 varying vec2 vFaceUv;
 uniform float uTime;
+#ifdef RUNES
+  varying float vSide;
+#endif
 void main() {
+  #ifdef RUNES
+    vSide = normal.x;
+  #endif
   vec3 transformed = position, objectNormal = normal;
   #ifdef HULL
     objectNormal = aHull;
@@ -40,13 +47,15 @@ void main() {
   #include <skinning_vertex>
   vColor = aColor; vFx = aFx; vFaceUv = uv; vL = position;
   vec4 w = modelMatrix * vec4(transformed, 1.0);
-  vN = normalize(mat3(modelMatrix) * objectNormal);
+  // Slivers too thin to have a direction would otherwise turn into burning white pixels.
+  vec3 facing = mat3(modelMatrix) * objectNormal;
+  vN = facing / max(length(facing), 1e-6);
   #ifdef INK
     w.xyz += vN * clamp(distance(w.xyz, cameraPosition) * 0.00125, 0.0022, 0.02) * aFx.w;
   #endif
   #ifdef SHIMMER
     float wave = 0.5 + 0.5 * sin(position.y * 9.0 - uTime * 7.0 + position.z * 14.0);
-    w.xyz += vN * (0.012 + 0.03 * wave) * aFx.y;
+    w.xyz += vN * (0.006 + 0.014 * wave) * aFx.y;
   #endif
   vW = w.xyz;
   gl_Position = projectionMatrix * viewMatrix * w;
@@ -72,8 +81,12 @@ vec3 fogged(vec3 c) {
 
 const BODY_FRAG = /* glsl */ `
 ${FRAG_PARS}
+#ifdef RUNES
+  ${RUNES_GLSL}
+#endif
 void main() {
-  vec3 base = pow(vColor.rgb, vec3(2.2));
+  // Antialiased edges sample a little outside the triangle, where dark colours dip below zero.
+  vec3 base = pow(max(vColor.rgb, 0.0), vec3(2.2));
   float glow = vFx.x;
   if (vFaceUv.x > 0.0) {
     vec2 f = clamp(vFaceUv, 0.01, 0.99);
@@ -85,7 +98,7 @@ void main() {
   float tint = vFx.y * step(0.001, uTintGlow);
   base = mix(base, uTint, tint * 0.75);
 
-  vec3 n = normalize(vN), eye = normalize(cameraPosition - vW);
+  vec3 n = vN / max(length(vN), 1e-6), eye = normalize(cameraPosition - vW);
   // The eclipse hangs low, so lift the key light a little to model faces well.
   vec3 key = normalize(uSunDir + vec3(0.0, 0.55, 0.0) + eye * 0.35);
   float ndl = dot(n, key);
@@ -103,6 +116,9 @@ void main() {
 
   c = mix(c, base * (1.6 + 1.2 * glow), glow);
   c += uTint * tint * uTintGlow * (0.9 + 0.35 * sin(uTime * 5.0 + vL.y * 8.0));
+  #ifdef RUNES
+    c += runes(vL, vSide);
+  #endif
   c = mix(c, vec3(1.7), clamp(uFlash, 0.0, 1.0) * 0.85);
   gl_FragColor = vec4(fogged(c), 1.0);
   #include <tonemapping_fragment>
@@ -112,7 +128,7 @@ void main() {
 const INK_FRAG = /* glsl */ `
 ${FRAG_PARS}
 void main() {
-  vec3 c = pow(vColor.rgb, vec3(2.2)) * uLight * 0.07;
+  vec3 c = pow(max(vColor.rgb, 0.0), vec3(2.2)) * uLight * 0.07;
   c = mix(c, vec3(1.7), clamp(uFlash, 0.0, 1.0) * 0.6);
   gl_FragColor = vec4(fogged(c), 1.0);
   #include <tonemapping_fragment>
@@ -133,7 +149,12 @@ void main() {
 const material = (u: ToonUniforms, o: THREE.ShaderMaterialParameters) =>
   new THREE.ShaderMaterial({ vertexShader: VERT, ...o, uniforms: { ...shared, ...u } });
 
-export const bodyMaterial = (u: ToonUniforms) => material(u, { fragmentShader: BODY_FRAG });
+/** `runes` lights its edge and writes on it: see `runeUniforms`. */
+export const bodyMaterial = (u: ToonUniforms, runes?: Record<string, THREE.IUniform>) => {
+  const m = material(u, { fragmentShader: BODY_FRAG, defines: runes ? { RUNES: '' } : {} });
+  Object.assign(m.uniforms, runes);
+  return m;
+};
 /** Ink line: the same mesh again, pushed out along its normals and seen from inside. */
 export const inkMaterial = (u: ToonUniforms) => material(u, { fragmentShader: INK_FRAG, defines: { HULL: '', INK: '' }, side: THREE.BackSide });
 /** Light crawling over an enchanted blade. */

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { ELEMENT_COLOR, WEAPON_CLASS, type Element, type WeaponId } from '../core/contract';
 import { paint, Sculpt, type BladeSection, type Paint, type V3 } from './sculpt';
+import { temper } from '../rpg/tempering';
+import { embers, edgeOf as blade, halo, runeUniforms, TEMPER_GLOW } from './tempered';
 import { bodyMaterial, inkMaterial, shimmerMaterial, toonUniforms, type ToonUniforms } from './toon';
 
 /** Everything a hand can hold. The pick is a tool, so it is not a WeaponId. */
@@ -10,6 +12,8 @@ interface Arm {
   geometry: THREE.BufferGeometry; offhand?: THREE.BufferGeometry;
   /** Cutting part along the handle axis, from the grip. */
   base: number; tip: number;
+  /** Where the blade starts and ends along -Z, if it lies across the handle. */
+  lies?: [number, number];
   /** Colour it burns in when nothing is enchanted. */
   aura: number;
 }
@@ -117,7 +121,7 @@ const BUILD: Record<ArmId, (s: Sculpt, off: Sculpt) => Omit<Arm, 'geometry' | 'o
     s.blade(S, { edge: edgeOf(0xc8f0c0, 0.55), flat: dark, spine: iron, bevel: 0.32 });
     for (let i = 2; i < 9; i++) { const q = S[i]; s.spike([0, q.y + q.b * 0.8, q.z], [0, q.y + q.b + 0.03, q.z + 0.012], [0, q.y + q.b + 0.066 - i * 0.004, q.z + 0.04], { w: 0.036, t: 0.012, p: boneDark, seg: 2, side: [0, 0, 1] }); }
     for (const [x, l, z] of [[0.02, 0.28, 0.03], [-0.02, 0.2, 0.05], [0, 0.34, 0.0]]) s.spike([x, 1.18, hz + z], [x * 2, 1.08, hz + z + 0.05], [x * 3, 1.18 - l, hz + z + 0.03], { w: 0.04, t: 0.006, p: black, seg: 4, belly: 0.5 });
-    return { base: 1.1, tip: 1.5, aura: 0x9dff8a };
+    return { base: 1.1, tip: 1.5, lies: [0.1, 1.16], aura: 0x9dff8a };
   },
   // Six shards of six duels, hanging together out of spite.
   thousandcuts(s) {
@@ -239,30 +243,39 @@ function arm(id: ArmId): Arm {
   return a;
 }
 
-/** One weapon in the world: solid, ink line and a glow skin that shows when it is enchanted. */
+/** One weapon in the world: solid, ink line, and more light the further it was forged. */
 export interface WeaponModel {
   readonly id: ArmId;
   readonly root: THREE.Object3D;
   /** Left-hand half of a pair. */
   readonly offhand: THREE.Object3D | null;
   readonly base: number; readonly tip: number;
+  /** Extra light on top of what it always has, for a moment of pride. */
+  blaze: number;
   dispose(): void;
-}
-function meshes(g: THREE.BufferGeometry, u: ToonUniforms, glow: boolean) {
-  const group = new THREE.Group(), mats = [bodyMaterial(u), inkMaterial(u), ...(glow ? [shimmerMaterial(u)] : [])];
-  for (const [i, m] of mats.entries()) { const mesh = new THREE.Mesh(g, m); mesh.castShadow = i === 0; mesh.renderOrder = i; group.add(mesh); }
-  return { group, mats };
 }
 /**
  * Builds a weapon. `uniforms` lets it share light and hit flash with whoever holds it.
  * Geometry is shared between all copies; only materials belong to the caller.
  */
-export function makeWeapon(id: ArmId, enchant: Element | null = null, uniforms: ToonUniforms = toonUniforms()): WeaponModel {
-  const a = arm(id), u: ToonUniforms = { ...uniforms, uTint: { value: new THREE.Color(enchant ? ELEMENT_COLOR[enchant] : a.aura) }, uTintGlow: { value: enchant ? 0.9 : 0 } };
-  const right = meshes(a.geometry, u, !!enchant), left = a.offhand ? meshes(a.offhand, u, !!enchant) : null;
+export function makeWeapon(id: ArmId, enchant: Element | null = null, uniforms: ToonUniforms = toonUniforms(), level = 0): WeaponModel {
+  const a = arm(id), tier = temper(level), glow = TEMPER_GLOW[tier] + (enchant ? 0.25 : 0);
+  const u: ToonUniforms = { ...uniforms, uTint: { value: new THREE.Color(enchant ? ELEMENT_COLOR[enchant] : a.aura) }, uTintGlow: { value: glow } };
+  const materials: THREE.Material[] = [], groups: THREE.Group[] = [];
+  const build = (g: THREE.BufferGeometry) => {
+    const group = new THREE.Group(), edge = blade(g, ...(a.lies ?? [a.base, a.tip] as const), !!a.lies);
+    const mats = [bodyMaterial(u, tier ? runeUniforms(tier, edge) : undefined), inkMaterial(u), ...(enchant ? [shimmerMaterial(u)] : [])];
+    for (const [i, m] of mats.entries()) { const mesh = new THREE.Mesh(g, m); mesh.castShadow = i === 0; mesh.renderOrder = i; group.add(mesh); }
+    if (tier) for (const light of [halo(tier, edge, u), ...(tier >= 2 ? [embers(tier, edge, u)] : [])]) { group.add(light); mats.push(light.material); }
+    materials.push(...mats); groups.push(group);
+    return group;
+  };
+  const root = build(a.geometry), offhand = a.offhand ? build(a.offhand) : null;
   return {
-    id, root: right.group, offhand: left?.group ?? null, base: a.base, tip: a.tip,
-    dispose() { for (const m of [...right.mats, ...(left?.mats ?? [])]) m.dispose(); right.group.removeFromParent(); left?.group.removeFromParent(); },
+    id, root, offhand, base: a.base, tip: a.tip,
+    get blaze() { return u.uTintGlow.value - glow; },
+    set blaze(v) { u.uTintGlow.value = glow + v; },
+    dispose() { for (const m of materials) m.dispose(); for (const g of groups) g.removeFromParent(); },
   };
 }
 

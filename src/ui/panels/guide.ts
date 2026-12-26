@@ -1,4 +1,5 @@
 import { SOVEREIGNS, type Ctx, type SovereignId } from '../../core/contract';
+import { GARBS, garbSource, REMNANTS } from '../../rpg/garbs';
 import { TELLS, bestBlade, foundOn, readyFor, readyText, usedFor } from '../../rpg/guide';
 import { el } from '../dom';
 import { costRow } from './items';
@@ -41,9 +42,14 @@ export function guidePages(ctx: Ctx, known: SovereignId[]): { name: string; page
     { name: 'Growing stronger', pages: [
       { title: 'What to aim for', body: () => [
         text('In this order, early on:'),
-        el('ol', {}, el('li', {}, 'Strengthen the weapon you use, at Maren’s forge. Each + is 15% more damage. Nothing else is worth as much.'), el('li', {}, 'Spend every skill point (L). Health first, then damage.'), el('li', {}, 'Put an enchantment on that weapon at the altar. Echo Cut needs only Spirit Thread and is a good first one.'), el('li', {}, 'Wear three charms. They do nothing in the bag.'), el('li', {}, 'Drink a tonic just before a Sovereign.')),
-        text('Then go looking for bigger things. Chests hold weapons and charms. The black sealed ones hold the best, and wake something when you open them. Every dungeon you clear gives a skill point and a Sun Splinter.'),
+        el('ol', {}, el('li', {}, 'Strengthen the weapon you use, at Maren’s forge. Each + is 15% more damage, and it shows: the blade changes at +3, +6 and +10. Nothing else is worth as much.'), el('li', {}, 'Spend every skill point (L). Health first, then damage.'), el('li', {}, 'Put an enchantment on that weapon at the altar. Echo Cut needs only Spirit Thread and is a good first one.'), el('li', {}, 'Wear three charms. They do nothing in the bag.'), el('li', {}, 'Wear a garb that suits how you fight. Maren can make the first one from wolves.'), el('li', {}, 'Drink a tonic just before a Sovereign.')),
+        text('Then go looking for bigger things. Chests hold weapons, charms and garbs. The black sealed ones hold the best, and wake something when you open them. Every dungeon you clear gives a skill point and a Sun Splinter.'),
         text('Farther from the lantern the dead are stronger, and drop more.'),
+      ] },
+      { title: 'What to wear', body: () => [
+        text('You wear one garb at a time. Each has one trick no other has. Pick it in your bag (Tab), under Garb. The mirror shows how it looks before you do. None of them is needed to win, so wear the one that suits how you fight.'),
+        el('div', 'stuff', ...GARBS.filter((g) => rpg.garbs.has(g.id) || g.rarity !== 'sovereign' || known.some((s) => REMNANTS[s]?.garb === g.id)).map((g) => el('div', { class: 'thing', data: { rarity: g.rarity } }, el('img', { attr: { src: rpg.icon(g.id), alt: '' } }), el('div', {}, el('h4', {}, g.name, el('small', {}, rpg.wears(g.id) ? ' worn' : rpg.garbs.has(g.id) ? ' yours' : '')), el('p', {}, rpg.garbs.has(g.id) ? g.effect : `${g.effect} ${garbSource(ctx, g.id)}`))))),
+        text('Every Sovereign but the last leaves something Maren can turn into a garb. It takes good materials too.'),
       ] },
       { title: 'What to gather', body: () => [
         text('Hollow Iron matters most at the start: every weapon needs it.'),

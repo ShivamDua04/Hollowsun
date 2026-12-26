@@ -1,6 +1,7 @@
-import type { ItemStack, PlayerStats, WeaponId } from '../core/contract';
+import type { GarbId, ItemStack, PlayerStats, WeaponId } from '../core/contract';
 import { CHARM_BY_ID, type Condition } from './charms';
 import { ENCHANT_BY_ID } from './enchants';
+import { GARB_BY_ID } from './garbs';
 import { WEAPONS } from './items';
 import { addMods, clearMods, noMods, type Mods, type PartialMods } from './mods';
 import { SKILLS } from './skills';
@@ -11,6 +12,7 @@ export interface StatSource {
   slain: number;
   held: ItemStack | null;
   charms: readonly (ItemStack | null)[];
+  garb: GarbId;
   buffs: ReadonlyMap<string, Buff>;
   rank(skill: string): number;
   is(c: Condition): boolean;
@@ -30,6 +32,8 @@ export function computeStats(s: StatSource, out: PlayerStats, mods: Mods = scrat
     if (d.mods) addMods(mods, d.mods);
     if (d.when && s.is(d.when.is)) addMods(mods, d.when.mods);
   }
+  const garb = GARB_BY_ID.get(s.garb);
+  if (garb?.mods) addMods(mods, garb.mods);
   for (const b of s.buffs.values()) addMods(mods, b.mods, b.stacks);
   const weapon = s.held && WEAPONS[s.held.id as WeaponId];
   let bond = 1;

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { HumanoidLook } from '../core/contract';
+import type { GarbId, HumanoidLook } from '../core/contract';
 import { rng } from '../noise';
 import { BONE as B, DIM as D, Rig, type Chain } from './skeleton';
 import { paint, Sculpt, type Paint, type Ring, type V3, type Weights } from './sculpt';
@@ -9,6 +9,8 @@ import { shade } from './face';
 export interface HeroLook extends HumanoidLook {
   /** Black flame in an open chest, a white streak of hair, a bandaged sword arm. */
   chosen?: boolean;
+  /** Something the player can wear, in place of `outfit`. */
+  garb?: GarbId;
 }
 
 const step = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };

@@ -62,6 +62,8 @@ export class Player extends Body {
   lookFilter: ((dx: number, dy: number) => boolean) | null = null;
   onLand: (speed: number) => void = () => {};
   onJump: () => void = () => {};
+  /** Also called for the jumps that start in the air. */
+  onAirJump: () => void = () => {};
   onSplash: (speed: number) => void = () => {};
   onStep: () => void = () => {};
 
@@ -264,6 +266,7 @@ export class Player extends Body {
       else if (this.jumpsUsed < this.airJumps) {
         this.jumpsUsed++;
         this.jump();
+        this.onAirJump();
         // The second jump can change direction at once, which makes it useful for dodging.
         if (moving) { const v = Math.max(RUN, Math.hypot(this.vel.x, this.vel.z)); this.vel.x = wx * v; this.vel.z = wz * v; }
       }

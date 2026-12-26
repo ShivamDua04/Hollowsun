@@ -14,7 +14,6 @@ export interface RpgHost extends RpgApi {
   /** Timed bonus. Applying the same id again refreshes it and, up to `maxStacks`, stacks it. */
   buff(id: string, mods: PartialMods, seconds: number, maxStacks?: number): void;
   dropBuff(id: string): void;
-  wears(charm: string): boolean;
   /** Level of an enchantment on the held weapon, 0 if absent. */
   heldEnchant(id: string): number;
 }

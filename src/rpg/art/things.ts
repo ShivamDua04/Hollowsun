@@ -1,3 +1,4 @@
+import { GARB_ART } from './garbs';
 import { dot, fill, line, type Layer } from './layer';
 
 const down: Layer['line'] = [50, 15, 50, 88];
@@ -15,6 +16,7 @@ const star = (x: number, y: number, r: number, inner = 0.22) => { let d = ''; fo
 
 /** Everything that is not a weapon or a block. Ids match items.ts and charms.ts. */
 export const THINGS: Record<string, Layer[]> = {
+  ...GARB_ART,
   // --- Tools ---
   gravepick: [
     fill('M30 90L70 26L77 31L38 95Z', ['#7a5238', '#2c1a16']), line('M41 80L47 84M46 72L52 76M51 64L57 68', '#c8b088', 2.4),
