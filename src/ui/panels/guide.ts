@@ -19,7 +19,13 @@ export function guidePages(ctx: Ctx, known: SovereignId[]): { name: string; page
       { title: 'How a fight works', body: () => [
         text('Every enemy has health and balance. Hits, heavy cuts and parries wear the balance down. When it runs out the enemy is broken: it stops, takes more damage, and can be finished with one blow.'),
         text('So the plan is always the same. Dodge or parry what it does, hit it while it recovers, break it, finish it. A Sovereign shows its balance as the thin white line under its health.'),
-        rows([['Click', 'Cut. Four in a row, and the fourth hits hardest'], ['Hold click', 'Heavy cut. Slower, but breaks balance much faster'], ['S + Click', 'Throw a small enemy into the air. Click again to follow'], ['T', 'Lock on, so your cuts and dodges follow one enemy'], ['E', 'Finish a broken enemy. It also heals you a little']]),
+        rows([['Click', 'Cut. Four in a row. Each of the first three opens a bleeding wound, and the fourth tears them all open'], ['Hold click', 'Heavy cut. Far more damage and balance, but no dodge or guard until it lands'], ['S + Click', 'Throw a small enemy into the air. Click again to follow'], ['T', 'Lock on, so your cuts and dodges follow one enemy'], ['E', 'Finish a broken enemy. It also heals you a little']]),
+      ] },
+      { title: 'Light or heavy', body: () => [
+        text('Light cuts are quick, and you can dodge out of them at any moment. Click as each cut lands. A click before that is lost and makes the next cut slower, so clicking fast does not cut fast. Clicks in rhythm come out a little quicker, with a bright tick.'),
+        text('A heavy cut is a promise. While it charges and swings you walk slowly and cannot dodge or guard. Twin blades and the rapier may still drop the charge with a dodge. A greatsword or a hammer holds you longest.'),
+        rows([['Full charge', 'Greatsword, hammer and rapier leave them Dazed: the next attack comes late, or not at all. Katana, spear, scythe and twin blades leave them Hobbled: slow, and unable to lunge or dash'], ['Counter', 'A heavy that lands while they wind up, between the spark and the blow, always dazes and hits harder'], ['Sovereigns', 'Dazed or hobbled for about half as long, then not again for a few seconds']]),
+        text('Something that has just got up from being broken will not break again at once. It swings back. Dodge that, or meet it with a heavy.'),
       ] },
       { title: 'Not getting hit', body: () => [
         rows([['Right click', 'Guard. Pressed just as a blow lands it is a parry: no damage, a big hole in their balance, and Dread for you'], ['Shift', 'Tap to dodge. Halfway through, nothing can touch you. Go through the blow, not away from it']]),

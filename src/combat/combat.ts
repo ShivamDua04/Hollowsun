@@ -70,6 +70,7 @@ export class Combat implements CombatApi {
   get busy() { return !this.canAct || this.melee.committed || this.defence.committed; }
   /** 0..1 while a heavy attack is charging. */
   get charge() { return this.melee.charge; }
+  get locked() { return this.melee.locked; }
 
   // --- Controls -----------------------------------------------------------
 
