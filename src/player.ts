@@ -15,6 +15,14 @@ export interface DashOptions {
   /** Speed kept when it ends. */
   exit?: number;
 }
+/** A chain from the chest to a fixed or moving point. It pulls, never pushes. */
+export interface Tether {
+  readonly at: THREE.Vector3;
+  /** Longest the chain may be. Shorten it to reel in. */
+  length: number;
+  /** Pulled straight in: gravity barely matters and the keys do not swing. */
+  zip: boolean;
+}
 
 const GRAVITY = 29, FALL_GRAVITY = 36, JUMP = 9;
 const RUN = 5.4, SPRINT = 8.4, SNEAK = 2.2, SWIM = 4, FLY = 11, FLY_FAST = 24;
@@ -23,6 +31,12 @@ const SLIDE_SPEED = 11, SLIDE_TIME = 0.75;
 const MAX_SPEED = 70, STEP = 1 / 120;
 /** Highest ledge the hands can reach, measured from the feet. */
 const REACH = 2.05;
+/** Where a chain is fastened to the body, above the feet. */
+export const CHEST = 1.05;
+const PUMP = 8, TAUT = 11, REEL_MAX = 30;
+const WALL_TIME = 1.15, WALL_SPEED = 8.2;
+/** The hardest a cushioned landing is felt: just below where falls start to hurt. */
+const SOFT_LANDING = 18;
 
 /** The player's body: running, jumping, climbing, sliding, dashing, swimming and flying. `pos` is at the feet. */
 export class Player extends Body {
@@ -47,6 +61,14 @@ export class Player extends Body {
   gravityScale = 1;
   /** Extra jumps allowed in the air. */
   airJumps = 1;
+  /** Set by the grave chain while it holds. */
+  tether: Tether | null = null;
+  /** May run along walls (a skill). */
+  wallRun = false;
+  /** Above 0 while running along a wall. */
+  wallRunning = 0;
+  /** Camera lean away from the wall being run on, in radians. */
+  lean = 0;
   /** While above 0 the legs have little grip, so pushes carry. */
   slide = 0;
   /** What the movement keys ask for: +y forward, +x right. */
@@ -83,6 +105,10 @@ export class Player extends Body {
   private mantle: { x: number; y: number; z: number; speed: number } | null = null;
   private dashing = { left: 0, total: 1, speed: 0, x: 0, z: 0, float: false, careful: false, exit: 0 };
   private hanging = { left: 0, scale: 1 };
+  private wallLeft = WALL_TIME;
+  /** While above 0 a landing is soft, whatever the height. */
+  private cushion = 0;
+  private readonly wallNormal = new THREE.Vector2();
 
   constructor(world: World) { super(world); }
 
@@ -123,6 +149,10 @@ export class Player extends Body {
     this.mantle = null;
     this.leaveGround();
   }
+  /** Lands softly from any height for a while, as after letting go of the chain. */
+  soften(seconds: number) { this.cushion = Math.max(this.cushion, seconds); }
+  /** Gives back the jumps and wall kicks spent in the air. */
+  refreshAir() { this.jumpsUsed = this.wallKicks = 0; this.wallLeft = WALL_TIME; }
   /** Falls more slowly for a moment, for fighting in the air. */
   hang(seconds: number, scale: number) { this.hanging.left = seconds; this.hanging.scale = scale; }
   /** Free height under the feet, up to `max`. */
@@ -144,6 +174,8 @@ export class Player extends Body {
 
     this.eyeHeight = lerp(this.eyeHeight, this.sliding ? 1.05 : this.sneaking ? 1.32 : 1.62, 1 - Math.exp(-dt * 16));
     this.dip = lerp(this.dip, 0, 1 - Math.exp(-dt * 9));
+    this.cushion = Math.max(0, this.cushion - dt);
+    if (!this.wallRunning) this.lean = lerp(this.lean, 0, 1 - Math.exp(-dt * 8));
     const speed = Math.hypot(this.vel.x, this.vel.z);
     const walking = this.onGround && !this.sliding && speed > 0.4 ? Math.min(1, speed / 4.5) : 0;
     this.walkAmount = lerp(this.walkAmount, walking, 1 - Math.exp(-dt * 12));
@@ -166,13 +198,18 @@ export class Player extends Body {
     this.hanging.left = Math.max(0, this.hanging.left - dt);
     this.slideRest = Math.max(0, this.slideRest - dt);
 
+    const hanging = !!this.tether && !this.onGround && !swimming && !this.flying;
     if (this.dashing.left > 0) this.stepDash(dt);
+    else if (hanging) this.pump(dt, moving, wx, wz);
     else if (this.slideLeft > 0) this.stepSlide(dt, wx, wz, moving);
     else this.steer(dt, moving, wx, wz, swimming);
 
     if (this.flying) this.fly(dt, input);
     else if (swimming) this.swim(dt, input, f);
+    else if (hanging) this.hangOn(dt);
     else this.fall(dt, moving, wx, wz);
+    if (hanging || swimming || this.flying) this.wallRunning = 0;
+    if (this.tether) this.taut();
 
     this.vel.x = clamp(this.vel.x, -MAX_SPEED, MAX_SPEED);
     this.vel.y = clamp(this.vel.y, -58, MAX_SPEED);
@@ -259,7 +296,7 @@ export class Player extends Body {
   }
 
   private fall(dt: number, moving: boolean, wx: number, wz: number) {
-    if (this.onGround) { this.jumpsUsed = this.wallKicks = 0; }
+    if (this.onGround) { this.jumpsUsed = this.wallKicks = 0; this.wallLeft = WALL_TIME; }
     if (this.jumpBuffer > 0 && this.actionScale > 0.05) {
       if (this.coyote > 0) this.jump();
       else if (this.kickOff(moving, wx, wz)) { /* pushed off a wall */ }
@@ -273,6 +310,7 @@ export class Player extends Body {
     }
     if (this.dashing.left > 0 && this.dashing.float) { this.vel.y = Math.max(0, this.vel.y); return; }
     if (this.climb.left > 0) return;
+    if (this.runWall(dt, moving)) return;
     const y = this.vel.y;
     let g = y > 0 ? GRAVITY : FALL_GRAVITY;
     if (this.rising && y > 2 && !this.jumpHeld && this.slide <= 0) g *= 1.7;
@@ -288,6 +326,70 @@ export class Player extends Body {
     this.rising = true;
     this.leaveGround();
     this.onJump();
+  }
+
+  // --- On the chain and on walls -------------------------------------------
+
+  /** In the air on the chain the keys only lean into the swing, so momentum is kept. */
+  private pump(dt: number, moving: boolean, wx: number, wz: number) {
+    if (!moving || this.tether!.zip) return;
+    this.vel.x += wx * PUMP * dt; this.vel.z += wz * PUMP * dt;
+  }
+
+  /** Gravity on the chain. Jumping lets go with a kick. */
+  private hangOn(dt: number) {
+    const v = this.vel;
+    if (this.jumpBuffer > 0) {
+      this.tether = null;
+      this.refreshAir();
+      v.y = Math.max(v.y * 0.6 + JUMP * 0.7, JUMP * 0.85);
+      this.jumpBuffer = 0; this.rising = true;
+      this.leaveGround();
+      this.onJump();
+      return;
+    }
+    v.y -= GRAVITY * this.gravityScale * (this.tether!.zip ? 0.18 : 1) * dt;
+  }
+
+  /** A chain only pulls: speed away from the anchor is taken out, and slack beyond its length is drawn in. */
+  private taut() {
+    const t = this.tether!, p = this.pos, v = this.vel;
+    const dx = p.x - t.at.x, dy = p.y + CHEST - t.at.y, dz = p.z - t.at.z, d = Math.hypot(dx, dy, dz);
+    if (d <= t.length || d < 1e-3) return;
+    const nx = dx / d, ny = dy / d, nz = dz / d, out = v.x * nx + v.y * ny + v.z * nz;
+    const want = Math.min((d - t.length) * TAUT, REEL_MAX), fix = out + want;
+    if (fix <= 0) return;
+    v.x -= nx * fix; v.y -= ny * fix; v.z -= nz * fix;
+    if (v.y > 0.5) this.leaveGround();
+  }
+
+  /** Runs along a wall for a moment when sprinting into the air beside one. Jumping kicks off it. */
+  private runWall(dt: number, moving: boolean): boolean {
+    const p = this.pos, v = this.vel, n = this.wallNormal;
+    const was = this.wallRunning > 0;
+    this.wallRunning = 0;
+    if (!this.wallRun || this.tether || !moving || this.wallLeft <= 0 || v.y > 7 || this.inWater) return false;
+    n.set(0, 0);
+    if (this.collides(p.x + 0.16, p.y + 0.3, p.z, 1.2)) n.x = -1; else if (this.collides(p.x - 0.16, p.y + 0.3, p.z, 1.2)) n.x = 1;
+    else if (this.collides(p.x, p.y + 0.3, p.z + 0.16, 1.2)) n.y = -1; else if (this.collides(p.x, p.y + 0.3, p.z - 0.16, 1.2)) n.y = 1;
+    if (!n.x && !n.y) return false;
+    // Only along the wall, and fast: running straight at it is a climb, not a run.
+    const along = n.x ? v.z : v.x;
+    if (Math.abs(along) < (was ? 3 : 5.2) || this.clearance(1) < 0.5) return false;
+    this.wallLeft -= dt;
+    this.wallRunning = 1;
+    if (!was) { v.y = THREE.MathUtils.clamp(v.y, 2, 4.5); this.onStep(); }
+    const keep = Math.sign(along) * Math.max(Math.abs(along), WALL_SPEED * this.speedScale);
+    if (n.x) { v.z = keep; v.x = -n.x * 0.6; } else { v.x = keep; v.z = -n.y * 0.6; }
+    // Light at first, then the wall lets go.
+    const tired = 1 - this.wallLeft / WALL_TIME;
+    v.y = Math.max(v.y - GRAVITY * (0.12 + tired * tired * 0.9) * dt, -2.5);
+    this.jumpsUsed = 0;
+    this.stride += Math.abs(keep) * dt;
+    if (this.stride - this.lastStep > 2.3) { this.lastStep = this.stride; this.onStep(); }
+    const right = Math.cos(this.yaw) * n.x - Math.sin(this.yaw) * n.y;
+    this.lean = -right * 0.13;
+    return true;
   }
 
   /** Springs off a wall that is within touch. Climbing the same wall keeps the double jump instead. */
@@ -343,7 +445,7 @@ export class Player extends Body {
     if (fall < 0) {
       p.y = Math.floor(ny) + 1;
       this.onGround = true;
-      if (!wasOnGround && fall < -5) { this.dip = Math.min(0.32, -fall * 0.015); this.onLand(-fall); }
+      if (!wasOnGround && fall < -5) { this.dip = Math.min(0.32, -fall * 0.015); this.onLand(this.cushion > 0 ? Math.min(-fall, SOFT_LANDING) : -fall); }
       if (this.flying) this.flying = false;
     } else p.y = Math.max(p.y, Math.floor(ny + h) - h - 1e-4);
     v.y = 0;
