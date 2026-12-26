@@ -30,16 +30,39 @@ export interface Rules {
   rewards: number;
   /** Graves the world keeps for you. Dying when this many are waiting loses the oldest for good. */
   graves: number;
+  /** How a Sovereign treats a player who only swings. Hard is strict, Normal forgives more. */
+  patience: Patience;
+}
+
+export interface Patience {
+  /** Cuts in one run before it answers. */
+  cuts: number;
+  /** What a cut past that still does. */
+  glance: number;
+  /** Share of a light cut's stagger it feels. */
+  lightPoise: number;
+  /** Seconds its answer glows before it bursts. */
+  warn: number;
+  /** How hard the answer to nonstop swinging hits, and the answer to standing in its face. */
+  answerK: number; hugK: number;
+  /** Seconds in its face before it answers that. */
+  hugLimit: number;
+  /** How much harder each answer stood through lands. */
+  grows: number;
+  /** What a rite recast within 8 seconds does: first, second, third time. */
+  seen: readonly number[];
 }
 
 export const RULES: Record<Difficulty, Rules> = {
   normal: {
     name: 'Normal', blurb: 'The fight as it is meant to be. Fair, not soft. Two graves wait for you before one is lost.',
     foeHp: 1, foeDamage: 1, bossHp: 1, bossDamage: 1, recovery: 1, broken: 1, ultimateEvery: 55, chain: 0, parry: 0.24, flasks: 3, crowd: 0, rewards: 1, graves: 2,
+    patience: { cuts: 5, glance: 0.4, lightPoise: 0.55, warn: 0.55, answerK: 3, hugK: 1.6, hugLimit: 6, grows: 0.25, seen: [1, 0.7, 0.5] },
   },
   hard: {
     name: 'Hard', blurb: 'They gang up, recover faster and chain their attacks. Two flasks, a tighter parry, one grave. Better pay.',
     foeHp: 1.25, foeDamage: 1.3, bossHp: 1.2, bossDamage: 1.3, recovery: 0.75, broken: 0.7, ultimateEvery: 32, chain: 0.3, parry: 0.17, flasks: 2, crowd: 1, rewards: 1.25, graves: 1,
+    patience: { cuts: 4, glance: 0.3, lightPoise: 0.4, warn: 0.42, answerK: 3.2, hugK: 2, hugLimit: 4.5, grows: 0.35, seen: [1, 0.5, 0.3] },
   },
 };
 

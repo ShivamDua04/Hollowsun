@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Ctx, Damage } from '../../core/contract';
-import { ANSWER_WARN, Boss, Minion, TAU, dirOf, v3, type Lines, type Move } from './boss';
+import { Boss, Minion, TAU, dirOf, v3, type Lines, type Move } from './boss';
 import { arc, flare, type Cloth } from './kit/cloth';
 import { Floater, SWORD, slender } from './kit/figure';
 import { Crystals } from './kit/props';
@@ -72,9 +72,9 @@ export class Shiora extends Boss {
   protected *rebuke(reach: number, k: number): Script {
     const at = this.feet(), { ctx } = this;
     this.track = 0; this.rig.pose(HUSH, 0.12);
-    this.warnCircle(at, reach, ANSWER_WARN); this.glint(false, this.centre());
+    this.warnCircle(at, reach, this.answerWarn); this.glint(false, this.centre());
     ctx.audio.sfx('whisper', { at: this.pos, pitch: 1.3 });
-    yield ANSWER_WARN;
+    yield this.answerWarn;
     this.rig.pose(DOWNBEAT, 0.08);
     ctx.audio.sfx('ice', { at: this.pos }); ctx.audio.sfx('shatter', { at: this.pos, volume: 0.6, pitch: 1.3 }); ctx.cam.shake(0.4);
     ctx.fx.ring(v3(at.x, at.y + 0.15, at.z), { color: ICE, radius: reach, seconds: 0.4, width: 1.2 });

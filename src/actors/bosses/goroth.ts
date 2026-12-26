@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import * as B from '../../blocks';
 import type { Ctx, Damage } from '../../core/contract';
-import { ANSWER_WARN, Boss, TAU, v3, type Lines, type Move } from './boss';
+import { Boss, TAU, v3, type Lines, type Move } from './boss';
 import { arc, flare } from './kit/cloth';
 import { sunGeometry, sunMaterial } from './kit/sun';
 import type { Pose } from './kit/rig';
@@ -74,9 +74,9 @@ export class Goroth extends Boss {
     const at = this.feet();
     this.track = 0; this.doorWant = 1; this.belch(10);
     this.rig.pose({ ...COIL, spine: [-30, -20, 0], chest: [-14, -36, 0], head: [20, 30, 0] }, 0.14);
-    this.warnCircle(at, reach, ANSWER_WARN); this.glint(false, this.centre());
+    this.warnCircle(at, reach, this.answerWarn); this.glint(false, this.centre());
     this.ctx.audio.sfx('charge', { at: this.pos, pitch: 0.45 });
-    yield ANSWER_WARN;
+    yield this.answerWarn;
     this.rig.pose({ ...SMASH, spine: [-30, 30, 0] }, 0.08, outCubic);
     yield* this.rush(this.forward(), 1.2, 0.08);
     this.quake(at, 0.9); this.blast(this.centre(), reach, k, { push: 14, lift: 4, poise: 60 });

@@ -8,26 +8,13 @@ import { Rig, type Build, type Pose } from './kit/rig';
 import { Runner, over, smooth, type Script } from './kit/script';
 import { Skin } from './kit/skin';
 
-/** Cuts in one run before a Sovereign answers: a full light string. Dodge after it and the answer misses. */
-const PRESS_LIMIT = 4;
+/** How strict a Sovereign is with nonstop swinging (cuts, glance, warning, answer strength) is set per difficulty in stakes.ts. */
 /** A pause this long between cuts ends the run. A dodge or a step back is enough. */
 const PRESS_GAP = 1.1;
-/** How long the answer glows before it bursts: long enough to read and dodge. */
-export const ANSWER_WARN = 0.42;
-/** What a cut past a full string still does, until the player steps out of the run. */
-const GLANCE = 0.3;
-/** Share of a light cut's stagger a Sovereign feels. */
-const LIGHT_POISE = 0.4;
-/** Each answer the player stands through, never stepping out, hits this much harder than the last. */
-const ANSWER_GROWS = 0.35;
-/** Seconds in a Sovereign's face, never stepping out, before it answers that too. */
-const HUG_LIMIT = 4.5;
 /** How close counts as in its face, past its own radius. */
 const HUG_REACH = 2;
-/** What the answer to standing close does, against 3.2 for cutting without pause. */
-const HUG_K = 2;
-/** A rite it saw this recently is braced for. Each recast in the window does less. */
-const SEEN_TIME = 8, SEEN_K = [1, 0.5, 0.3];
+/** A rite it saw this recently is braced for. */
+const SEEN_TIME = 8;
 /** How long a rite's damage belongs to the cast that made it. */
 const SEEN_HOLD = 2.5;
 /** A dodge this close to the blow is a read. */
@@ -263,9 +250,13 @@ export abstract class Boss extends Enemy {
     if (this.staggered <= 0 && !this.ascending && !this.ulting) this.pressure++;
   }
   /** Too many cuts in a row: it stops caring about them and answers. */
-  private get pressed() { return this.pressure >= PRESS_LIMIT && this.ctx.time - this.pressedAt < PRESS_GAP && this.ctx.time - this.answerAt > 1.2; }
+  /** This difficulty's patience with nonstop swinging. */
+  protected get patience() { return this.ctx.stakes.rules.patience; }
+  /** Seconds the answer glows before it bursts. */
+  protected get answerWarn() { return this.patience.warn; }
+  private get pressed() { return this.pressure >= this.patience.cuts && this.ctx.time - this.pressedAt < PRESS_GAP && this.ctx.time - this.answerAt > 1.2; }
   /** Someone who never leaves its face gets answered between moves, cutting or not. */
-  private get hugged() { return this.hug > HUG_LIMIT && this.ctx.time - this.answerAt > 1.2; }
+  private get hugged() { return this.hug > this.patience.hugLimit && this.ctx.time - this.answerAt > 1.2; }
   /** Open after a read: cuts bite harder, shake it properly and do not count as pressing. */
   get open() { return this.ctx.time < this.openUntil && this.staggered <= 0; }
 
@@ -298,19 +289,19 @@ export abstract class Boss extends Enemy {
     if (!this.fighting) return;
     const t = this.ctx.time, last = this.seen.get(id), times = last && t - last.at < SEEN_TIME ? last.times + 1 : 0;
     this.seen.set(id, { at: t, times });
-    this.riteK = SEEN_K[Math.min(times, SEEN_K.length - 1)]; this.riteUntil = t + SEEN_HOLD;
+    const seenK = this.patience.seen; this.riteK = seenK[Math.min(times, seenK.length - 1)]; this.riteUntil = t + SEEN_HOLD;
     if (times === 1 && !this.ctx.flags.has('tip:seen')) { this.ctx.flags.add('tip:seen'); this.ctx.ui.toast('It has seen that rite. Wait, or use another.'); }
   }
 
   /** The answer to a player who will not stop swinging: a short flare, then a burst around the body that only a dodge escapes. Afterwards it is open for a moment, so stepping out and back in pays. */
   private *answer(): Script {
-    const pressed = this.pressure >= PRESS_LIMIT;
+    const pressed = this.pressure >= this.patience.cuts, rule = this.patience;
     this.pressure = 0; this.hug = 0; this.answerAt = this.ctx.time; this.answering = true;
     try {
     this.steady = true; this.track = 0;
     const { ctx } = this, reach = Math.max(3.8, this.radius + 3), caught = this.ctx.combat.hp;
     // Patience runs out: each answer stood through without stepping out lands harder. Standing close is shoved, not punished.
-    yield* this.rebuke(reach, (pressed ? 3.2 : HUG_K) * (1 + ANSWER_GROWS * Math.min(3, this.stood++)));
+    yield* this.rebuke(reach, (pressed ? rule.answerK : rule.hugK) * (1 + rule.grows * Math.min(3, this.stood++)));
     this.steady = false;
     // Caught by it, the next attack follows with no opening. Dodged, it stands open.
     if (this.ctx.combat.hp < caught) {
@@ -322,15 +313,15 @@ export abstract class Boss extends Enemy {
   }
 
   /**
-   * The answer itself, in the Sovereign's own manner: a warning the colour of a dodge for ANSWER_WARN
+   * The answer itself, in the Sovereign's own manner: a warning the colour of a dodge for `answerWarn`
    * seconds, then a blow around the body that only stepping out escapes. `k` scales its damage.
    */
   protected *rebuke(reach: number, k: number): Script {
     const { ctx } = this, at = this.feet();
     this.rig.pose(this.staggerPose, 0.12);
     this.glint(false, this.centre());
-    this.warnCircle(at, reach, ANSWER_WARN);
-    yield ANSWER_WARN;
+    this.warnCircle(at, reach, this.answerWarn);
+    yield this.answerWarn;
     this.rig.pose({}, 0.08);
     ctx.audio.sfx('hitHeavy', { at: this.pos }); ctx.cam.shake(0.45);
     ctx.fx.ring(v3(at.x, at.y + 0.15, at.z), { color: this.color, radius: reach, seconds: 0.3, width: 1.2 });
@@ -397,11 +388,11 @@ export abstract class Boss extends Enemy {
     // A rite it has just seen is braced for.
     if (d.kind === 'rite' && d.source === this.ctx.combat.actor && this.ctx.time < this.riteUntil) amount *= this.riteK;
     // Cuts past a full string, without ever stepping out, glance off.
-    if (mine && !read && this.run >= PRESS_LIMIT && this.staggered <= 0) { amount *= GLANCE; d.glanced = true; this.ctx.fx.burst(this.centre(), { color: 0x9a948a, count: 5, speed: 3, size: 0.07, seconds: 0.2 }); }
+    if (mine && !read && this.run >= this.patience.cuts && this.staggered <= 0) { amount *= this.patience.glance; d.glanced = true; this.ctx.fx.burst(this.centre(), { color: 0x9a948a, count: 5, speed: 3, size: 0.07, seconds: 0.2 }); }
     // A single huge hit may not skip a phase.
     if (this.phase < this.phases) amount = Math.min(amount, Math.max(1, (this.hp - this.gate) / mark));
     // Light cuts barely shake a Sovereign. It breaks to parries, heavy cuts, rites and reactions: to reading it, not to clicking.
-    const poise = this.steady ? 0 : d.kind === 'melee' && !d.heavy && !read ? (d.poise ?? 10) * LIGHT_POISE : d.poise;
+    const poise = this.steady ? 0 : d.kind === 'melee' && !d.heavy && !read ? (d.poise ?? 10) * this.patience.lightPoise : d.poise;
     const dealt = super.takeDamage({ ...d, amount, poise });
     if (dealt > 0 && mine && !read) this.pressedBy();
     if (this.alive && this.phase < this.phases && this.hp <= this.gate + 1) { this.interrupt(); this.staggered = 0; }
