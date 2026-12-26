@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 
 interface Ghost { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; left: number; seconds: number; strength: number; at: THREE.Vector3 }
-const POOL = 5, MAX_VERTICES = 48000;
+/** The heaviest garb with the heaviest weapon needs 85500. tools/garb.mjs checks. */
+const POOL = 5, MAX_VERTICES = 90000;
 
 /** Fading copies of the hero's current pose. Each copy is baked into one mesh, so it costs a single draw call. */
 export class Afterimages {

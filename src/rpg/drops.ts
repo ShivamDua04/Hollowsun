@@ -43,12 +43,13 @@ const TIER_MATERIALS: ItemId[][] = [
 ];
 const CHEST_SUPPLIES: ItemId[] = ['dread-vial', 'crimson-tonic', 'gravesalt', 'storm-tea', 'cinder-pot', 'homeward-candle', 'seers-ink', 'frost-bell', 'ash-urn'];
 const CHEST_WEAPONS: ItemId[] = ['twinfangs', 'widowpike', 'mournweight', 'lastharvest'];
+const CHEST_GARBS: ItemId[] = ['crow-mantle', 'penitent-plate'];
 
 export type ChestType = 'common' | 'rare' | 'cursed';
-const CHESTS: Record<ChestType, { ash: number; materials: number; supplies: number; charm: number; weapon: number; rarities: Rarity[] }> = {
-  common: { ash: 30, materials: 2, supplies: 0.7, charm: 0.16, weapon: 0.05, rarities: ['common'] },
-  rare: { ash: 70, materials: 4, supplies: 1, charm: 0.4, weapon: 0.25, rarities: ['common', 'rare'] },
-  cursed: { ash: 130, materials: 5, supplies: 1, charm: 0.8, weapon: 0.35, rarities: ['rare', 'cursed'] },
+const CHESTS: Record<ChestType, { ash: number; materials: number; supplies: number; charm: number; weapon: number; garb: number; rarities: Rarity[] }> = {
+  common: { ash: 30, materials: 2, supplies: 0.7, charm: 0.16, weapon: 0.05, garb: 0.04, rarities: ['common'] },
+  rare: { ash: 70, materials: 4, supplies: 1, charm: 0.4, weapon: 0.25, garb: 0.25, rarities: ['common', 'rare'] },
+  cursed: { ash: 130, materials: 5, supplies: 1, charm: 0.8, weapon: 0.35, garb: 0.5, rarities: ['rare', 'cursed'] },
 };
 
 /**
@@ -108,6 +109,8 @@ export function rollChest(type: ChestType, tier: number, bonus: number, owns: (i
     const left = CHEST_WEAPONS.filter((w) => !owns(w) && (w !== 'lastharvest' || type === 'cursed'));
     if (left.length) drops.push({ id: luck.pick(left), count: 1 }); else duplicate = 'rare';
   }
+  const garbs = CHEST_GARBS.filter((g) => !owns(g));
+  if (garbs.length && luck.hit('chest/garb', c.garb * (1 + bonus))) drops.push({ id: garbs[0], count: 1 });
   if (luck.hit('chest/charm', c.charm * (1 + bonus))) {
     const id = newCharm(rarities, owns, luck);
     if (id) drops.push({ id, count: 1 }); else duplicate = rarities[rarities.length - 1];
@@ -160,11 +163,11 @@ export function rollBlock(id: number, placed: boolean, bonus: number, luck: Luck
 
 /** Names of the blocks that hold an item, surest first. */
 export const blockSources = (id: ItemId): string[] => [ORES, FINDS].flatMap((t) => Object.entries(t).flatMap(([b, l]) => l.filter((d) => d.id === id).map((d) => ({ name: B.BLOCKS[+b].name, chance: d.chance })))).sort((a, b) => b.chance - a.chance).map((x) => x.name);
-export const inChests = (id: ItemId) => CHEST_SUPPLIES.includes(id) || CHEST_WEAPONS.includes(id) || TIER_MATERIALS.some((t) => t.includes(id));
+export const inChests = (id: ItemId) => CHEST_SUPPLIES.includes(id) || CHEST_WEAPONS.includes(id) || CHEST_GARBS.includes(id) || TIER_MATERIALS.some((t) => t.includes(id));
 
 /** Items the world hands out directly, for checking that every recipe can be made. */
 export function worldSources(): Set<ItemId> {
-  const out = new Set<ItemId>([...CHEST_SUPPLIES, ...CHEST_WEAPONS, ...TIER_MATERIALS.flat(), 'sun-shard']);
+  const out = new Set<ItemId>([...CHEST_SUPPLIES, ...CHEST_WEAPONS, ...CHEST_GARBS, ...TIER_MATERIALS.flat(), 'sun-shard']);
   for (const f of Object.values(FOES)) for (const d of f.drops) out.add(d.id);
   for (const list of Object.values(SOVEREIGN_DROPS)) for (const d of list) out.add(d.id);
   for (const c of CHARMS) if (c.rarity !== 'sovereign') out.add(c.id);

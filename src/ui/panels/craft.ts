@@ -1,9 +1,11 @@
 import type { Ctx, ItemDef, Recipe } from '../../core/contract';
+import { howTo } from '../../rpg/guide';
+import { nextTemper } from '../../rpg/tempering';
 import { button, el } from '../dom';
 import { elementColor } from '../icons';
 import { costRow, itemCard, nameOf, roman } from './items';
 
-const SHELVES: [name: string, kinds: ItemDef['kind'][]][] = [['Arms', ['weapon', 'tool']], ['Charms', ['charm']], ['Supplies', ['consumable', 'key', 'material']], ['Blocks', ['block']]];
+const SHELVES: [name: string, kinds: ItemDef['kind'][]][] = [['Arms', ['weapon', 'tool']], ['Garbs', ['garb']], ['Charms', ['charm']], ['Supplies', ['consumable', 'key', 'material']], ['Blocks', ['block']]];
 
 /** Recipes for one station, in shelves. What you can make now comes first. */
 export class Recipes {
@@ -24,7 +26,7 @@ export class Recipes {
 
   private row(r: Recipe, ok: boolean) {
     const { ctx } = this, def = ctx.rpg.items.get(r.out.id);
-    return button([el('img', { attr: { src: ctx.rpg.icon(r.out.id), alt: '' } }), el('div', {}, el('h4', {}, `${def?.name ?? r.out.id}${r.out.count > 1 ? ` x${r.out.count}` : ''}`), costRow(ctx, r.needs))], `recipe${ok ? '' : ' off'}`, () => {
+    return button([el('img', { attr: { src: ctx.rpg.icon(r.out.id), alt: '' } }), el('div', {}, el('h4', {}, `${def?.name ?? r.out.id}${r.out.count > 1 ? ` x${r.out.count}` : ''}`), def?.kind === 'garb' ? el('p', {}, howTo(def.id)) : null, costRow(ctx, r.needs))], `recipe${ok ? '' : ' off'}`, () => {
       if (ctx.rpg.craft(r.id)) { ctx.audio.sfx('craft'); this.after(); } else ctx.audio.sfx('denied');
     }, { 'data-rarity': def?.rarity ?? 'common', title: def?.description ?? '' });
   }
@@ -48,9 +50,9 @@ export class Forge {
     this.recipes.paint();
     this.root.replaceChildren(bench(ctx, this.slot, (i) => { this.slot = i; this.paint(); }, (slot) => {
       const s = r.slots[slot]!, level = s.level ?? 0, cost = r.upgradeCost(slot), top = !cost.ash && !cost.needs.length;
-      const ok = !top && r.ash >= cost.ash && cost.needs.every((n) => r.count(n.id) >= n.count), now = r.weaponDamage(slot), next = r.weaponDamage(slot, level + 1);
+      const ok = !top && r.ash >= cost.ash && cost.needs.every((n) => r.count(n.id) >= n.count), now = r.weaponDamage(slot), next = r.weaponDamage(slot, level + 1), look = nextTemper(level);
       return el('div', 'work', itemCard(ctx, s, slot), ...(top ? [el('p', 'hint', 'This blade cannot be made any better. You can.')] : [
-        el('div', 'step', el('h4', {}, `Temper to +${level + 1}`), el('p', 'better', `Damage ${Math.round(now)} `, el('b', {}, `to ${Math.round(next)}`)), costRow(ctx, cost.needs, cost.ash)),
+        el('div', 'step', el('h4', {}, `Temper to +${level + 1}`), el('p', 'better', `Damage ${Math.round(now)} `, el('b', {}, `to ${Math.round(next)}`)), look && el('p', 'hint', `At +${look.at}, ${look.look}.`), costRow(ctx, cost.needs, cost.ash)),
         button(el('span', {}, ok ? 'Strike' : 'Not enough'), `act${ok ? '' : ' off'}`, () => { if (r.upgradeWeapon(slot)) { ctx.audio.sfx('craft'); this.paint(); } else ctx.audio.sfx('denied'); })]));
     }, el('div', 'side', el('h2', {}, 'Forge'), this.recipes.root)));
   }

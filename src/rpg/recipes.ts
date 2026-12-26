@@ -1,6 +1,7 @@
 import type { ItemId, Recipe, SovereignId } from '../core/contract';
 import { blockId } from '../blocks';
 import { SOVEREIGN_RELIC } from './items';
+import { REMNANTS } from './garbs';
 import { host } from './host';
 
 /** `#key` is shorthand for a block. */
@@ -14,6 +15,7 @@ const hand = make.bind(null, 'hand'), forge = make.bind(null, 'forge'), altar = 
 
 /** Sovereign charms appear once you hold what they left behind. */
 const relicFound = (s: SovereignId): Recipe['unlocked'] => (ctx) => ctx.mode === 'builder' || ctx.rpg.count(SOVEREIGN_RELIC[s]!) > 0;
+const remnantFound = (s: SovereignId): Recipe['unlocked'] => (ctx) => ctx.mode === 'builder' || ctx.rpg.count(REMNANTS[s]!.id) > 0;
 /** Some work is beyond Maren until the first Sovereign falls. */
 const afterFirstSovereign: Recipe['unlocked'] = (ctx) => ctx.mode === 'builder' || host(ctx).slain > 0;
 
@@ -69,6 +71,14 @@ export const RECIPES: Recipe[] = [
   forge('widowpike', 1, { 'hollow-iron': 9, 'spirit-thread': 7, 'bone-shard': 4 }),
   forge('mournweight', 1, { 'hollow-iron': 16, 'bone-shard': 10, 'storm-glass': 2 }),
   forge('lastharvest', 1, { 'hollow-iron': 14, 'blood-amber': 6, 'void-silk': 4 }, { unlocked: afterFirstSovereign }),
+
+  // Garbs
+  forge('wolf-pelt', 1, { 'beast-sinew': 7, 'spirit-thread': 4, 'bone-shard': 6 }, { unlocked: (ctx) => !ctx.rpg.garbs.has('wolf-pelt') }),
+  forge('crimson-haori', 1, { 'haori-scrap': 1, 'spirit-thread': 8, 'bone-shard': 12, 'blood-amber': 3 }, { unlocked: remnantFound('kagerou') }),
+  forge('storm-train', 1, { 'veil-train': 1, 'storm-glass': 5, 'spirit-thread': 10, 'beast-sinew': 8 }, { unlocked: remnantFound('raijuna') }),
+  forge('furnace-habit', 1, { 'saints-plate': 1, 'ember-core': 4, 'hollow-iron': 14, cinder: 20 }, { unlocked: remnantFound('goroth') }),
+  forge('pale-tailcoat', 1, { 'choir-button': 1, 'frost-tear': 4, 'spirit-thread': 12, 'bone-shard': 14 }, { unlocked: remnantFound('shiora') }),
+  forge('empty-robe', 1, { 'empty-sleeve': 1, 'void-silk': 4, 'spirit-thread': 12, 'sun-splinter': 1 }, { unlocked: remnantFound('nihil') }),
 
   // Charms, at the forge
   forge('paper-heart', 1, { 'spirit-thread': 5, '#paper_screen': 2 }),
