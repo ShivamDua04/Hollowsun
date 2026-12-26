@@ -16,6 +16,7 @@ const hand = make.bind(null, 'hand'), forge = make.bind(null, 'forge'), altar = 
 /** Sovereign charms appear once you hold what they left behind. */
 const relicFound = (s: SovereignId): Recipe['unlocked'] => (ctx) => ctx.mode === 'builder' || ctx.rpg.stock(SOVEREIGN_RELIC[s]!) > 0;
 const remnantFound = (s: SovereignId): Recipe['unlocked'] => (ctx) => ctx.mode === 'builder' || ctx.rpg.stock(REMNANTS[s]!.id) > 0;
+const heraldFallen = (kind: string): Recipe['unlocked'] => (ctx) => ctx.mode === 'builder' || ctx.flags.has(`known:${kind}`);
 /** Some work is beyond Maren until the first Sovereign falls. */
 const afterFirstSovereign: Recipe['unlocked'] = (ctx) => ctx.mode === 'builder' || host(ctx).slain > 0;
 
@@ -120,4 +121,10 @@ export const RECIPES: Recipe[] = [
   altar('saints-cinder', 1, { 'saints-rosary': 1, 'ember-core': 11 }, { unlocked: relicFound('goroth') }),
   altar('choir-mask', 1, { 'silent-score': 1, 'frost-tear': 11 }, { unlocked: relicFound('shiora') }),
   altar('nameless-crown', 1, { 'scratched-name': 1, 'void-silk': 11 }, { unlocked: relicFound('nihil') }),
+  // A Herald's charm can be made again, once it has been taken from them.
+  altar('drummers-knot', 1, { 'storm-glass': 9, 'spirit-thread': 12 }, { unlocked: heraldFallen('herald-ukon') }),
+  altar('kettle-lid', 1, { 'ember-core': 9, 'hollow-iron': 16 }, { unlocked: heraldFallen('herald-tetsubin') }),
+  altar('second-voice', 1, { 'frost-tear': 9, 'spirit-thread': 14 }, { unlocked: heraldFallen('herald-suzu') }),
+  altar('falling-circle', 1, { 'void-silk': 9, 'beast-sinew': 14 }, { unlocked: heraldFallen('herald-enso') }),
+  altar('borrowed-button', 1, { 'blood-amber': 12, 'sun-splinter': 2 }, { unlocked: heraldFallen('herald-borrowed') }),
 ];

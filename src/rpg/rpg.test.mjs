@@ -211,6 +211,7 @@ process.exit(failed ? 1 : 0);
 /** Plays 180 minutes: roaming, a chest every few minutes, a dungeon every half hour, five Sovereigns. */
 function simulate(w, kill, E) {
   const { rpg, events } = w, sovereigns = { 28: 'kagerou', 62: 'raijuna', 98: 'goroth', 134: 'shiora', 168: 'nihil' };
+  const heralds = { 52: ['ukon', 'drummers-knot'], 88: ['tetsubin', 'kettle-lid'], 124: ['suzu', 'second-voice'], 158: ['enso', 'falling-circle'], 177: ['borrowed', 'borrowed-button'] };
   const mobs = [['husk', 'husk', 'mawling', 'wailer'], ['husk', 'mawling', 'wailer', 'stalker', 'mournwolf'], ['husk', 'stalker', 'wailer', 'paperwitch', 'mournwolf'], ['stalker', 'paperwitch', 'wailer', 'mawling', 'boneknight'], ['stalker', 'paperwitch', 'boneknight', 'gravewarden', 'mawling']];
   const news = [], charmAt = [], garbs = [], log = {};
   let earned = 0, last = 0, minute = 0;
@@ -230,6 +231,8 @@ function simulate(w, kill, E) {
     if (minute % 6 === 0) { rpg.give('hollow-iron', 6, true); rpg.give('block:71', 2, true); }
     if (minute % 32 === 20) { kill(w, ['dirgebearer', 'ironpilgrim', 'manyhands'][Math.floor(minute / 32) % 3], tier); events.emit('dungeonCleared', { site: { id: `d${minute}`, tier } }); }
     if (sovereigns[minute]) events.emit('sovereignSlain', { id: sovereigns[minute] });
+    // A Herald on each road, a while before its Sovereign. It leaves its charm.
+    if (heralds[minute]) { kill(w, `herald-${heralds[minute][0]}`, tier); rpg.give(heralds[minute][1]); }
     earned += rpg.ash - before;
     look();
 
