@@ -1,6 +1,7 @@
 import { SOVEREIGNS, type Ctx, type SovereignId } from '../../core/contract';
 import { TELLS, bestBlade, foundOn, readyFor, readyText, usedFor } from '../../rpg/guide';
 import { el } from '../dom';
+import { reactionsPage } from './reactions';
 
 export interface GuidePage { title: string; body: () => HTMLElement[] }
 type Row = [keys: string, what: string];
@@ -34,6 +35,7 @@ export function guidePages(ctx: Ctx, known: SovereignId[]): { name: string; page
         rows([['Q', 'Your first rite. R, F and G hold the others'], ['K', 'Choose which rite goes on which key'], ['X', 'Open your Domain, once you have one']]),
         text('New rites come with levels, and the strongest are taken from Sovereigns.'),
       ] },
+      { title: 'Reactions', body: () => reactionsPage(ctx) },
     ] },
     { name: 'Growing stronger', pages: [
       { title: 'What to aim for', body: () => [

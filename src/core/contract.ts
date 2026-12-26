@@ -42,7 +42,7 @@ export const WEAPON_CLASS: Record<WeaponId, WeaponClass> = {
 // --- Actors and damage ------------------------------------------------------
 
 export type Team = 'player' | 'hollow' | 'beast' | 'neutral';
-export type StatusKind = 'burn' | 'shock' | 'chill' | 'frozen' | 'bleed' | 'stagger' | 'gravity' | 'marked';
+export type StatusKind = 'burn' | 'shock' | 'chill' | 'frozen' | 'bleed' | 'stagger' | 'gravity' | 'marked' | 'blind';
 
 export interface Damage {
   amount: number;
@@ -53,6 +53,8 @@ export interface Damage {
   /** Stagger damage. Light hits ~10, heavy ~35, rites 20-80. */
   poise?: number;
   crit?: boolean;
+  /** A weapon blow with real weight behind it. */
+  heavy?: boolean;
   kind?: 'melee' | 'rite' | 'projectile' | 'dot' | 'fall';
   /** Enemy attacks that a well-timed guard can deflect. Defaults to true for melee and projectiles. */
   parryable?: boolean;
@@ -298,6 +300,14 @@ export interface RitesApi {
 
 // --- Combat (player side) ---------------------------------------------------
 
+/** What happens when one element meets the mark another has left. */
+export interface ReactionsApi {
+  /** The player's blow lands on an enemy, and has not left its own status yet. */
+  struck(target: Actor, d: Damage): void;
+  /** A status is about to settle on an enemy. */
+  touched(target: Actor, kind: StatusKind): void;
+}
+
 export interface CombatApi {
   /** The player as an actor that enemies can target. */
   readonly actor: Actor;
@@ -306,6 +316,7 @@ export interface CombatApi {
   dread: number; readonly maxDread: number;
   stamina: number; readonly maxStamina: number;
   readonly combo: number;
+  readonly reactions: ReactionsApi;
   readonly dead: boolean;
   readonly invulnerable: boolean;
   /** True while a weapon attack, dodge or cast prevents building. */
@@ -490,6 +501,7 @@ export interface GameEvents {
   damage: { target: Actor; info: Damage; dealt: number };
   kill: { actor: Actor; byPlayer: boolean; info: Damage };
   parry: { attacker: Actor | null };
+  reaction: { id: string; target: Actor };
   playerDeath: Record<string, never>;
   respawn: Record<string, never>;
   cast: { rite: RiteDef; charge: number };

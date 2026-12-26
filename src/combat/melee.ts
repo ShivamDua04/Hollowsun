@@ -273,7 +273,7 @@ export class Melee {
       const damage = Math.min(PLUNGE.maxDamage, PLUNGE.damage + fallen * PLUNGE.perBlock);
       this.slamFx(zone, 0.6 + 0.4 * power, ELEMENT_COLOR.steel);
       this.hits.chip(zone, true);
-      this.hits.strike(this.hits.gather(zone), { damage, poise: PLUNGE.poise, push: 8, lift: 7, weight: 0.7 + 0.3 * power }, zone);
+      this.hits.strike(this.hits.gather(zone), { damage, poise: PLUNGE.poise, push: 8, lift: 7, weight: 0.7 + 0.3 * power, heavy: true }, zone);
       ctx.cam.shake(0.4 + 0.4 * power, 0.4);
       ctx.hero.stop('plunge');
       this.finish();
@@ -302,7 +302,7 @@ export class Melee {
     const weight = THREE.MathUtils.clamp((m.damage * charge - 0.5) / 3 + (this.set.pitch < 0.9 ? 0.12 : 0), 0.05, 1);
     const landed = this.hits.strike(victims, {
       damage: m.damage * charge, poise: m.poise * charge, push: last ? m.push * (1 + s.power * 0.4) : 0.4, lift: last ? m.lift : 0.6, weight,
-      crit: s.crit, critBonus: s.set.critBonus + (s.power >= 1 ? 0.15 : 0), juggle: s.kind === 'air' && m.lift >= 0,
+      heavy, crit: s.crit, critBonus: s.set.critBonus + (s.power >= 1 ? 0.15 : 0), juggle: s.kind === 'air' && m.lift >= 0,
     }, zone, s.target && victims.includes(s.target) ? s.target : undefined);
     if (landed && s.kind === 'launcher') this.follow = 0.6;
     if (!victims.length) this.hits.scrape(zone);

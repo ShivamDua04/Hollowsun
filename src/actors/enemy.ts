@@ -10,6 +10,11 @@ export interface EnemyStats {
   weight: number;
   xp: number; ash: number;
 }
+export interface Status { left: number; total: number; power: number; tick: number }
+/** Light on a body that carries a status, strongest first. */
+const TINT: readonly (readonly [StatusKind, number, number, number])[] = [
+  ['frozen', 0.35, 0.95, 1.5], ['burn', 1.5, 0.55, 0.18], ['shock', 0.55, 0.8, 1.6], ['chill', 0.5, 0.95, 1.25], ['gravity', 0.75, 0.4, 1.4], ['bleed', 1.3, 0.25, 0.3],
+];
 let nextId = 1;
 export const newActorId = () => nextId++;
 
@@ -46,7 +51,9 @@ export abstract class Enemy implements Actor {
   readonly light = new THREE.Color(1, 1, 1);
   protected poiseLeft: number;
   private poiseRegen = 0;
-  private statuses = new Map<StatusKind, { left: number; power: number; tick: number }>();
+  readonly statuses = new Map<StatusKind, Status>();
+  /** Seconds a boss stays covered in ice it is too strong to be held by. */
+  private rime = 0;
   private blocked = 0;
 
   constructor(protected ctx: Ctx, readonly kind: string, at: THREE.Vector3, public stats: EnemyStats, o: { tier?: number; site?: string; marker?: string } = {}) {
@@ -80,6 +87,7 @@ export abstract class Enemy implements Actor {
     this.hp -= amount;
     this.flash = 1;
     if (d.knockback && !this.isBoss) this.vel.addScaledVector(d.knockback, 1 - this.stats.weight);
+    if (d.kind !== 'dot' && d.source?.team === 'player') this.ctx.combat.reactions.struck(this, d);
     if (d.status) this.applyStatus(d.status.kind, d.status.seconds, d.status.power);
     // Burns and bleeds never break poise, but triggered effects may ask to.
     if (d.kind !== 'dot' || d.poise) {
@@ -101,15 +109,20 @@ export abstract class Enemy implements Actor {
 
   applyStatus(kind: StatusKind, seconds: number, power = 1) {
     if (kind === 'stagger') { this.staggered = Math.max(this.staggered, seconds * (this.isBoss ? 0.4 : 1)); return; }
-    if (kind === 'frozen' && this.isBoss) { kind = 'chill'; }
-    const s = this.statuses.get(kind);
-    this.statuses.set(kind, { left: Math.max(seconds, s?.left ?? 0), power: Math.max(power, s?.power ?? 0), tick: s?.tick ?? 0.5 });
+    if (kind === 'frozen' && this.isBoss) { kind = 'chill'; this.rime = Math.max(this.rime, seconds + 1); }
+    this.ctx.combat.reactions.touched(this, kind);
+    const s = this.statuses.get(kind), left = Math.max(seconds, s?.left ?? 0);
+    this.statuses.set(kind, { left, total: Math.max(left, s?.total ?? 0), power: Math.max(power, s?.power ?? 0), tick: s?.tick ?? 0.5 });
   }
+  clearStatus(kind: StatusKind) { this.statuses.delete(kind); if (kind === 'frozen') this.rime = 0; }
+  /** Seconds of ice left on it: frozen solid, or for a boss only covered. A heavy blow will shatter it. */
+  get ice() { return Math.max(this.rime, this.statuses.get('frozen')?.left ?? 0); }
   hasStatus(kind: StatusKind) { return kind === 'stagger' ? this.staggered > 0 : this.statuses.has(kind); }
 
   update(dt: number) {
     this.flash = Math.max(0, this.flash - dt * 6);
     this.ctx.lightAt(this.pos, this.light);
+    this.tint();
     if (!this.alive) { this.deadFor += dt; this.move(dt); this.sync(); this.animate(dt); return; }
     for (const [k, s] of this.statuses) {
       s.left -= dt; s.tick -= dt;
@@ -120,6 +133,7 @@ export abstract class Enemy implements Actor {
       }
       if (s.left <= 0) this.statuses.delete(k);
     }
+    this.rime = Math.max(0, this.rime - dt);
     this.poiseRegen -= dt;
     if (this.poiseRegen <= 0) this.poiseLeft = Math.min(this.stats.poise, this.poiseLeft + this.stats.poise * dt * (this.isBoss ? 0.1 : 0.5));
     this.staggered = Math.max(0, this.staggered - dt);
@@ -127,6 +141,17 @@ export abstract class Enemy implements Actor {
     this.move(dt);
     this.sync();
     this.animate(dt);
+  }
+
+  /** Colours the light that falls on it, so every kind of body shows what it carries. */
+  private tint() {
+    if (!this.statuses.size || !this.alive) return;
+    for (const t of TINT) {
+      if (!this.statuses.has(t[0])) continue;
+      const l = this.light, solid = t[0] === 'frozen', lum = (solid ? 0.9 : 0.5) + (l.r + l.g + l.b) / 3, k = solid ? 0.9 : 0.6;
+      l.setRGB(l.r + (t[1] * lum - l.r) * k, l.g + (t[2] * lum - l.g) * k, l.b + (t[3] * lum - l.b) * k);
+      return;
+    }
   }
 
   private sync() { this.root.position.copy(this.pos); this.root.rotation.y = this.yaw; }
@@ -146,7 +171,7 @@ export abstract class Enemy implements Actor {
   }
   /** Accelerates along the ground. Hops up single blocks and slides around walls. */
   walk(dx: number, dz: number, speed: number, dt: number) {
-    const slow = this.hasStatus('chill') ? 0.5 : 1, k = 1 - Math.exp(-9 * dt);
+    const slow = this.hasStatus('chill') ? 0.5 : this.hasStatus('gravity') ? 0.7 : 1, k = 1 - Math.exp(-9 * dt);
     if (this.blocked > 0.25) { const s = this.id % 2 ? 1 : -1; [dx, dz] = [dx * 0.3 - dz * s, dz * 0.3 + dx * s]; }
     this.vel.x += (dx * speed * slow - this.vel.x) * k;
     this.vel.z += (dz * speed * slow - this.vel.z) * k;
