@@ -214,7 +214,6 @@ export class Story implements StoryApi {
   private teach(dt: number) {
     const p = this.ctx.player.pos, h = this.home;
     this.lesson!.update(dt);
-    if (this.lesson!.strayed > 20 && this.ctx.cam.inCinematic && !this.lesson!.learned) this.ctx.cam.cinematic(null);
     if (Math.hypot(p.x - h.x, p.z - h.z) < (this.lesson!.learned && !this.ctx.actors.hostiles('player', p, 20).length ? h.radius - 2 : 15)) this.arrive();
   }
 
