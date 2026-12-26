@@ -42,9 +42,9 @@ Contents: [The basics](#the-basics) · [Fighting](#fighting) · [Moving](#moving
 | Domain | X | Your ultimate | When Dread is full |
 | Flask | Z | Heals 45% | Step out of reach first |
 
-**Sovereigns answer mashing.** A Sovereign counts the cuts of one unbroken run (a dodge, a parry, a block or a pause of about a second ends the run). After a full string of four it flares (its colour, low bell) and answers in its own way: Kagerou draws all the way round, Raijuna lets bolts out of her skirts, Goroth shoulders you, Shiora hushes and the air freezes, Nihil presses the air flat. Dodge out and it stands open; keep cutting and you take a heavy blow, the next answer you stand through hits a third harder, and its next attack follows at once. Cuts past four in the same run glance off for 30% damage and earn no Dread and no enchantment. Standing in its face for about four and a half seconds without ever stepping out is answered too, more gently: this is how Goroth deals with anyone living at his knees.
+**Sovereigns answer mashing.** A Sovereign counts the cuts of one unbroken run (a dodge, a parry, a block or a pause of about a second ends the run). After five cuts on Normal (four on Hard) it flares (its colour, low bell) and answers in its own way: Kagerou draws all the way round, Raijuna lets bolts out of her skirts, Goroth shoulders you, Shiora hushes and the air freezes, Nihil presses the air flat. Dodge out and it stands open; keep cutting and you take a heavy blow, the next answer you stand through hits harder (a quarter on Normal, a third on Hard), and its next attack follows at once. Cuts past that in the same run glance off for 40% damage on Normal, 30% on Hard, and earn no Dread and no enchantment. Standing in its face for about six seconds (four and a half on Hard) without ever stepping out is answered too, more gently: this is how Goroth deals with anyone living at his knees.
 
-**Reading pays.** Dodge as a blow lands (or parry it, or perfect-dodge it) and the Sovereign stands **OPEN** for two and a half seconds: cuts do 40% more, shake its balance fully and do not count towards the four. A perfect dodge *into* the attacker steps **THROUGH** it and leaves it **Bared**: every heavy cut that lands in the next moment is a counter. A Sovereign braces for a rite it saw in the last eight seconds: the same rite again does half, a third time less. The rhythm a Sovereign wants: **read, dodge or parry, string, step out, and vary your rites**.
+**Reading pays.** Dodge as a blow lands (or parry it, or perfect-dodge it) and the Sovereign stands **OPEN** for two and a half seconds: cuts do 40% more, shake its balance fully and do not count towards the four. A perfect dodge *into* the attacker steps **THROUGH** it and leaves it **Bared**: every heavy cut that lands in the next moment is a counter. A Sovereign braces for a rite it saw in the last eight seconds: the same rite again does 70% on Normal and half on Hard, a third time less. The rhythm a Sovereign wants: **read, dodge or parry, string, step out, and vary your rites**.
 
 **Ordinary enemies** cannot be staggered again for a moment after they get up, so a player who keeps clicking gets hit back.
 
@@ -584,7 +584,7 @@ Element blood. Fair fight at level 19 with a +7 weapon. Reward: 5000 XP, 2500 as
 |---|---|---|
 | Choose | When making a world | When making a world. May be eased to Normal once, never raised |
 | Enemies | Standard | Attack in bigger groups and recover faster |
-| Sovereigns | Standard | Sometimes chain two attacks with no opening, ultimate every 32 s instead of 55 s, stay broken 30% shorter |
+| Sovereigns | Standard | Sometimes chain two attacks with no opening, ultimate every 32 s instead of 55 s, stay broken 30% shorter. Less patient with nonstop swinging: they answer after four cuts instead of five, the answer flares for less time and hits harder, and cuts past it do 30% instead of 40% |
 | You | Standard parry window | Tighter parry, two flasks |
 | Graves kept | Two | One |
 | Rewards | Standard | 25% more |

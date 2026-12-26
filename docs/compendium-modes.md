@@ -4,7 +4,7 @@
 |---|---|---|
 | Choose | When making a world | When making a world. May be eased to Normal once, never raised |
 | Enemies | Standard | Attack in bigger groups and recover faster |
-| Sovereigns | Standard | Sometimes chain two attacks with no opening, ultimate every 32 s instead of 55 s, stay broken 30% shorter |
+| Sovereigns | Standard | Sometimes chain two attacks with no opening, ultimate every 32 s instead of 55 s, stay broken 30% shorter. Less patient with nonstop swinging: they answer after four cuts instead of five, the answer flares for less time and hits harder, and cuts past it do 30% instead of 40% |
 | You | Standard parry window | Tighter parry, two flasks |
 | Graves kept | Two | One |
 | Rewards | Standard | 25% more |

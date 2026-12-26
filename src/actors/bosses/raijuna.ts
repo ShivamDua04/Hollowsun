@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Ctx } from '../../core/contract';
-import { ANSWER_WARN, Boss, Minion, TAU, dirOf, v3, type Lines, type Move } from './boss';
+import { Boss, Minion, TAU, dirOf, v3, type Lines, type Move } from './boss';
 import { arc, flare, type Cloth } from './kit/cloth';
 import { SWORD, slender } from './kit/figure';
 import type { Pose } from './kit/rig';
@@ -77,10 +77,10 @@ export class Raijuna extends Boss {
   protected *rebuke(reach: number, k: number): Script {
     const at = this.feet(), { ctx } = this;
     this.track = 0; this.rig.pose(CONDUCT, 0.12);
-    this.warnCircle(at, reach, ANSWER_WARN); this.glint(false, this.centre());
+    this.warnCircle(at, reach, this.answerWarn); this.glint(false, this.centre());
     ctx.audio.sfx('charge', { at: this.pos, pitch: 1.7, volume: 0.7 });
-    ctx.fx.burst(this.centre(), { color: BLUE, count: 24, speed: 3, size: 0.08, seconds: ANSWER_WARN });
-    yield ANSWER_WARN;
+    ctx.fx.burst(this.centre(), { color: BLUE, count: 24, speed: 3, size: 0.08, seconds: this.answerWarn });
+    yield this.answerWarn;
     this.rig.pose(STRIKE, 0.08, outCubic);
     ctx.audio.sfx('thunder', { at: this.pos, volume: 0.8 }); ctx.cam.shake(0.45); ctx.post.flash(BLUE, 0.2, 0.15);
     for (let i = 0; i < 6; i++) { const p = this.arena.ground(at.clone().addScaledVector(dirOf((i / 6) * TAU), reach * 0.75)); ctx.fx.beam(v3(p.x, p.y + 7, p.z), p, { color: BLUE, width: 0.35, seconds: 0.2 }); }

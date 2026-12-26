@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Ctx } from '../../core/contract';
-import { ANSWER_WARN, Boss, Minion, TAU, dirOf, v3, type Lines, type Move } from './boss';
+import { Boss, Minion, TAU, dirOf, v3, type Lines, type Move } from './boss';
 import { arc, flare, type Cloth } from './kit/cloth';
 import { Floater, SWORD, slender } from './kit/figure';
 import type { Pose } from './kit/rig';
@@ -69,9 +69,9 @@ export class Kagerou extends Boss {
   protected *rebuke(reach: number, k: number): Script {
     const at = this.feet();
     this.track = 0; this.rig.pose(SWORD.lowWind, 0.12);
-    this.warnCircle(at, reach, ANSWER_WARN); this.glint(false, this.look.tip.getWorldPosition(v3()));
+    this.warnCircle(at, reach, this.answerWarn); this.glint(false, this.look.tip.getWorldPosition(v3()));
     this.ctx.audio.sfx('charge', { at: this.pos, pitch: 1.6, volume: 0.6 });
-    yield ANSWER_WARN;
+    yield this.answerWarn;
     this.rig.pose(SWORD.backCut, 0.07, outCubic); this.smear(this.look.grip, this.look.tip, 0.3);
     this.ctx.audio.sfx('cleave', { at: this.pos, pitch: 0.9 }); this.ctx.cam.shake(0.4);
     this.arcFx(reach * 1.6, 0, { h: 1, ahead: 0, seconds: 0.3 }); this.arcFx(reach * 1.6, Math.PI, { h: 1.1, ahead: 0, seconds: 0.3 });
