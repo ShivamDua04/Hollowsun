@@ -6,6 +6,7 @@ import { Creature } from './mobs/creature';
 import { pack } from './mobs/pack';
 import { refillSearches } from './mobs/pathing';
 import { Raids } from '../rpg/home/raids';
+import { eclipse } from '../world/eclipse';
 
 const WAKE = 46, SLEEP = 78, CAP = 26;
 /** Nothing appears within HOME of the player's hearth, and nobody new sets out for a player who is within REST of it. */
@@ -146,12 +147,13 @@ export class Director {
   private count(beast: boolean) { let n = 0; for (const a of this.roamers.keys()) if (BEASTS.has(a.kind) === beast) n++; return n; }
 
   private hunt() {
-    const { sky, combat, world, player } = this.ctx, night = sky.isNight, tier = this.tier;
-    const most = night ? 4 + Math.round(this.tide * 4) + Math.floor(tier / 2) : 3;
+    // On an eclipse night they are always coming, more of them, and one step stronger.
+    const { sky, combat, world, player } = this.ctx, red = eclipse.active, night = sky.isNight, tier = Math.min(6, this.tier + (red ? 1 : 0));
+    const most = (night ? 4 + Math.round(this.tide * 4) + Math.floor(tier / 2) : 3) + (red ? 4 : 0);
     let angry = 0;
     for (const a of this.ctx.actors.list) if (a instanceof Creature && a.aware && a.team !== 'neutral') angry++;
-    if (!this.building || combat.dead || angry >= 3 || this.count(false) >= most) return;
-    if (Math.random() > (night ? 0.3 + this.tide * 0.35 : 0.16)) return;
+    if ((!this.building && !red) || combat.dead || angry >= (red ? 5 : 3) || this.count(false) >= most) return;
+    if (Math.random() > (red ? 0.8 : night ? 0.3 + this.tide * 0.35 : 0.16)) return;
     const at = this.place(24, 40);
     if (!at) return;
     const land = BIOMES[world.gen.column(Math.floor(player.pos.x), Math.floor(player.pos.z)).biome] ?? '';

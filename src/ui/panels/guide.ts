@@ -5,6 +5,7 @@ import { hasChain } from '../../combat/chain/chain';
 import { el } from '../dom';
 import { costRow } from './items';
 import { reactionsPage } from './reactions';
+import { eclipsePage, folkPage } from './folk';
 
 export interface GuidePage { title: string; body: () => HTMLElement[] }
 type Row = [keys: string, what: string];
@@ -81,7 +82,7 @@ export function guidePages(ctx: Ctx, known: SovereignId[]): { name: string; page
       { title: 'A place of your own', body: () => [
         text('You can build anywhere that does not already belong to someone.'),
         rows([['Tab', 'Open your bag. Everything for a home is under Home, in Made by hand'], ['Right click', 'Set down what you hold'], ['Hold click', 'Mine it to take it back. Hold the Gravepick for speed'], ['E', 'Use what you have built']]),
-        el('div', 'stuff', ...(['hearth', 'strongbox', 'trophy-stand'] as const).map((id) => el('div', 'thing', el('img', { attr: { src: rpg.icon(id), alt: '' } }), el('div', {}, el('h4', {}, rpg.items.get(id)!.name), costRow(ctx, rpg.recipes.find((r) => r.id === id)!.needs))))),
+        el('div', 'stuff', ...(['hearth', 'strongbox', 'trophy-stand', 'bedroll', 'workbench'] as const).map((id) => el('div', 'thing', el('img', { attr: { src: rpg.icon(id), alt: '' } }), el('div', {}, el('h4', {}, rpg.items.get(id)!.name), costRow(ctx, rpg.recipes.find((r) => r.id === id)!.needs))))),
         text('The hearth comes first. Rest there to heal, fill your flasks and wake there when you die. It is on your map, and you can walk through the flame between it and any lit lantern. Only one burns at a time.'),
         text('Put strongboxes within 16 blocks of it. Then Maren and Brother Ash can use what is inside, and you can stop carrying it all. Nothing in a strongbox is ever left in a grave.'),
         text('A trophy stand holds one weapon, exactly as it is. It can wait there until you want it.'),
@@ -99,7 +100,9 @@ export function guidePages(ctx: Ctx, known: SovereignId[]): { name: string; page
           text('If they have the fire to themselves for a while, it goes out and they take one stack from a strongbox. Light it again with E. Dying in a raid loses it the same way. Walk away from one and the fire goes out, but they take nothing.'),
         ];
       } },
+      folkPage(ctx),
     ] },
+    ...(ctx.story.slain.size || ctx.flags.has('tip:eclipse') ? [{ name: 'Nights', pages: [eclipsePage()] }] : []),
     ...(known.length ? [{ name: 'Sovereigns', pages: known.map((id): GuidePage => ({ title: SOVEREIGNS[id].name, body: () => [
       el('p', 'goal', ctx.story.slain.has(id) ? 'Given back to the dark.' : readyFor(ctx, id) ? `You are ready. Level ${rpg.level}, weapon +${bestBlade(ctx)}.` : `A fair fight at ${readyText(id)}. You are level ${rpg.level}, with a +${bestBlade(ctx)}.`),
       ...TELLS[id].map(text)] })) }] : []),
