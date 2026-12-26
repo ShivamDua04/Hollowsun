@@ -144,7 +144,8 @@ export abstract class Boss extends Enemy {
   protected onInterrupt(): void {}
 
   protected think(dt: number) {
-    if (this.track > 0) this.faceTowards(this.target.pos, this.track, dt);
+    // A blinded Sovereign still swings, but turns too slowly to follow a player who keeps moving.
+    if (this.track > 0) this.faceTowards(this.target.pos, this.track * (this.hasStatus('blind') ? 0.2 : 1), dt);
     if (this.fighting && !this.main.busy) this.main.run(this.nextTurn());
     this.main.tick(dt);
     if (!this.main.busy && !this.fighting) this.halt(dt);

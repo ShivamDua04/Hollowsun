@@ -5,8 +5,9 @@ const svg = (body: string, box = '0 0 64 64') => `<svg viewBox="${box}" aria-hid
 const f = (d: string, o = 1) => `<path d="${d}" fill="currentColor" opacity="${o}"/>`;
 const turn = (n: number, body: string, from = 0) => Array.from({ length: n }, (_, i) => `<g transform="rotate(${from + (360 / n) * i} 32 32)">${body}</g>`).join('');
 
-const CRESCENT = 'M12 54 C10 30 26 10 54 8 C34 18 22 32 12 54Z', BOLT = 'M38 4 L16 36 L29 36 L22 60 L48 26 L35 26Z', FLAME = 'M32 4 C40 18 52 24 48 42 C46 54 38 60 32 60 C22 60 14 52 16 40 C18 32 24 32 24 22 C30 26 32 34 32 38 C38 30 34 16 32 4Z';
-const SHARD = 'M32 2 L42 26 L36 62 L26 40 L22 22Z', DROP = 'M32 4 C42 22 52 32 48 46 C44 58 20 58 16 46 C12 32 22 22 32 4Z', EYE = 'M4 32 Q32 8 60 32 Q32 56 4 32Z M32 20 A12 12 0 1 0 32 44 A12 12 0 1 0 32 20Z';
+const CRESCENT = 'M12 54 C10 30 26 10 54 8 C34 18 22 32 12 54Z';
+export const BOLT = 'M38 4 L16 36 L29 36 L22 60 L48 26 L35 26Z', FLAME = 'M32 4 C40 18 52 24 48 42 C46 54 38 60 32 60 C22 60 14 52 16 40 C18 32 24 32 24 22 C30 26 32 34 32 38 C38 30 34 16 32 4Z';
+export const SHARD = 'M32 2 L42 26 L36 62 L26 40 L22 22Z', DROP = 'M32 4 C42 22 52 32 48 46 C44 58 20 58 16 46 C12 32 22 22 32 4Z', EYE = 'M4 32 Q32 8 60 32 Q32 56 4 32Z M32 20 A12 12 0 1 0 32 44 A12 12 0 1 0 32 20Z';
 
 /** Six drawings per school, from its first small technique to its Domain. */
 const RITE: Record<Element, string[]> = {

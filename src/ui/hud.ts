@@ -5,6 +5,7 @@ import { brushWord } from './brush';
 import { calmMotion, el, hex, live, type Live } from './dom';
 import { elementColor, riteIcon } from './icons';
 import { Compass } from './compass';
+import { BossMarks } from './marks';
 
 export const SLOT_KEYS: [RiteSlot, string][] = [[0, 'Q'], [1, 'R'], [2, 'F'], [3, 'G'], ['domain', 'X']];
 /** Hits in a row and the name each stretch earns. */
@@ -38,7 +39,7 @@ export class Hud {
   private slots: { root: Live; img: HTMLImageElement; count: Live; id: string }[] = [];
   private itemName = live(el('div', 'item-name')); private nameLeft = 0; private lastHeld = '';
   private combo = live(el('div', 'combo')); private comboWord = el('div', 'rank'); private comboCount = live(el('b')); private rank = -1; private lastCombo = 0; private comboFade = 0;
-  private bossRoot = live(el('div', 'boss')); private bossHead = el('div', 'boss-name'); private bossPips = el('div', 'pips'); private bossBar: GhostBar; private bossKey = ''; private bossHp = 0;
+  private bossRoot = live(el('div', 'boss')); private bossHead = el('div', 'boss-name'); private bossPips = el('div', 'pips'); private bossBar: GhostBar; private bossMarks: BossMarks; private bossKey = ''; private bossHp = 0;
   private reticle = live(el('div', 'reticle')); private reticleHp = live(el('i', 'fill'));
   private charge = live(el('div', 'charge')); private chargeFill = live(el('i', 'fill'));
   private crosshair = live(el('div', 'crosshair'));
@@ -83,7 +84,7 @@ export class Hud {
 
     const bossBar = bar('boss-hp');
     this.bossBar = new GhostBar(bossBar);
-    this.bossRoot.el.append(this.bossHead, bossBar, el('div', 'bar boss-stagger', this.bossStagger.el), this.broken.el, this.bossPips);
+    this.bossRoot.el.append(this.bossHead, bossBar, el('div', 'bar boss-stagger', this.bossStagger.el), this.broken.el, this.bossPips, (this.bossMarks = new BossMarks(ctx)).root);
     this.combo.el.append(this.comboWord, el('div', 'count', this.comboCount.el, el('small', {}, 'cuts')));
     this.reticle.el.append(el('div', { class: 'mark', html: '<svg viewBox="0 0 64 64"><path d="M32 2 L40 14 L32 10 L24 14Z M62 32 L50 40 L54 32 L50 24Z M32 62 L24 50 L32 54 L40 50Z M2 32 L14 24 L10 32 L14 40Z" fill="currentColor"/></svg>' }), el('div', 'bar', this.reticleHp.el));
     this.charge.el.append(this.chargeFill.el);
@@ -155,7 +156,7 @@ export class Hud {
     this.updateRites();
     this.updateHotbar(dt);
     this.updateCombo(dt);
-    if (this.bossKey) this.bossBar.set(this.bossHp, dt);
+    if (this.bossKey) { this.bossBar.set(this.bossHp, dt); this.bossMarks.update(); }
     this.updateMarks();
     this.updateQuest();
     this.compass.update();
