@@ -1,6 +1,7 @@
 # HOLLOWSUN
 
-A voxel sandbox game for the Mac, made with TypeScript and Three.js.
+A voxel action game for the Mac: dungeons, sword fights, anime powers and six Sovereigns who ate the sun.
+Made with TypeScript and Three.js. Everything is generated in code, with no downloaded art or sound.
 
 **To play:** double-click `Play.command`. Saves live in the browser that opens.
 
@@ -11,13 +12,35 @@ A voxel sandbox game for the Mac, made with TypeScript and Three.js.
     npm run build    # typecheck and build what Play.command runs
     npm test         # headless Chrome playtest of the build
 
-| File | Role |
+## Controls
+
+| Key | Does |
 |---|---|
-| `src/main.ts` | Game loop, controls, building |
-| `src/world.ts`, `worker.ts` | Chunk streaming and background threads |
-| `src/worldgen.ts` | Terrain, biomes, caves, trees |
-| `src/mesher.ts` | Light and geometry |
-| `src/materials.ts`, `sky.ts` | Shaders, day and night |
-| `src/player.ts`, `avatar.ts` | Movement and character |
-| `src/sim.ts` | Water, falling sand |
-| `src/blocks.ts`, `textures.ts` | Block list and painted textures |
+| W A S D, Space | Move, jump (again in the air for a double jump) |
+| Shift | Tap to dodge, hold to sprint. C while sprinting slides |
+| Left mouse | Attack. Hold for a heavy attack. S + attack launches |
+| Right mouse | Guard. Just before a hit it parries |
+| Middle mouse or T | Lock on |
+| Q R F G, X | Powers, and your Domain |
+| Z | Drink a flask |
+| E | Talk, open, use |
+| V | First or third person |
+| I J M K L | Bag, journal, map, powers, skills |
+| 1-9 | Hotbar. Hold a block or the pick to build and dig |
+
+## Where things are
+
+| Folder | Holds |
+|---|---|
+| `docs/BIBLE.md` | Story, art direction and shared names |
+| `src/core/contract.ts` | How all the systems talk to each other |
+| `src/main.ts`, `src/world.ts` | Game loop, controls, chunk streaming |
+| `src/worldgen.ts`, `src/structures` | Terrain, village, arenas, dungeons |
+| `src/look`, `sky.ts`, `post.ts` | Sky, textures, ink lines, glow |
+| `src/hero`, `src/models` | Characters, weapons, animation |
+| `src/combat`, `src/rites`, `src/fx` | Sword fighting, powers, effects |
+| `src/actors` | Enemies, beasts, bosses |
+| `src/rpg` | Items, crafting, enchantments, skills, loot |
+| `src/story`, `src/ui` | Campaign, dialogue, menus |
+| `src/audio` | Music and sound effects |
+| `tools` | Automatic playtest |
