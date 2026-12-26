@@ -43,6 +43,7 @@ Each Sovereign you beat also gives you their weapon and a **Domain**, an ultimat
 - **Heavy cuts** are a commitment. While charging you cannot dodge or block, but a full one **dazes** (greatsword, hammer, rapier) or **hobbles** (katana, spear, scythe, twin blades). Land one while the enemy winds up and it is a **counter**.
 - **Rhythm beats mashing.** Clicks before a cut lands are lost. Clicks as it lands chain faster.
 - **Parry** by guarding just as a blow lands. Break the enemy's balance bar, then press **E** for a finisher.
+- **Weapon arts.** Every weapon has its own special move, learned by fighting with it: a drawing cut through a whole line, a crack that splits the ground, a stance that answers the next blow with a frozen flurry. Fight on with it and the art is honed. Guard and click, or **H**.
 
 ## The Grave Chain
 Maren's coffin chain, thrown with **B**. Tap to be reeled in, hold to swing and let go to fling. It yanks small enemies to you and pulls you to big ones. A whole skill path builds on it: wall running, a slam from above, attacks as you arrive.
@@ -72,6 +73,7 @@ The world is cursed, though. While you are at home, the dead may **raid** it. Ho
 | E | Finish a broken enemy, talk, open |
 | T, V | Lock on, switch camera |
 | B | Grave chain |
+| Right + left click, H | Weapon art |
 | J | Journal and survival guide |
 
 **Every fight:** dodge or parry, hit back, empty their balance bar, then press **E** to finish them. Landing hits fills your red **Dread** bar, and Dread pays for your powers.

@@ -4,6 +4,7 @@ import type { Story } from '../story/story';
 import { brushWord } from './brush';
 import { calmMotion, el, hex, live, type Live } from './dom';
 import { elementColor, riteIcon } from './icons';
+import { ArtGem } from './art';
 import { Compass } from './compass';
 import { BossMarks } from './marks';
 
@@ -52,6 +53,7 @@ export class Hud {
   private ash = live(el('div', 'ash')); private ashText = live(el('b')); private ashShown = -1;
   private beacon = live(el('div', 'beacon')); private beaconText = live(el('span'));
   private compass: Compass;
+  private art: ArtGem;
   private v = new THREE.Vector3();
 
   constructor(private ctx: Ctx) {
@@ -93,8 +95,9 @@ export class Hud {
     this.ash.el.append(el('span', {}, 'Ash'), this.ashText.el);
     this.beacon.el.append(el('i'), this.beaconText.el);
     this.compass = new Compass(ctx);
+    this.art = new ArtGem(ctx);
     this.root.append(this.compass.root, this.quest.el, this.ash.el, this.bossRoot.el, this.beacon.el, this.reticle.el, this.crosshair.el, this.charge.el,
-      this.combo.el, this.cueBox.el, this.lesson.el, this.promptBox.el, this.itemName.el, this.vitals.el, hotbar, rites);
+      this.combo.el, this.cueBox.el, this.lesson.el, this.promptBox.el, this.itemName.el, this.vitals.el, hotbar, rites, this.art.root.el);
     this.root.classList.toggle('builder', ctx.mode === 'builder');
   }
 
@@ -154,6 +157,7 @@ export class Hud {
     this.xp.fill(r.xp / Math.max(1, r.xpNext));
     if (r.ash !== this.ashShown) { this.ashText.text(r.ash.toLocaleString('en')); if (this.ashShown >= 0 && r.ash > this.ashShown) this.ash.kick('pop'); this.ashShown = r.ash; }
     this.updateRites();
+    this.art.update();
     this.updateHotbar(dt);
     this.updateCombo(dt);
     if (this.bossKey) { this.bossBar.set(this.bossHp, dt); this.bossMarks.update(); }

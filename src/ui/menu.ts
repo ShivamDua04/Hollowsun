@@ -19,7 +19,7 @@ const SWITCHES: [label: string, key: 'fancy' | 'autoJump' | 'bobbing' | 'hints',
   ['Fight hints', 'hints', 'Shows when to parry or dodge, and gives tips'], ['High quality', 'fancy', 'Sharper shadows and full effects'], ['Step up blocks', 'autoJump', 'Climbs single blocks for you'], ['View sway', 'bobbing', 'The camera moves as you walk'],
 ];
 const CONTROLS: [group: string, rows: [keys: string, what: string][]][] = [
-  ['Fight', [['Click', 'Cut'], ['Hold click', 'Heavy cut, or a plunge from the air'], ['S + click', 'Launch them. Click again to follow'], ['Right click', 'Guard. Just before a hit, parry'], ['Tap Shift', 'Dodge'], ['Click or E', 'Execute a broken enemy'], ['T or middle click', 'Lock on'], ['Z', 'Drink a flask and heal, even mid-fight']]],
+  ['Fight', [['Click', 'Cut'], ['Hold click', 'Heavy cut, or a plunge from the air'], ['S + click', 'Launch them. Click again to follow'], ['Right click', 'Guard. Just before a hit, parry'], ['Guard + click, or H', 'Weapon art, once learned'], ['Tap Shift', 'Dodge'], ['Click or E', 'Execute a broken enemy'], ['T or middle click', 'Lock on'], ['Z', 'Drink a flask and heal, even mid-fight']]],
   ['Rites', [['Q R F G', 'Cast a rite'], ['Hold', 'Charge it, if it can be charged'], ['X', 'Open your Domain'], ['K', 'Choose rites'], ['L', 'Spend skill points']]],
   ['Move', [['W A S D', 'Walk'], ['Hold Shift', 'Sprint'], ['Space', 'Jump, and again in the air'], ['C', 'Sneak, or slide while sprinting'], ['V', 'First or third person'], ['E', 'Talk, open, read, rest']]],
   ['Carry', [['1 to 9', 'Choose what you hold'], ['Tab', 'Bag and crafting'], ['J', 'Journal'], ['M', 'Map'], ['Esc', 'Pause'], ['Block or pick in hand', 'Click mines, right click builds']]],

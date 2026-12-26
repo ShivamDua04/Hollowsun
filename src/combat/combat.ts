@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ELEMENT_COLOR, type Actor, type CombatApi, type Ctx, type Damage, type StatusKind } from '../core/contract';
 import { Afflictions } from './afflictions';
+import { Arts } from './arts/arts';
 import { Afterimages } from './afterimage';
 import { castSolid, clearLine } from './cast';
 import { GraveChain } from './chain/chain';
@@ -24,6 +25,7 @@ export class Combat implements CombatApi {
   readonly ghosts: Afterimages;
   readonly reactions: Reactions;
   readonly chain: GraveChain;
+  readonly arts: Arts;
   private readonly lock: LockOn;
   private fresh = true;
   private knownMax = 0;
@@ -44,7 +46,7 @@ export class Combat implements CombatApi {
       get pos() { return ctx.player.pos; }, get vel() { return ctx.player.vel; },
       get hp() { return self.hp; }, set hp(v) { self.hp = v; }, get maxHp() { return self.maxHp; }, set maxHp(_v) { /* comes from stats */ },
       get alive() { return !self.dead; },
-      takeDamage: (d) => this.defence.hurt(d),
+      takeDamage: (d) => (this.arts.intercept(d) ? 0 : this.defence.hurt(d)),
       applyStatus: (kind: StatusKind, seconds: number, power?: number) => { if (!this.defence.safe && !this.protectedByScene) this.afflictions.apply(kind, seconds, power); },
       hasStatus: (kind) => this.afflictions.has(kind),
     };
@@ -54,6 +56,7 @@ export class Combat implements CombatApi {
     this.melee = new Melee(ctx, this);
     this.defence = new Defence(ctx, this);
     this.chain = new GraveChain(ctx, this);
+    this.arts = new Arts(ctx, this);
     this.afflictions = new Afflictions(ctx, (kind, amount) => this.actor.takeDamage({ amount, element: kind === 'burn' ? 'ember' : kind === 'shock' ? 'storm' : 'blood', source: null, kind: 'dot' }));
     ctx.events.on('damage', (e) => this.onDamage(e.target, e.info, e.dealt));
     ctx.events.on('kill', (e) => { if (e.byPlayer) this.onKill(e.actor); });
@@ -80,6 +83,8 @@ export class Combat implements CombatApi {
   attack(down: boolean) {
     if (!down) { this.melee.release(); return; }
     if (this.dead) return;
+    // Guard and click is the weapon art, once there is one ready.
+    if (this.defence.guarding && this.arts.ready) { this.arts.press(); return; }
     this.defence.stopGuard();
     this.melee.press();
   }
@@ -220,6 +225,7 @@ export class Combat implements CombatApi {
     this.lock.update(dt);
     this.defence.update(dt);
     this.melee.update(dt);
+    this.arts.update(dt);
     this.melee.hits.enchants.update(dt);
     this.chain.update(dt);
     this.ghosts.update(dt);
@@ -304,11 +310,12 @@ export class Combat implements CombatApi {
     ctx.hero.setAura(color, Math.min(1, level));
   }
 
-  serialize() { return { hp: Math.max(1, this.hp), dread: this.dread }; }
+  serialize() { return { hp: Math.max(1, this.hp), dread: this.dread, arts: this.arts.serialize() }; }
   restore(data: unknown) {
-    const s = data as Partial<{ hp: number; dread: number }> | null;
+    const s = data as Partial<{ hp: number; dread: number; arts: unknown }> | null;
     if (typeof s?.hp === 'number' && s.hp > 0) { this.hp = s.hp; this.fresh = false; }
     if (typeof s?.dread === 'number') this.dread = s.dread;
+    this.arts.restore(s?.arts);
   }
 }
 
