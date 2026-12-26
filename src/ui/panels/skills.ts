@@ -8,7 +8,7 @@ function branches(all: readonly SkillDef[]): SkillDef[][] {
   for (const s of all) { const r = s.branch ?? root(s); groups.set(r, [...(groups.get(r) ?? []), s]); }
   return [...groups.values()];
 }
-const TITLES = ['The blade', 'The flame', 'The body'];
+const TITLES = ['The blade', 'The flame', 'The body', 'The chain'];
 const depth = (s: SkillDef, all: readonly SkillDef[]): number => { const up = all.find((x) => x.id === s.needs); return s.tier ?? (up ? 1 + depth(up, all) : 0); };
 
 export class SkillsPanel {
@@ -19,7 +19,7 @@ export class SkillsPanel {
     const r = this.ctx.rpg, d = r.skills.find((s) => s.id === this.pick);
     const cols = branches(r.skills).map((g, i) => el('div', 'branch', el('h3', {}, TITLES[i] ?? ''), ...g.sort((a, b) => depth(a, r.skills) - depth(b, r.skills)).map((s) => {
       const rank = r.rank(s.id), open = !s.needs || r.rank(s.needs) > 0;
-      const b = button([el('div', 'ranks', ...Array.from({ length: s.max }, (_, k) => el('i', k < rank ? 'on' : ''))), el('span', {}, s.name)], `skill${rank ? ' has' : ''}${open ? '' : ' locked'}${rank >= s.max ? ' full' : ''}${s.id === this.pick ? ' on' : ''}`, () => { if (this.pick === s.id && focus !== null) this.learn(s); else { this.pick = s.id; this.paint(true); } }, { 'data-id': s.id });
+      const b = button([el('div', 'ranks', ...Array.from({ length: s.max }, (_, k) => el('i', k < rank ? 'on' : ''))), el('span', {}, s.name)], `skill${rank ? ' has' : ''}${open ? '' : ' locked'}${rank >= s.max ? ' full' : ''}${s.id === this.pick ? ' on' : ''}`, () => { if (this.pick === s.id && focus !== null) this.learn(s); else { this.pick = s.id; this.paint(true); } }, { 'data-id': s.id, title: `${s.description}${open ? '' : ' Learn the one above it first.'}` });
       return b;
     })));
     let side = el('div', 'skill-detail', el('p', 'empty', 'Nothing to learn yet.'));

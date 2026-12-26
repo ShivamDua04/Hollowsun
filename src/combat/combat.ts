@@ -3,6 +3,7 @@ import { ELEMENT_COLOR, type Actor, type CombatApi, type Ctx, type Damage, type 
 import { Afflictions } from './afflictions';
 import { Afterimages } from './afterimage';
 import { castSolid, clearLine } from './cast';
+import { GraveChain } from './chain/chain';
 import { Defence } from './defence';
 import { LockOn } from './lockon';
 import { Melee } from './melee';
@@ -22,6 +23,7 @@ export class Combat implements CombatApi {
   readonly afflictions: Afflictions;
   readonly ghosts: Afterimages;
   readonly reactions: Reactions;
+  readonly chain: GraveChain;
   private readonly lock: LockOn;
   private fresh = true;
   private knownMax = 0;
@@ -51,6 +53,7 @@ export class Combat implements CombatApi {
     this.reactions = new Reactions(ctx, () => this.melee.hits.weapon.damage);
     this.melee = new Melee(ctx, this);
     this.defence = new Defence(ctx, this);
+    this.chain = new GraveChain(ctx, this);
     this.afflictions = new Afflictions(ctx, (kind, amount) => this.actor.takeDamage({ amount, element: kind === 'burn' ? 'ember' : kind === 'shock' ? 'storm' : 'blood', source: null, kind: 'dot' }));
     ctx.events.on('damage', (e) => this.onDamage(e.target, e.info, e.dealt));
     ctx.events.on('kill', (e) => { if (e.byPlayer) this.onKill(e.actor); });
@@ -218,6 +221,7 @@ export class Combat implements CombatApi {
     this.defence.update(dt);
     this.melee.update(dt);
     this.melee.hits.enchants.update(dt);
+    this.chain.update(dt);
     this.ghosts.update(dt);
     this.reactions.update(dt);
     if (!this.dead) { this.faceLock(dt); this.regenerate(dt); this.keepApart(); }
