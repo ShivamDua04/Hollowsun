@@ -7,6 +7,8 @@ const g = await open({ seed: 777 });
 try {
   const { closeTalk } = g;
   await g.wait(800); await closeTalk();
+  // The hero gets up first; a scene holds the controls until it is over.
+  await g.page.waitForFunction(() => !game.ctx.cam.inCinematic, null, { timeout: 10000 });
   // A flat pad away from protected places keeps the checks independent of terrain.
   const at = await g.js(() => { const w = game.ctx.world.gen; for (let r = 60; r < 400; r += 12) for (let k = 0; k < 16; k++) { const x = Math.round(Math.cos(k) * r), z = Math.round(Math.sin(k) * r), c = w.column(x, z); if (c.h > 52 && c.h < 75 && !w.structures.near(x, z, 20).length) return [x, z]; } });
   await g.goto(...at);
