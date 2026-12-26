@@ -1,16 +1,43 @@
 # HOLLOWSUN
 
-A voxel action game for the Mac: dungeons, sword fights, anime powers and six Sovereigns who ate the sun.
-Made with TypeScript and Three.js. Everything is generated in code, with no downloaded art or sound.
+A dark anime sword-fighting game in a world you can cut apart: dungeons, powers, homes, and six Sovereigns who ate the sun.
+Made with TypeScript and Three.js. Everything is generated in code, with no downloaded art or sound. For the story and features, read [SUMMARY.md](SUMMARY.md).
 
-**To play:** double-click `Play.command`. Saves live in the browser that opens.
+## Play it on your computer
 
-**To develop** (Node lives in `.tools`, nothing is installed system-wide):
+You need a computer with a keyboard and mouse (Mac, Windows or Linux), Google Chrome, Edge or Firefox, and **Node.js 22 or newer** (free, the LTS version from [nodejs.org](https://nodejs.org)).
 
-    export PATH="$PWD/.tools/node/bin:$PATH"
-    npm run dev      # live reload
-    npm run build    # typecheck and build what Play.command runs
-    npm test         # headless Chrome playtest of the build
+1. **Get the game.** On GitHub, press the green **Code** button.
+   - Easiest: **Download ZIP**, then unzip it anywhere.
+   - Or, with Git: `git clone https://github.com/ShivamDua04/Project.git hollowsun`
+2. **Start it.**
+   - **Mac:** double-click `Play.command`. The first time, macOS may refuse to open it: right-click it, choose **Open**, then **Open** again.
+   - **Windows:** double-click `Play.bat`. If Windows warns you, choose **More info**, then **Run anyway**.
+   - **Linux, or any terminal:** run `npm install` once, then `npm run play` in the game folder.
+3. The first start takes a minute while it fetches its libraries. Then the game opens in your browser at `http://localhost:5280`.
+4. **Keep the black window open while you play.** Close it to stop the game.
+
+Saves live in your browser, tied to that address: use the same browser each time, and do not clear its site data.
+
+**Updating:** with Git, run `git pull` and start the game again. With a ZIP, download the new one, unzip it over the old folder (your saves are in the browser, so they stay). The launcher rebuilds the game each time it starts.
+
+**Something wrong?**
+
+| Problem | Fix |
+|---|---|
+| "needs Node.js" | Install the LTS version from nodejs.org, restart the computer, start again |
+| "Port 5280 is in use" | The game is already running in another window. Use that one, or close it |
+| Blank or black page | Use a recent Chrome or Edge, and turn on hardware acceleration in its settings |
+| Slow | Press Esc, open Settings and lower the view distance or quality |
+
+## Work on it with us
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) for how to set up, branch and send changes.
+
+    npm install      # once
+    npm run dev      # live reload while you edit, at the address it prints
+    npm run build    # typecheck and build
+    npm test         # automatic playtests in headless Chrome, about five minutes
 
 ## Controls
 

@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "play": "npm run build && vite preview --port 5280 --strictPort --open",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
@@ -17,5 +18,8 @@
     "playwright-core": "^1.66.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
+  },
+  "engines": {
+    "node": ">=22.12"
   }
 }

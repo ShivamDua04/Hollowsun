@@ -1,7 +1,7 @@
 # HOLLOWSUN
 **The sun was eaten. You were buried. Only one of you is coming back.**
 
-A dark anime sword-fighting game set in a world you can cut apart. Wake up in your own grave, borrow powers from the voice in your chest, and hunt the five rulers who swallowed the sun.
+A dark anime sword-fighting game set in a world you can cut apart. Wake up in your own grave, borrow powers from the voice in your chest, swing across the ruins on a grave chain, build a home in the dark, and hunt the five rulers who swallowed the sun.
 
 ## The story
 Ninety-nine days ago the sun went out, and the dead got up and started walking. Five **Sovereigns** each hold a shard of it.
@@ -36,6 +36,29 @@ There are 24 powers, called **rites**, across six schools:
 
 Each Sovereign you beat also gives you their weapon and a **Domain**, an ultimate that pulls enemies into your own world.
 
+**Combos:** powers react with each other. Freeze an enemy, then **Shatter** it and the ice cuts everyone nearby. Mix fire and lightning for a **Backdraft** explosion, fire and frost for blinding steam, fire inside gravity for an **Eaten Sun**. There are eight to discover, and water carries lightning.
+
+## The fighting
+- **Light cuts** are fast and flashy. You can dodge out of them at any time, and each one deepens a bleed until the fourth tears it open.
+- **Heavy cuts** are a commitment. While charging you cannot dodge or block, but a full one **dazes** (greatsword, hammer, rapier) or **hobbles** (katana, spear, scythe, twin blades). Land one while the enemy winds up and it is a **counter**.
+- **Rhythm beats mashing.** Clicks before a cut lands are lost. Clicks as it lands chain faster.
+- **Parry** by guarding just as a blow lands. Break the enemy's balance bar, then press **E** for a finisher.
+
+## The Grave Chain
+Maren's coffin chain, thrown with **B**. Tap to be reeled in, hold to swing and let go to fling. It yanks small enemies to you and pulls you to big ones. A whole skill path builds on it: wall running, a slam from above, attacks as you arrive.
+
+## Getting rich
+- **Weapons:** 11 to find, forge or take from Sovereigns. Forge them up to +10 (+12 in New Game+), and watch them change at +3, +6 and +10.
+- **Enchantments:** 14, at Brother Ash's altar.
+- **Garbs:** 9 outfits, each with its own look and one trick. A shadow that cuts after a perfect dodge, lightning on every third hit, and more.
+- **Charms:** 20, three worn at once.
+- **Skills:** four paths (blade, rites, body, chain), so you can build the fighter you want.
+
+## A home in the dark
+Craft a **hearth** and wherever you put it is home: rest, wake there after death, and travel to it from any lit road lantern. Fill **strongboxes** with treasure (whatever is inside is safe from death) and show off your best weapons on **trophy stands**.
+
+The world is cursed, though. While you are at home, the dead may **raid** it. How often depends on where you built and how: walls, a roof, light and stone keep them away. Win and you get a chest. Lose and the fire goes out, and they take one stack.
+
 ## How to play
 
 | Key | Action |
@@ -48,16 +71,22 @@ Each Sovereign you beat also gives you their weapon and a **Domain**, an ultimat
 | Z | Heal, even mid-fight |
 | E | Finish a broken enemy, talk, open |
 | T, V | Lock on, switch camera |
+| B | Grave chain |
 | J | Journal and survival guide |
 
 **Every fight:** dodge or parry, hit back, empty their balance bar, then press **E** to finish them. Landing hits fills your red **Dread** bar, and Dread pays for your powers.
+
+**Difficulty:** Normal or Hard, chosen when you make a world. Hard changes how enemies fight, not just their numbers.
+
+**Dying costs you.** Your ash and materials stay in a grave where you fell. Walk back and take them. Die again first and an older grave is lost (Normal keeps two, Hard one).
 
 **Getting strong:**
 1. Upgrade your sword at Maren's forge.
 2. Spend your skill points.
 3. Enchant your sword at the altar.
 4. Wear three charms.
-5. Clear dungeons and open black sealed chests for the best loot.
+5. Find or forge a better garb.
+6. Clear dungeons and open black sealed chests for the best loot.
 
 ## How to enjoy it
 - **Use your powers.** A full Dread bar is wasted.
@@ -66,6 +95,14 @@ Each Sovereign you beat also gives you their weapon and a **Domain**, an ultimat
 - **Read the notes you find.** They hide half the story.
 - **Listen to the bosses after you beat them.** What you say to them matters later.
 - **Break things.** Your powers leave real scars on the land.
+- **Try mixing powers.** The journal keeps the combos you find, and hints at the rest.
+- **Build somewhere good.** High ground, water, walls and light make a home safer.
+- **Then walk it again.** New Game+ keeps your level, gear and home, makes everything harder, and the Sovereigns you were kind to remember you.
+
+---
+
+## How to get it
+See the [README](README.md): download the repository, then double-click `Play.command` (Mac) or `Play.bat` (Windows).
 
 ---
 

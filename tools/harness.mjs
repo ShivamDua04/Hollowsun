@@ -11,7 +11,7 @@ import { mkdirSync } from 'node:fs';
 export async function open({ seed = 777, mode = 'story', query = '', width = 1280, height = 720, scale = 1, auto = true, skipTalk = true } = {}) {
   mkdirSync('.shots', { recursive: true });
   const server = await preview({ preview: { port: 20000 + Math.floor(Math.random() * 20000), strictPort: false } });
-  const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+  const browser = await chromium.launch({ channel: 'chrome', headless: true, args: [...(process.platform === 'darwin' ? ['--use-angle=metal'] : []), '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale });
   const errors = [];
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) errors.push(m.text().slice(0, 900)); });
