@@ -10,7 +10,7 @@ import { Music } from './music/engine';
 import { Orchestra } from './music/instruments';
 import { SCORE } from './music/tracks';
 import { SfxBank } from './sfx/bank';
-import { NUKE_BLAST, RECIPES, SFX_NAMES, type GroundName, type SoundId } from './sfx';
+import { FIRST, NUKE_BLAST, RECIPES, SFX_NAMES, type GroundName, type SoundId } from './sfx';
 import type { Bus } from './sfx/recipe';
 import { Voices } from './voices';
 
@@ -44,6 +44,8 @@ export class Sound implements AudioApi {
   /** Asked for before the browser allowed sound. */
   private mood: MusicMood | null = null;
   private spot = new THREE.Vector3();
+  /** Milliseconds after the page opened at which each group of sounds could first be heard, for tests. */
+  readonly readiness: Record<'first' | 'title' | 'explore' | 'all', number> = { first: 0, title: 0, explore: 0, all: 0 };
   /** Every name `sfx` accepts. */
   readonly ids = SFX_NAMES;
 
@@ -98,6 +100,7 @@ export class Sound implements AudioApi {
   /** `dt` here is real time: the sound keeps breathing under a pause, it just stops having new things to say. */
   update(real: number, listener: THREE.Vector3, yaw: number) {
     this.bakery.pump();
+    if (!this.readiness.all) this.measure();
     if (!this.ctx) return;
     for (const v of Object.values(this.voices)) v.listen(listener, yaw);
     if (this.ctx.state !== 'running') return;
@@ -112,6 +115,14 @@ export class Sound implements AudioApi {
   get probe() {
     if (!this.ctx) return null;
     return { music: this.conductor.state, levels: { ...this.mixer.levels }, voices: Object.fromEntries(Object.entries(this.voices).map(([k, v]) => [k, { busy: v.busy, ...v.stats }])), mixer: this.mixer, context: this.ctx };
+  }
+
+  private measure() {
+    const r = this.readiness, now = Math.round(performance.now());
+    if (!r.first && this.bank.ready(FIRST)) r.first = now;
+    if (!r.title && this.orchestra.ready(SCORE.title.band)) r.title = now;
+    if (!r.explore && this.orchestra.ready(SCORE.explore.band)) r.explore = now;
+    if (this.bakery.idle) r.all = now;
   }
 
   private ground(id: GroundName, volume: number, pitch: number) { if (this.ctx) this.play(id, { volume, pitch }); }

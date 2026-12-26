@@ -34,8 +34,7 @@ export class Sky implements SkyApi {
   private started = false;
 
   constructor(private scene: THREE.Scene, private seed: number) {
-    this.light.castShadow = true;
-    this.setShadowQuality(true);
+    this.setShadowQuality(4096);
     scene.add(this.dome, this.light, this.light.target, this.ambient);
   }
 
@@ -50,9 +49,12 @@ export class Sky implements SkyApi {
     this.blend = 0;
   }
 
-  setShadowQuality(fancy: boolean) {
-    const s = this.light.shadow, size = fancy ? 4096 : 2048;
-    this.shadowSpan = fancy ? 64 : 48;
+  setShadowQuality(size: number) {
+    // Changing whether there are shadows at all rebuilds the shaders once; changing only the size does not.
+    this.light.castShadow = size > 0;
+    size = Math.max(size, 1024);
+    const s = this.light.shadow;
+    this.shadowSpan = size >= 4096 ? 64 : 48;
     if (s.mapSize.x !== size) {
       s.mapSize.set(size, size);
       s.map?.dispose();

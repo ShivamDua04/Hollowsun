@@ -9,13 +9,15 @@ import { el } from '../dom';
 import { costRow } from './items';
 import { heraldPages } from './heralds';
 import { reactionsPage } from './reactions';
+import { binds } from '../../controls/keys';
 import { eclipsePage, folkPage } from './folk';
 
 export interface GuidePage { title: string; body: () => HTMLElement[] }
 type Row = [keys: string, what: string];
 
-const text = (t: string) => el('p', {}, t);
-const rows = (list: Row[]) => el('dl', 'moves', ...list.map(([k, v]) => el('div', {}, el('dt', {}, ...k.split(' + ').map((x) => el('kbd', {}, x))), el('dd', {}, v))));
+const text = (t: string) => el('p', {}, binds.say(t));
+/** Key names here are the default keys; they are shown as the player's own. */
+const rows = (list: Row[]) => el('dl', 'moves', ...list.map(([k, v]) => el('div', {}, el('dt', {}, ...k.split(' + ').map((x) => el('kbd', {}, binds.glyph(x)))), el('dd', {}, binds.say(v)))));
 
 /** Every weapon has one art. Only the ones for weapons the player has held are named. */
 function artsPage(ctx: Ctx): HTMLElement[] {

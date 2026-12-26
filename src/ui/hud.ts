@@ -6,9 +6,11 @@ import { calmMotion, el, hex, live, type Live } from './dom';
 import { elementColor, riteIcon } from './icons';
 import { ArtGem } from './art';
 import { Compass } from './compass';
+import { binds, kbd } from '../controls/keys';
+import type { ActionId } from '../controls/actions';
 import { BossMarks } from './marks';
 
-export const SLOT_KEYS: [RiteSlot, string][] = [[0, 'Q'], [1, 'R'], [2, 'F'], [3, 'G'], ['domain', 'X']];
+export const SLOT_KEYS: [RiteSlot, ActionId][] = [[0, 'rite1'], [1, 'rite2'], [2, 'rite3'], [3, 'rite4'], ['domain', 'domain']];
 /** Hits in a row and the name each stretch earns. */
 const RANKS: [hits: number, name: string, color: string][] = [[5, 'Stirring', '#a99c8c'], [12, 'Restless', '#efe6d3'], [22, 'Unburied', '#ffb067'], [36, 'Dreadful', '#ff4a3c'], [55, 'Hollowsun', '#e3122c']];
 
@@ -63,13 +65,13 @@ export class Hud {
     this.stamina = live(el('i', 'fill')); stamina.append(this.stamina.el);
     this.hpText = live(el('span', 'num')); this.dreadText = live(el('span', 'num'));
     hp.append(this.hpText.el); dread.append(this.dreadText.el);
-    this.flask.el.append(this.flaskImg, this.flaskCount.el, el('kbd', {}, 'Z'));
+    this.flask.el.append(this.flaskImg, this.flaskCount.el, kbd('flask'));
     this.vitals.el.append(el('div', 'level', this.level.el), el('div', 'bars', hp, dread, stamina), this.flask.el);
 
     const rites = el('div', 'rites');
     for (const [slot, key] of SLOT_KEYS) {
       const c: RiteCell = { root: live(el('div', `rite${slot === 'domain' ? ' domain' : ''}`)), icon: live(el('div', 'glyph')), veil: live(el('i', 'veil')), time: live(el('b')), cost: live(el('em')), id: '', wasCooling: false };
-      c.root.el.append(el('div', 'gem', c.icon.el, c.veil.el, el('i', 'flash')), c.time.el, el('kbd', {}, key), c.cost.el);
+      c.root.el.append(el('div', 'gem', c.icon.el, c.veil.el, el('i', 'flash')), c.time.el, kbd(key), c.cost.el);
       rites.append(c.root.el);
       this.rites.push(c);
     }
@@ -78,7 +80,7 @@ export class Hud {
     for (let i = 0; i < 9; i++) {
       const s = { root: live(el('div', 'slot')), img: el('img', { attr: { alt: '' } }), count: live(el('b')), id: '' };
       s.img.hidden = true;
-      s.root.el.append(s.img, s.count.el, el('kbd', {}, String(i + 1)));
+      s.root.el.append(s.img, s.count.el, kbd(`slot${i + 1}` as ActionId));
       hotbar.append(s.root.el);
       this.slots.push(s);
     }
@@ -90,7 +92,7 @@ export class Hud {
     this.combo.el.append(this.comboWord, el('div', 'count', this.comboCount.el, el('small', {}, 'cuts')));
     this.reticle.el.append(el('div', { class: 'mark', html: '<svg viewBox="0 0 64 64"><path d="M32 2 L40 14 L32 10 L24 14Z M62 32 L50 40 L54 32 L50 24Z M32 62 L24 50 L32 54 L40 50Z M2 32 L14 24 L10 32 L14 40Z" fill="currentColor"/></svg>' }), el('div', 'bar', this.reticleHp.el));
     this.charge.el.append(this.chargeFill.el, this.chargeNote);
-    this.promptBox.el.append(el('kbd', {}, 'E'), this.promptText.el);
+    this.promptBox.el.append(kbd('use'), this.promptText.el);
     this.quest.el.append(this.questParts.chapter.el, this.questParts.title.el, this.questParts.detail.el);
     this.ash.el.append(el('span', {}, 'Ash'), this.ashText.el);
     this.beacon.el.append(el('i'), this.beaconText.el);
@@ -111,7 +113,7 @@ export class Hud {
   /** How-to line, such as "Q  Spend Dread". */
   teach(keys: string[] | null, text = '') {
     this.lesson.toggle('on', !!keys);
-    if (keys) { this.lesson.el.replaceChildren(...keys.map((k) => el('kbd', {}, k)), el('span', {}, text)); if (!calmMotion.matches) this.lesson.kick('enter'); }
+    if (keys) { this.lesson.el.replaceChildren(...keys.map((k) => el('kbd', {}, binds.glyph(k))), el('span', {}, binds.say(text))); if (!calmMotion.matches) this.lesson.kick('enter'); }
   }
 
   /** One word at the moment it matters. */
@@ -262,7 +264,7 @@ export class Hud {
     this.questKey = key;
     this.quest.toggle('on', !!q);
     if (!q) return;
-    this.questParts.chapter.text(q.chapter); this.questParts.title.text(q.title); this.questParts.detail.text(q.detail);
+    this.questParts.chapter.text(q.chapter); this.questParts.title.text(q.title); this.questParts.detail.text(binds.say(q.detail));
     this.quest.kick(other ? 'fresh' : 'changed');
   }
 

@@ -7,6 +7,13 @@ import { Player } from './player';
 import { Debris } from './debris';
 import { Simulation, canStandOn } from './sim';
 import { Input } from './input';
+import { binds } from './controls/keys';
+import { Pad, type MenuKey } from './controls/pad';
+import { stickLook } from './controls/assist';
+import type { ActionId } from './controls/actions';
+import { FpsMeter, PRESETS, QualityProbe, choose, gpuName, guessQuality } from './controls/quality';
+import type { Quality } from './settings';
+import { moveFocus } from './ui/nav';
 import { SaveStore, type SaveState } from './save';
 import { loadSettings, saveSettings } from './settings';
 import { raycast, type Hit } from './raycast';
@@ -45,7 +52,8 @@ import { Folk } from './rpg/home/people/folk';
 import { Eclipse } from './world/eclipse';
 
 const REACH = 5.5;
-const RITE_KEYS: Record<string, RiteSlot> = { KeyQ: 0, KeyR: 1, KeyF: 2, KeyG: 3, KeyX: 'domain' };
+const RITES: Partial<Record<ActionId, RiteSlot>> = { rite1: 0, rite2: 1, rite3: 2, rite4: 3, domain: 'domain' };
+const PANELS: Partial<Record<ActionId, 'inventory' | 'journal' | 'map' | 'rites' | 'skills'>> = { bag: 'inventory', journal: 'journal', map: 'map', rites: 'rites', skills: 'skills' };
 const NEW_WORLD = 'hollowsun-new';
 type Saved = { state: SaveState; edits: Map<number, Edits> };
 
@@ -58,6 +66,11 @@ type Saved = { state: SaveState; edits: Map<number, Edits> };
 class Game {
   readonly renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('view') as HTMLCanvasElement, antialias: true, powerPreference: 'high-performance' });
   readonly input = new Input(this.renderer.domElement);
+  readonly pad = new Pad();
+  /** The key bindings, for tools. */
+  readonly binds = binds;
+  private probe!: QualityProbe;
+  private meter = new FpsMeter();
   readonly ctx = {} as Ctx & { ui: UI; cam: CameraRig };
   /** Commit and date it was built from, for tools that compare it with a bug report. */
   readonly version = __BUILD__;
@@ -131,6 +144,7 @@ class Game {
     const stakes = saved?.state.stakes ?? { difficulty: fresh?.difficulty ?? (query.get('difficulty') as Difficulty | null) ?? 'normal', cycle: Number(query.get('cycle')) || 0 };
     this.assemble(seed, mode, saved, stakes);
     this.bind();
+    this.pickQuality();
     this.applySettings();
     c.ui.show(this.night && !this.auto ? 'pause' : 'title');
     if (!saved && !fresh && !this.auto && !this.store) c.ui.toast('This browser blocked saving, so progress will not be kept.');
@@ -145,6 +159,7 @@ class Game {
     c.camera = new THREE.PerspectiveCamera(75, 1, 0.08, 1400);
     c.scene.add(c.camera);
     c.settings = loadSettings();
+    binds.load(c.settings.keys, c.settings.pad);
     c.stakes = new Stakes(stakes);
     c.events = createEvents((name, e) => this.journal.note(name, e));
     c.time = 0;
@@ -355,19 +370,11 @@ class Game {
     // Browsers refuse to re-capture the mouse for about a second after Esc.
     input.onLockFailed = () => { if (c.ui.screen === 'play') c.ui.capture(true); };
     input.onWheel = (d) => c.rpg.select(c.rpg.selected + d);
-    input.onButton = (b) => {
-      if (c.ui.screen !== 'play' || c.cam.inCinematic) return;
-      if (b === 3 || b === 4) return this.chain.press();
-      if (this.fighting) { if (b === 0) c.combat.attack(true); if (b === 2) c.combat.guard(true); if (b === 1) c.combat.toggleLock(); } else if (b === 2) this.useHeld();
-    };
-    input.onButtonUp = (b) => { if (b === 0) c.combat.attack(false); if (b === 2) c.combat.guard(false); if (b === 3 || b === 4) this.chain.release(); };
-    input.onKey = (code) => this.key(code);
-    input.onKeyUp = (code) => {
-      if (code in RITE_KEYS) c.rites.release(RITE_KEYS[code]);
-      if (code === 'KeyB') this.chain.release();
-      // A quick tap of Shift dodges; holding it sprints.
-      if (code === 'ShiftLeft' && c.ui.screen === 'play' && this.realTime - this.shiftAt < 0.2) c.combat.dodge();
-    };
+    input.onPress = (code, e) => this.key(code, e instanceof MouseEvent);
+    input.onRelease = (code) => { const a = binds.action(code); if (a) this.end(a); };
+    this.pad.onPress = (a) => this.act(a);
+    this.pad.onRelease = (a) => this.end(a);
+    this.pad.onMenu = (k) => this.menuKey(k);
     c.events.on('playerDeath', () => { setTimeout(() => { if (!c.combat.dead) return; c.ui.show('dead'); input.unlock(); }, 1800); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) void this.save(); });
     addEventListener('pagehide', () => void this.save());
@@ -378,39 +385,75 @@ class Game {
   /** Weapons put the mouse in combat mode; anything else mines and builds. */
   private get fighting() { return this.ctx.rpg.heldDef?.kind === 'weapon'; }
 
-  private key(code: string) {
-    const c = this.ctx, digit = /^Digit([1-9])$/.exec(code);
+  /** A key or mouse button. Mouse buttons arrive only while the mouse is captured. */
+  private key(code: string, mouse = false) {
+    const c = this.ctx, a = binds.action(code);
     if (c.ui.screen === 'panel') {
-      if (code === 'Tab' || code === 'KeyE') c.ui.closePanel();
+      if (a === 'bag' || a === 'use') c.ui.closePanel();
       else if (code === 'Escape') { c.ui.show('pause'); void this.save(); }
       return;
     }
+    if (!mouse && (code === 'Backquote' || code === 'F3') && c.ui.screen === 'play') { this.debugOn = !this.debugOn; if (!this.debugOn) c.ui.debug(null); return; }
+    if (a) this.act(a);
+  }
+
+  /** An action begins, from any device. */
+  private act(a: ActionId) {
+    const c = this.ctx;
     if (c.ui.screen !== 'play' || c.cam.inCinematic || c.combat.dead) return;
-    if (digit) return c.rpg.select(+digit[1] - 1);
-    if (code in RITE_KEYS) return c.rites.press(RITE_KEYS[code]);
-    const open = (p: 'inventory' | 'journal' | 'map' | 'rites' | 'skills') => { c.ui.open(p); this.input.unlock(); };
-    switch (code) {
-      case 'Tab': case 'KeyI': open('inventory'); break;
-      case 'KeyJ': open('journal'); break;
-      case 'KeyM': open('map'); break;
-      case 'KeyK': open('rites'); break;
-      case 'KeyL': open('skills'); break;
-      case 'KeyE': this.nearest()?.use(); break;
-      case 'KeyV': c.cam.first = !c.cam.first; break;
-      case 'KeyT': c.combat.toggleLock(); break;
-      case 'KeyB': this.chain.press(); break;
-      case 'KeyH': if (this.fighting) (c.combat as Combat).arts.press(); break;
-      case 'KeyZ':
-        // Something else to drink or throw comes first; otherwise Z always means the flask.
+    const rite = RITES[a], panel = PANELS[a];
+    if (rite !== undefined) return c.rites.press(rite);
+    if (panel) { c.ui.open(panel); this.input.unlock(); this.pad.flush(); return; }
+    if (a.startsWith('slot')) return c.rpg.select(+a.slice(4) - 1);
+    switch (a) {
+      case 'attack': if (this.fighting) c.combat.attack(true); break;
+      case 'guard': if (this.fighting) c.combat.guard(true); else this.useHeld(); break;
+      case 'lock': c.combat.toggleLock(); break;
+      case 'chain': this.chain.press(); break;
+      case 'art': if (this.fighting) (c.combat as Combat).arts.press(); break;
+      case 'flask':
+        // Something else to drink or throw comes first; otherwise the flask key always means the flask.
         if (c.rpg.heldDef?.kind === 'consumable') this.useHeld(); else if (this.fighting || c.combat.hp < c.combat.maxHp) c.rpg.quickFlask(); else this.useHeld();
         break;
-      case 'Backquote': case 'F3': this.debugOn = !this.debugOn; if (!this.debugOn) c.ui.debug(null); break;
-      case 'ShiftLeft': this.shiftAt = this.realTime; break;
-      case 'Space':
+      case 'use': this.nearest()?.use(); break;
+      case 'camera': c.cam.first = !c.cam.first; break;
+      case 'prev': c.rpg.select(c.rpg.selected - 1); break;
+      case 'next': c.rpg.select(c.rpg.selected + 1); break;
+      case 'sprint': this.shiftAt = this.realTime; break;
+      case 'jump':
         if (c.player.canFly && this.realTime - this.spaceAt < 0.3) {
           c.player.flying = !c.player.flying; c.player.vel.y = 0; this.spaceAt = -1;
         } else { this.spaceAt = this.realTime; c.player.pressJump(); }
     }
+  }
+
+  /** An action ends. Releases always count, so nothing stays held through a menu. */
+  private end(a: ActionId) {
+    const c = this.ctx, rite = RITES[a];
+    if (rite !== undefined) c.rites.release(rite);
+    else if (a === 'attack') c.combat.attack(false);
+    else if (a === 'guard') c.combat.guard(false);
+    else if (a === 'chain') this.chain.release();
+    // A quick tap dodges; holding sprints.
+    else if (a === 'sprint' && c.ui.screen === 'play' && this.realTime - this.shiftAt < 0.2) c.combat.dodge();
+  }
+
+  /** Whether any key, button or pad button of an action is held. */
+  private held(a: ActionId) {
+    const codes = binds.keys[a];
+    for (let i = 0; i < codes.length; i++) if (this.input.down(codes[i])) return true;
+    return this.pad.held(a);
+  }
+
+  /** The pad in a menu, a panel, a dialogue or the death screen. */
+  private menuKey(k: MenuKey) {
+    const c = this.ctx, s = c.ui.screen, focus = document.activeElement as HTMLElement | null;
+    const key = (code: string) => (focus ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true, cancelable: true }));
+    if (k === 'pause') { if (s === 'play') { c.ui.show('pause'); this.input.unlock(); void this.save(); } else if (s === 'pause' || s === 'panel') this.play(); return; }
+    if (s === 'play') return;
+    if (k === 'accept') { if (s === 'dialogue') key('Space'); else if (focus?.matches('button, input[type=file]')) focus.click(); else moveFocus(document.body, 'ArrowDown'); return; }
+    if (k === 'back') { if (s === 'panel') c.ui.closePanel(); else if (s === 'dialogue' || s === 'pause' || s === 'title') key('Escape'); return; }
+    key(k);
   }
 
   private nearest() {
@@ -423,22 +466,35 @@ class Game {
     return best;
   }
 
+  /**
+   * The first run guesses a preset from the graphics chip, then watches the first seconds of play and steps down if
+   * frames are slow. The choice is saved; after that only the player changes it.
+   */
+  private pickQuality() {
+    const c = this.ctx, s = c.settings, first = !s.quality;
+    if (first) this.setQuality(guessQuality(gpuName(this.renderer)));
+    this.probe = new QualityProbe(first && !this.auto, (q) => { this.setQuality(q); this.applySettings(); c.ui.toast(`Graphics set to ${PRESETS[q].name} to keep it smooth. Change it in Settings.`); }, s.quality!);
+  }
+
+  private setQuality(q: Quality) { choose(this.ctx.settings, q); saveSettings(this.ctx.settings); }
+
   private applySettings() {
-    const c = this.ctx, s = c.settings;
+    const c = this.ctx, s = c.settings, q = PRESETS[s.quality ?? 'medium'];
     c.world.radius = s.distance;
     shared.uFogFar.value = (s.distance - 0.6) * 16;
     shared.uFogNear.value = shared.uFogFar.value * 0.62;
-    c.sky.setShadowQuality(s.fancy);
-    c.post.setQuality(s.fancy);
+    c.sky.setShadowQuality(q.shadows);
+    c.post.setQuality(s.quality ?? 'medium');
+    (c.fx as Fx).density = q.particles;
+    this.meter.show(s.showFps);
     c.audio.setVolume(s.volume / 100);
     c.audio.setMusicVolume(s.music / 100);
     c.audio.setEffectsVolume(s.effects / 100);
     c.audio.setAmbienceVolume(s.ambience / 100);
     c.player.autoJump = s.autoJump;
     // With 4x smoothing, 1.5 looks as clean as full Retina and costs little more than half.
-    this.sharp.max = Math.min(devicePixelRatio, s.fancy ? 1.5 : 1); this.sharp.min = s.fancy ? Math.min(1, this.sharp.max) : 0.75;
+    this.sharp.max = Math.min(devicePixelRatio, q.sharpMax); this.sharp.min = Math.min(q.sharpMin, this.sharp.max);
     this.pixelRatio = this.sharp.max;
-   
     this.resize();
   }
 
@@ -549,8 +605,8 @@ class Game {
       this.outline.scale.set(b[3] - b[0] + 0.004, b[4] - b[1] + 0.004, b[5] - b[2] + 0.004);
     }
     this.placePause -= dt; this.minePause -= dt;
-    if (active && this.input.right && this.placePause <= 0 && c.rpg.heldDef?.kind === 'block') { this.useHeld(); this.placePause = 0.2; }
-    if (!active || !this.input.left || !h) { k.active = false; this.crack.visible = false; return; }
+    if (active && this.held('guard') && this.placePause <= 0 && c.rpg.heldDef?.kind === 'block') { this.useHeld(); this.placePause = 0.2; }
+    if (!active || !this.held('attack') || !h) { k.active = false; this.crack.visible = false; return; }
     if (!c.hero.current) c.hero.play('interact', { speed: 1.6 });
     if (!k.active || k.x !== h.x || k.y !== h.y || k.z !== h.z) Object.assign(k, { x: h.x, y: h.y, z: h.z, progress: 0, sound: 0, active: true });
     const block = B.BLOCKS[h.id];
@@ -588,6 +644,7 @@ class Game {
     c.post.render(c.scene, c.camera, () => { if (c.ui.screen !== 'title') c.hero.renderView(r, c.camera); });
     this.reporter.frame();
     this.measure(real);
+    if (this.ctx.ui.screen === 'play' && !document.hidden) this.probe.frame(real);
   }
 
   private tick(real: number, dt: number) {
@@ -605,15 +662,20 @@ class Game {
       c.ui.setReady(near, this.hasSave);
       if (this.auto && near >= 1 && screen === 'title') this.play();
     }
-    const [mx, my] = input.takeMouse();
-    if (control) p.look(mx, my, (c.settings.sensitivity / 50) * 0.0022);
+    const [mx, my] = input.takeMouse(), pad = this.pad, flip = c.settings.invertY ? -1 : 1;
+    pad.update(real, !control);
+    if (control) {
+      p.look(mx, my * flip, (c.settings.sensitivity / 50) * 0.0022);
+      const [lx, ly] = stickLook(c, pad.look.x, pad.look.y * flip, real, c.settings.aimAssist);
+      if (lx || ly) p.look(lx, ly, 1);
+    }
 
     if (running) {
-      const f = control ? +input.down('KeyW', 'ArrowUp') - +input.down('KeyS', 'ArrowDown') : 0;
-      const s = control ? +input.down('KeyD', 'ArrowRight') - +input.down('KeyA', 'ArrowLeft') : 0;
+      const f = control ? clamp(+this.held('forward') - +this.held('back') + pad.move.y, -1, 1) : 0;
+      const s = control ? clamp(+this.held('right') - +this.held('left') + pad.move.x, -1, 1) : 0;
       p.update(dt, {
-        forward: f, strafe: s, jump: control && input.down('Space'), sneak: control && input.down('KeyC'),
-        sprint: control && input.down('ShiftLeft', 'ShiftRight') && (this.realTime - this.shiftAt > 0.2 || !input.down('ShiftLeft')),
+        forward: f, strafe: s, jump: control && this.held('jump'), sneak: control && this.held('sneak'),
+        sprint: control && this.held('sprint') && this.realTime - this.shiftAt > 0.2,
       });
       this.motion(dt, f, s);
       this.actors.update(dt);
@@ -674,6 +736,7 @@ class Game {
     if (f.clock < 0.5) return;
     f.value = Math.round(f.frames / f.clock);
     f.frames = f.clock = 0;
+    this.meter.set(f.value);
     if (c.ui.screen === 'play' && !document.hidden) this.adapt(f.value);
     if (!this.debugOn) return;
     const p = c.player.pos, i = this.renderer.info.render, st = c.world.stats();

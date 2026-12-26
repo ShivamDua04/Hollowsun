@@ -2,6 +2,7 @@ import { ELEMENT_COLOR, type Ctx } from '../core/contract';
 import type { Combat } from '../combat/combat';
 import { isWeapon } from '../combat/arts/mastery';
 import { ARTS } from '../combat/arts/table';
+import { kbd } from '../controls/keys';
 import { el, hex, live } from './dom';
 
 /** The weapon art beside the rites: the held weapon in a gem, its cooldown, and a thin line of mastery. */
@@ -15,7 +16,7 @@ export class ArtGem {
   private wasCooling = false;
 
   constructor(private ctx: Ctx) {
-    this.root.el.append(el('div', 'gem', this.img, this.veil.el, el('i', 'flash')), this.time.el, el('kbd', {}, 'H'), el('div', 'mastery', this.mastery.el));
+    this.root.el.append(el('div', 'gem', this.img, this.veil.el, el('i', 'flash')), this.time.el, kbd('art'), el('div', 'mastery', this.mastery.el));
   }
 
   update() {

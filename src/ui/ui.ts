@@ -18,9 +18,11 @@ import { Journal } from './panels/journal';
 import { MapPanel } from './panels/map';
 import { RitesPanel } from './panels/rites';
 import { SkillsPanel } from './panels/skills';
+import { binds, kbd } from '../controls/keys';
+import type { ActionId } from '../controls/actions';
 import { StrongboxPanel } from './panels/strongbox';
 
-const TABS: [PanelId, string, string, string][] = [['inventory', 'Bag', 'I', 'KeyI'], ['rites', 'Rites', 'K', 'KeyK'], ['skills', 'Skills', 'L', 'KeyL'], ['journal', 'Journal', 'J', 'KeyJ'], ['map', 'Map', 'M', 'KeyM']];
+const TABS: [PanelId, string, ActionId][] = [['inventory', 'Bag', 'bag'], ['rites', 'Rites', 'rites'], ['skills', 'Skills', 'skills'], ['journal', 'Journal', 'journal'], ['map', 'Map', 'map']];
 /** Panels that belong to a place, and so have a name instead of tabs. */
 const PLACES: Partial<Record<PanelId, string>> = { forge: "Maren's forge", altar: 'The altar', strongbox: 'Your strongbox' };
 const LAST_WORDS = ['Vey sighs. It is the only one breathing.', 'The grave was still warm.', 'Vey: "We do not have to tell anyone about that one."', 'Someone up there is tired of digging.', 'Vey: "Again. I believe in you. It costs me nothing."', 'The dark is patient. You are not.', 'Vey: "You dodged the first four beautifully."'];
@@ -51,7 +53,7 @@ export class UI implements UiApi {
     document.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('button') && !(e.target as HTMLElement).closest('#choices')) ctx.audio.sfx('click'); });
     // Capture phase: keys used here must not also reach the game.
     addEventListener('keydown', (e) => { if (this.key(e)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
-    ctx.events.on('riteLearned', ({ rite }) => { if (this.screen !== 'title') this.notice({ kind: 'Rite remembered', title: rite.name, text: `${rite.description} Press K to give it a key.`, icon: riteIcon(rite, ctx.rites.defs), color: elementColor(rite.school), seconds: 5 }); });
+    ctx.events.on('riteLearned', ({ rite }) => { if (this.screen !== 'title') this.notice({ kind: 'Rite remembered', title: rite.name, text: `${rite.description} Press {rites} to give it a key.`, icon: riteIcon(rite, ctx.rites.defs), color: elementColor(rite.school), seconds: 5 }); });
     // Sounds take a few seconds to prepare, and browsers only allow it after a key or click.
     const wake = () => ctx.audio.start();
     for (const e of ['pointerdown', 'keydown'] as const) addEventListener(e, wake, { once: true, capture: true });
@@ -68,7 +70,8 @@ export class UI implements UiApi {
     if (slider && (code === 'ArrowLeft' || code === 'ArrowRight')) return false;
     if (code === 'Escape' && s !== 'panel' && s !== 'dead') { this.menu.back(); return true; }
     if (s === 'panel') {
-      const tab = TABS.find((t) => t[3] === code);
+      // The bag key closes any panel, as it opens the first; the others switch to their own.
+      const a = binds.action(code), tab = a !== 'bag' ? TABS.find((t) => t[2] === a) : undefined;
       if (tab && this.tabs.includes(tab)) { if (this.panel?.id === tab[0]) this.closePanel(); else this.open(tab[0]); return true; }
     }
     if (code === 'Space' && (document.activeElement as HTMLElement | null)?.tagName === 'BUTTON') { if (!e.repeat) (document.activeElement as HTMLElement).click(); return true; }
@@ -90,7 +93,7 @@ export class UI implements UiApi {
     $('deadword').replaceChildren(brushWord('You were already', 62, { color: '#f1e8d6' }), brushWord('dead.', 128, { color: '#e3122c', dry: 0.5 }));
     $('deadline').textContent = LAST_WORDS[n % LAST_WORDS.length];
     $('deadgrave').textContent = this.ctx.mode === 'story' ? (this.ctx.rpg as Rpg).graveNote() : '';
-    $('deadtip').textContent = (this.ctx.story as Story).lastWords();
+    $('deadtip').textContent = binds.say((this.ctx.story as Story).lastWords());
     $('respawn').focus({ preventScroll: true });
   }
 
@@ -121,8 +124,8 @@ export class UI implements UiApi {
 
   private head() {
     const id = this.panel!.id, place = PLACES[id];
-    const title = place ? [brushWord(place, 34)] : this.tabs.map(([p, name, key]) => button([el('span', {}, name), el('kbd', {}, key)], p === id ? 'tab on' : 'tab', () => this.open(p)));
-    $('panel').querySelector('header')!.replaceChildren(el('nav', {}, ...title), el('div', 'purse', el('span', {}, 'Ash'), el('b', {}, this.ctx.rpg.ash.toLocaleString('en'))), button([el('span', {}, 'Close'), el('kbd', {}, 'Tab')], 'tab', () => this.closePanel()));
+    const title = place ? [brushWord(place, 34)] : this.tabs.map(([p, name, key]) => button([el('span', {}, name), kbd(key)], p === id ? 'tab on' : 'tab', () => this.open(p)));
+    $('panel').querySelector('header')!.replaceChildren(el('nav', {}, ...title), el('div', 'purse', el('span', {}, 'Ash'), el('b', {}, this.ctx.rpg.ash.toLocaleString('en'))), button([el('span', {}, 'Close'), kbd('bag')], 'tab', () => this.closePanel()));
   }
 
   closePanel() { this.ctx.audio.sfx('close', { volume: 0.6 }); this.hooks.play(); }
@@ -142,8 +145,8 @@ export class UI implements UiApi {
   whisper(who: string, text: string, seconds?: number) { this.subs.whisper(who, text, seconds); }
   get speaking() { return this.subs.busy; }
   hush() { this.subs.clear(); }
-  toast(text: string) { this.toasts.add(text); }
-  notice(n: Notice) { this.notices.push(n); }
+  toast(text: string) { this.toasts.add(binds.say(text)); }
+  notice(n: Notice) { this.notices.push(n.text ? { ...n, text: binds.say(n.text) } : n); }
   teach(keys: string[] | null, text?: string) { this.hud.teach(keys, text); }
   /** Cuts to black and opens again slowly. */
   curtain() { live($('void')).kick('curtain'); }

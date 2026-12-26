@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
 import type { World } from '../world';
 import type { Player } from '../player';
-import type { Settings } from '../settings';
+import type { Quality, Settings } from '../settings';
 import type { Difficulty, Stakes } from './stakes';
 
 /**
@@ -222,7 +222,8 @@ export interface FxApi {
 export interface PostApi {
   render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, overlay: () => void): void;
   setSize(w: number, h: number, pixelRatio: number): void;
-  setQuality(fancy: boolean): void;
+  /** Graphics preset: low drops smoothing, light shafts and part of the glow. */
+  setQuality(level: Quality): void;
   /** Full-screen flash of colour. */
   flash(color: number, strength: number, seconds: number): void;
   /** Lens punch on heavy hits: 0..1. */
@@ -247,7 +248,8 @@ export interface SkyApi {
   setMood(mood: SkyMood | null): void;
   /** The same, for a rite in progress: it covers the mood above, which returns when this is null again. */
   setCastMood(mood: SovereignId | null): void;
-  setShadowQuality(fancy: boolean): void;
+  /** Shadow map size in texels, or 0 for no shadows. */
+  setShadowQuality(size: number): void;
   update(dt: number, eye: THREE.Vector3): void;
   dispose(): void;
 }

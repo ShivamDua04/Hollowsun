@@ -3,6 +3,7 @@ import type { Ctx, GarbId, ItemStack } from '../../core/contract';
 import { button, el } from '../dom';
 import { Mirror, Wardrobe } from './garb';
 import { itemCard } from './items';
+import { binds } from '../../controls/keys';
 import { Recipes } from './craft';
 
 type Cell = { kind: 'slot' | 'charm'; i: number };
@@ -148,7 +149,7 @@ export class Bag {
 
 /** Builder mode: every block there is, for free. */
 export function blockShelf(ctx: Ctx): HTMLElement {
-  const root = el('div', 'shelf'), name = el('span', 'hover', 'Click a block to hold it. Press 1 to 9 to choose where it goes.'), bar = el('div', 'grid hot');
+  const root = el('div', 'shelf'), name = el('span', 'hover', binds.say('Click a block to hold it. Press 1 to 9 to choose where it goes.')), bar = el('div', 'grid hot');
   const paint = () => bar.replaceChildren(...ctx.rpg.slots.slice(0, 9).map((s, i) => el('button', { class: `slot${i === ctx.rpg.selected ? ' on' : ''}`, attr: { type: 'button', 'aria-label': s ? ctx.rpg.items.get(s.id)?.name ?? s.id : 'Empty slot' }, on: { click: () => { ctx.rpg.select(i); paint(); } } }, s ? el('img', { attr: { src: ctx.rpg.icon(s.id), alt: '' } }) : null, el('kbd', {}, String(i + 1)))));
   const take = (id: string) => { ctx.rpg.slots[ctx.rpg.selected] = { id, count: 99 }; ctx.audio.sfx('equip', { volume: 0.6 }); paint(); };
   const wear = (id: string) => { ctx.rpg.equipGarb(id as GarbId); };
@@ -162,6 +163,6 @@ export function blockShelf(ctx: Ctx): HTMLElement {
   for (const [title, kinds, choose] of [['Arms and furniture', ['weapon', 'tool', 'furniture'], take], ['Garbs', ['garb'], wear]] as const) groups.append(el('h4', {}, title), el('div', 'grid wide', ...[...ctx.rpg.items.values()].filter((d) => (kinds as readonly string[]).includes(d.kind)).map((d) => { const say = () => { name.textContent = d.name; }; return el('button', { class: 'slot', data: { rarity: d.rarity }, attr: { type: 'button', 'aria-label': d.name }, on: { click: () => choose(d.id), pointerenter: say, focus: say } }, el('img', { attr: { src: ctx.rpg.icon(d.id), alt: '' } })); })));
   paint();
   root.append(el('div', 'shelf-head', el('h2', {}, 'Everything'), name), groups, bar);
-  root.addEventListener('keydown', (e) => { const n = /^Digit([1-9])$/.exec(e.code); if (n) { ctx.rpg.select(+n[1] - 1); paint(); } });
+  root.addEventListener('keydown', (e) => { const n = /^slot([1-9])$/.exec(binds.action(e.code) ?? ''); if (n) { ctx.rpg.select(+n[1] - 1); paint(); } });
   return root;
 }

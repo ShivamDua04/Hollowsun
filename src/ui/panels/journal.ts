@@ -1,6 +1,7 @@
 import type { Ctx, QuestView } from '../../core/contract';
 import type { Story } from '../../story/story';
 import { guidePages } from './guide';
+import { binds } from '../../controls/keys';
 import { button, el } from '../dom';
 
 export class Journal {
@@ -19,7 +20,7 @@ export class Journal {
     const done = all.filter((q) => q.done).reverse(), q = all.find((x) => x.id === this.pick) ?? all.find((x) => !x.done);
     const row = (x: QuestView) => button([el('i', x.id === s.trackedQuest?.id ? 'tracked' : ''), el('span', {}, x.title)], `${x.done ? 'done ' : ''}${x === q ? 'on' : ''}`, () => { this.pick = x.id; this.paint(); });
     return [el('div', 'list', ...[...groups].flatMap(([c, list]) => [el('h4', {}, c), ...list.map(row)]), ...(done.length ? [el('h4', {}, 'Finished'), ...done.map(row)] : []), all.length ? null : el('p', 'empty', 'Nothing yet. Get up first.')),
-      el('div', 'page-text', ...(q ? [el('small', {}, q.chapter), el('h2', {}, q.title), el('p', 'goal', q.done ? 'Done.' : q.detail), ...s.notes(q.id).map((t) => el('p', {}, t)),
+      el('div', 'page-text', ...(q ? [el('small', {}, q.chapter), el('h2', {}, q.title), el('p', 'goal', q.done ? 'Done.' : binds.say(q.detail)), ...s.notes(q.id).map((t) => el('p', {}, t)),
         q.done ? null : q.id === s.trackedQuest?.id ? el('p', 'hint', 'You are following this. The crimson mark on the compass leads to it.') : button(el('span', {}, 'Follow this'), 'act', () => { s.track(q.id); this.paint(); })] : []))];
   }
 

@@ -5,6 +5,7 @@ import { ARTS, HONE, LEARN } from '../../combat/arts/table';
 import { garbSource } from '../../rpg/garbs';
 import { foundOn, howTo, usedFor } from '../../rpg/guide';
 import { el } from '../dom';
+import { binds } from '../../controls/keys';
 import { elementColor } from '../icons';
 
 const KIND: Record<ItemDef['kind'], string> = { weapon: 'Weapon', tool: 'Tool', block: 'Block', consumable: 'Consumable', material: 'Material', charm: 'Charm', garb: 'Garb', key: 'Key', furniture: 'Home' };
@@ -31,7 +32,7 @@ export function itemCard(ctx: Ctx, s: ItemStack, slot = -1): HTMLElement {
   }
   if (def.description) box.append(el('p', 'flavour', def.description));
   const facts: [string, string][] = def.kind === 'material' ? [['Use', usedFor(s.id)], ['Found', foundOn(s.id)]] : def.kind === 'garb' ? [['Worn', howTo(s.id)], ['From', garbSource(ctx, s.id as GarbId)]] : def.kind === 'key' ? [['Use', usedFor(s.id)]] : [['How', howTo(s.id)]];
-  for (const [k, v] of facts) if (v) box.append(el('p', 'fact', el('b', {}, k), v.replace(/^./, (c) => c.toUpperCase())));
+  for (const [k, v] of facts) if (v) box.append(el('p', 'fact', el('b', {}, k), binds.say(v).replace(/^./, (c) => c.toUpperCase())));
   return box;
 }
 /** The weapon's art, and how close it is to being learned or honed. */
