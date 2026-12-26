@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Ctx } from '../../core/contract';
-import { Boss, Minion, TAU, dirOf, v3, type Lines, type Move } from './boss';
+import { ANSWER_WARN, Boss, Minion, TAU, dirOf, v3, type Lines, type Move } from './boss';
 import { arc, flare, type Cloth } from './kit/cloth';
 import { Floater, SWORD, slender } from './kit/figure';
 import type { Pose } from './kit/rig';
@@ -63,6 +63,20 @@ export class Kagerou extends Boss {
     this.swords = this.look.blades.map((m) => { this.stage.add(m); return new Floater(m); });
     rig.rest(IDLE, 0.01);
     this.aura.strength = 0.35;
+  }
+
+  /** Too close for too long: he steps through you and draws all the way round. */
+  protected *rebuke(reach: number, k: number): Script {
+    const at = this.feet();
+    this.track = 0; this.rig.pose(SWORD.lowWind, 0.12);
+    this.warnCircle(at, reach, ANSWER_WARN); this.glint(false, this.look.tip.getWorldPosition(v3()));
+    this.ctx.audio.sfx('charge', { at: this.pos, pitch: 1.6, volume: 0.6 });
+    yield ANSWER_WARN;
+    this.rig.pose(SWORD.backCut, 0.07, outCubic); this.smear(this.look.grip, this.look.tip, 0.3);
+    this.ctx.audio.sfx('cleave', { at: this.pos, pitch: 0.9 }); this.ctx.cam.shake(0.4);
+    this.arcFx(reach * 1.6, 0, { h: 1, ahead: 0, seconds: 0.3 }); this.arcFx(reach * 1.6, Math.PI, { h: 1.1, ahead: 0, seconds: 0.3 });
+    this.ctx.fx.ring(v3(at.x, at.y + 0.15, at.z), { color: RED, radius: reach, seconds: 0.25, width: 0.6 });
+    this.blast(this.centre(), reach, k, { push: 10, lift: 3, poise: 60, status: { kind: 'bleed', seconds: 2, power: 3 } });
   }
 
   transform(phase: number) {

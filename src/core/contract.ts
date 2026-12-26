@@ -49,7 +49,9 @@ export type GarbId =
 
 export type Team = 'player' | 'hollow' | 'beast' | 'neutral';
 /** `dazed` and `hobbled` come from fully charged heavy cuts: the next attack is late, or the legs will not lunge. */
-export type StatusKind = 'burn' | 'shock' | 'chill' | 'frozen' | 'bleed' | 'stagger' | 'gravity' | 'marked' | 'blind' | 'dazed' | 'hobbled';
+export type StatusKind = 'burn' | 'shock' | 'chill' | 'frozen' | 'bleed' | 'stagger' | 'gravity' | 'marked' | 'blind' | 'dazed' | 'hobbled'
+  /** Every heavy cut that lands while it lasts is a counter. */
+  | 'bared';
 
 export interface Damage {
   amount: number;
@@ -68,6 +70,8 @@ export interface Damage {
   status?: { kind: StatusKind; seconds: number; power?: number };
   /** Where the hit landed, for effects. */
   point?: THREE.Vector3;
+  /** Set by the target: the blow was turned aside, so it earns no Dread and carries no enchantment. */
+  glanced?: boolean;
 }
 
 export interface Actor {
@@ -367,6 +371,8 @@ export interface CombatApi {
   aim(origin: THREE.Vector3, dir: THREE.Vector3): void;
   /** Prevents acting for a while (cutscenes, big casts). */
   freeze(seconds: number): void;
+  /** For `seconds`, the first blow meant for the player goes to `struck` instead of landing. Stance rites use it. */
+  brace(seconds: number, struck: (d: Damage) => void): void;
   revive(): void;
   update(dt: number): void;
   serialize(): unknown; restore(data: unknown): void;

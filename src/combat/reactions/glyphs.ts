@@ -22,6 +22,7 @@ export const GLYPHS: readonly Glyph[] = [
   { kind: 'bleed', name: 'Bleeding', color: 0xff3350, path: DROP, from: 'Blood rites, the deeper cleave rites, Redthirst' },
   { kind: 'gravity', name: 'Held', color: 0xb27aff, path: WEIGHT, from: 'Void rites, Gravewell' },
   { kind: 'marked', name: 'Branded', color: 0xffcf6b, path: EYE, from: 'Grudge Doll, or rites once you know Branded. Takes 30% more damage' },
+  { kind: 'bared', name: 'Bared', color: 0xfff4dc, path: `${EYE} M30 20 L34 20 L34 44 L30 44Z`, from: "Bellows Stance and Mourner's Knot. Every heavy cut that lands is a counter" },
   { kind: 'dazed', name: 'Dazed', color: 0xfff0b8, path: STARS, from: 'A full heavy with a greatsword, hammer or rapier, or any heavy that lands while they wind up. Its next attack comes late, or not at all' },
   { kind: 'hobbled', name: 'Hobbled', color: 0xff8a5a, path: LIMP, from: 'A full heavy with a katana, spear, scythe or twin blades. Slow, and it cannot lunge or dash' },
   { kind: 'blind', name: 'Blind', color: 0xf2f4f8, path: `${EYE} M8 2 L62 56 L56 62 L2 8Z`, from: 'Steam' },
