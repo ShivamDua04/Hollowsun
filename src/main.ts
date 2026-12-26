@@ -255,12 +255,14 @@ class Game {
     input.onWheel = (d) => c.rpg.select(c.rpg.selected + d);
     input.onButton = (b) => {
       if (c.ui.screen !== 'play' || c.cam.inCinematic) return;
+      if (b === 3 || b === 4) return this.chain.press();
       if (this.fighting) { if (b === 0) c.combat.attack(true); if (b === 2) c.combat.guard(true); if (b === 1) c.combat.toggleLock(); } else if (b === 2) this.useHeld();
     };
-    input.onButtonUp = (b) => { if (b === 0) c.combat.attack(false); if (b === 2) c.combat.guard(false); };
+    input.onButtonUp = (b) => { if (b === 0) c.combat.attack(false); if (b === 2) c.combat.guard(false); if (b === 3 || b === 4) this.chain.release(); };
     input.onKey = (code) => this.key(code);
     input.onKeyUp = (code) => {
       if (code in RITE_KEYS) c.rites.release(RITE_KEYS[code]);
+      if (code === 'KeyB') this.chain.release();
       // A quick tap of Shift dodges; holding it sprints.
       if (code === 'ShiftLeft' && c.ui.screen === 'play' && this.realTime - this.shiftAt < 0.2) c.combat.dodge();
     };
@@ -268,6 +270,8 @@ class Game {
     document.addEventListener('visibilitychange', () => { if (document.hidden) void this.save(); });
     addEventListener('pagehide', () => void this.save());
   }
+
+  private get chain() { return (this.ctx.combat as Combat).chain; }
 
   /** Weapons put the mouse in combat mode; anything else mines and builds. */
   private get fighting() { return this.ctx.rpg.heldDef?.kind === 'weapon'; }
@@ -292,6 +296,7 @@ class Game {
       case 'KeyE': this.nearest()?.use(); break;
       case 'KeyV': c.cam.first = !c.cam.first; break;
       case 'KeyT': c.combat.toggleLock(); break;
+      case 'KeyB': this.chain.press(); break;
       case 'KeyZ':
         // Something else to drink or throw comes first; otherwise Z always means the flask.
         if (c.rpg.heldDef?.kind === 'consumable') this.useHeld(); else if (this.fighting || c.combat.hp < c.combat.maxHp) c.rpg.quickFlask(); else this.useHeld();
@@ -543,7 +548,7 @@ class Game {
     c.hero.setGarb(c.rpg.garb);
     c.hero.update(dt, {
       pos: p.pos, yaw: p.yaw, pitch: p.pitch, move: _move.set(strafe, forward), speed: Math.hypot(p.vel.x, p.vel.z), vy: p.vel.y,
-      onGround: p.onGround, sneaking: p.sneaking, sprinting: p.sprinting, swimming: p.inWater && !p.flying, flying: p.flying,
+      onGround: p.onGround || p.wallRunning > 0, sneaking: p.sneaking, sprinting: p.sprinting, swimming: p.inWater && !p.flying, flying: p.flying,
       stride: p.stride, walk: p.walkAmount, light: this.lightAt(p.pos, _light), time: c.time,
     });
   }

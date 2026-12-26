@@ -97,7 +97,7 @@ export class CameraRig implements CameraApi {
   /** The view widens with speed. */
   private speedFov(dt: number) {
     const p = this.ctx.player, v = Math.hypot(p.vel.x, p.vel.z);
-    const want = (p.sliding ? 9 : p.sprinting && v > 6 ? 6.5 : 0) + (p.inDash && v > 9 ? 4 : 0) + THREE.MathUtils.clamp((-p.vel.y - 16) * 0.35, 0, 8);
+    const want = (p.sliding ? 9 : p.sprinting && v > 6 ? 6.5 : 0) + ((p.inDash || p.tether) && v > 9 ? 4 : 0) + THREE.MathUtils.clamp((-p.vel.y - 16) * 0.35, 0, 8);
     return (this.fovShift = damp(this.fovShift, want, 8, dt));
   }
 
@@ -113,7 +113,7 @@ export class CameraRig implements CameraApi {
 
   private firstPerson(dt: number) {
     const { player: p, camera: c, settings } = this.ctx, eye = this.followHead(dt, p.eyeHeight);
-    let roll = -THREE.MathUtils.clamp(p.wish.x * (p.inDash ? 0.05 : 0.012), -0.05, 0.05);
+    let roll = -THREE.MathUtils.clamp(p.wish.x * (p.inDash ? 0.05 : 0.012), -0.05, 0.05) + p.lean;
     if (settings.bobbing && p.onGround) {
       const phase = p.stride * 1.5, a = p.walkAmount * (p.sprinting ? 0.075 : 0.045);
       eye.y -= Math.abs(Math.cos(phase)) * a;

@@ -40,11 +40,14 @@ export class Input {
       if (!this.locked) return;
       // Ctrl+click is a right click on a Mac.
       const button = e.button === 0 && e.ctrlKey ? 2 : e.button;
+      if (button > 2) e.preventDefault();
       if (button === 0) this.left = true;
       if (button === 2) this.right = true;
       this.onButton(button);
     });
     addEventListener('mouseup', (e) => {
+      // The side buttons throw the chain, so they must not also go back a page.
+      if (e.button > 2 && this.locked) e.preventDefault();
       this.onButtonUp(e.button === 0 && e.ctrlKey ? 2 : e.button);
       if (e.button === 0) { this.left = false; if (e.ctrlKey) this.right = false; }
       if (e.button === 2) this.right = false;

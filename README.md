@@ -21,6 +21,7 @@ Made with TypeScript and Three.js. Everything is generated in code, with no down
 | Left mouse | Attack. Hold for a heavy attack. S + attack launches |
 | Right mouse | Guard. Just before a hit it parries |
 | Middle mouse or T | Lock on |
+| B, or a mouse side button | The grave chain. Tap to reel in, hold to swing, let go to fling. Hooks enemies too |
 | Q R F G, X | Powers, and your Domain |
 | Z | Drink a flask and heal, even mid-fight |
 | E | Talk, open, use |
@@ -46,4 +47,4 @@ New to the game? Press J and open **How to survive**: fighting, healing, what to
 | `src/story`, `src/ui` | Campaign, dialogue, menus |
 | `src/audio` | Music and sound effects |
 | `src/rpg/guide.ts` | What items are for, boss tells and suggested strength |
-| `tools` | Automatic playtests: `smoke.mjs` for the basics, `lessons.mjs` for the opening |
+| `tools` | Automatic playtests: `smoke.mjs` for the basics, `lessons.mjs` for the opening, `chain.mjs` for the grave chain |
