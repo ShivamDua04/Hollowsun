@@ -90,7 +90,8 @@ export class Execution {
     const { ctx, combat } = this, from = ctx.player.pos.clone().setY(ctx.player.pos.y + 1.1);
     const zone: Zone = { shape: 'arc', from, dir, range: 3, angle: 1, start: from };
     const at = new THREE.Vector3(a.pos.x, a.pos.y + a.height * 0.6, a.pos.z);
-    this.hits.strike([a], { damage: a.isBoss ? EXECUTE.bossDamage : EXECUTE.damage, poise: 4, push: 9, lift: 5, weight: 1, crit: false }, zone);
+    const share = (EXECUTE.bossShare * a.maxHp) / (this.hits.weapon.damage * ctx.rpg.stats.attack);
+    this.hits.strike([a], { damage: a.isBoss ? Math.max(EXECUTE.bossDamage, share) : EXECUTE.damage, poise: 4, push: 9, lift: 5, weight: 1, crit: false }, zone);
     ctx.hitstop(0.13);
     ctx.slowmo(0.25, 0.45);
     ctx.post.impact(0.9);

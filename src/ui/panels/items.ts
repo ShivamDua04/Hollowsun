@@ -1,4 +1,5 @@
 import type { Ctx, ItemDef, ItemId, ItemStack } from '../../core/contract';
+import { foundOn, howTo, usedFor } from '../../rpg/guide';
 import { el } from '../dom';
 import { elementColor } from '../icons';
 
@@ -24,6 +25,8 @@ export function itemCard(ctx: Ctx, s: ItemStack, slot = -1): HTMLElement {
     if (d) box.append(el('div', 'enchant', tag(`${d.name} ${roman(e.level)}`, elementColor(d.element)), el('p', {}, d.description)));
   }
   if (def.description) box.append(el('p', 'flavour', def.description));
+  const facts: [string, string][] = def.kind === 'material' ? [['Use', usedFor(s.id)], ['Found', foundOn(s.id)]] : [['How', howTo(s.id)]];
+  for (const [k, v] of facts) if (v) box.append(el('p', 'fact', el('b', {}, k), v.replace(/^./, (c) => c.toUpperCase())));
   return box;
 }
 function tag(text: string, color: string) { const t = el('span', 'tag', text); t.style.setProperty('--accent', color); return t; }

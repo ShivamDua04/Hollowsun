@@ -7,6 +7,7 @@ import type { QuestDef, QuestState, Tally } from './types';
 const DEFS: readonly QuestDef[] = [
   { id: 'wake', chapter: 'Prologue', title: 'Get up', detail: 'Walk to the lantern light', notes: ['You woke in a grave with your own name on it. There is a voice where your heart was. It says its name is Vey, and that it is on your side.'] },
   { id: 'lantern', chapter: 'The Last Lantern', title: 'The living', detail: 'Speak with Maren, the smith', notes: ['One light is left in the whole of the dark, and a few stubborn people underneath it.', 'Whoever buried you is here.'] },
+  { id: 'prepare', chapter: 'The Last Lantern', title: 'Not like that', detail: 'Get ready for the first Sovereign', notes: ['Maren took one look at your sword and laughed, which she says she has not done since spring.', 'The forge makes a weapon stronger. Skill points come with every level. Lanterns refill your flasks and mark where you wake up.', 'Iron and ash come from the dead. Better things come from chests, and from whatever guards the old places.', 'You can go to Kagerou whenever you like. He will not mind. She will.'] },
   ...COURT_IDS.flatMap((id): QuestDef[] => {
     const c = COURTS[id], chapter = SOVEREIGNS[id].name;
     return [
@@ -28,7 +29,8 @@ export class QuestLog {
   private cache: QuestView[] | null = null;
   tracked: string | null = null;
 
-  constructor(private target: (id: string, s: QuestState) => THREE.Vector3 | undefined) {}
+  /** `now` may replace the written detail with something that changes during play. */
+  constructor(private target: (id: string, s: QuestState) => THREE.Vector3 | undefined, private now: (id: string) => string | undefined = () => undefined) {}
 
   def(id: string) { return this.defs.get(id)!; }
   is(id: string, state?: QuestState['state']) { const s = this.states.get(id); return state ? s?.state === state : !!s; }
@@ -71,7 +73,7 @@ export class QuestLog {
   get views(): readonly QuestView[] {
     return (this.cache ??= [...this.states.values()].map((s): QuestView => {
       const d = this.def(s.id), count = d.goal && d.goal > 1 && s.state === 'open' ? ` (${s.count}/${d.goal})` : '', done = s.state === 'done';
-      return { id: s.id, title: d.title, chapter: d.chapter, detail: s.state === 'ready' && d.back ? d.back : d.detail + count, done, active: !done, target: done ? undefined : this.target(s.id, s) };
+      return { id: s.id, title: d.title, chapter: d.chapter, detail: s.state === 'ready' && d.back ? d.back : (!done && this.now(s.id)) || d.detail + count, done, active: !done, target: done ? undefined : this.target(s.id, s) };
     }));
   }
   get trackedView(): QuestView | null { return this.views.find((v) => v.id === this.tracked && !v.done) ?? null; }

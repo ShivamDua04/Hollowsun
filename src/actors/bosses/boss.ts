@@ -337,9 +337,10 @@ export abstract class Boss extends Enemy {
     this.ctx.cam.cinematic({ from: spot(from), to: spot(to), look: () => v3(this.pos.x, this.pos.y + this.height * lookH, this.pos.z), seconds, fov });
   }
 
-  /** The glint before a blow. White can be parried, the boss's own colour (with a low bell) must be dodged. */
-  protected glint(parry = true, at?: THREE.Vector3) {
+  /** The glint before a blow. White can be parried, the boss's own colour (with a low bell) must be dodged. `wait` holds the written cue back when the blow is far off. */
+  protected glint(parry = true, at?: THREE.Vector3, wait = 0) {
     const p = at ?? this.handAt();
+    if (wait > 0) this.later(wait, () => this.ctx.ui.cue('parry')); else this.ctx.ui.cue(parry ? 'parry' : 'dodge');
     this.ctx.audio.sfx('telegraph', { at: this.pos, pitch: parry ? 1.5 : 0.75 });
     this.ctx.fx.burst(p, { color: parry ? 0xffffff : this.color, count: parry ? 8 : 18, speed: parry ? 2.5 : 4, size: parry ? 0.1 : 0.16, seconds: 0.3 });
     this.ctx.fx.light(p, { color: parry ? 0xffffff : this.color, intensity: parry ? 2 : 4, radius: 5, seconds: 0.35 });

@@ -59,6 +59,10 @@ export class Rpg implements RpgHost, StatSource {
   private bonusPoints = 0;
   /** Best weapon level ever forged. Reaching it again costs less. */
   private forged = 0;
+  /** Seconds left in which a flask will be drunk once the hands are free. */
+  private thirst = 0;
+  /** A Sovereign takes no ash. Losing to one costs only pride. */
+  private duelling = false;
   private crafted = new Set<string>();
   private fallen = new Set<SovereignId>();
   /** Charms and weapons ever held, so chests keep offering new ones even after old ones are sold. */
@@ -119,6 +123,11 @@ export class Rpg implements RpgHost, StatSource {
     events.on('sovereignSlain', (e) => this.sovereignFell(e.id));
     events.on('dungeonCleared', (e) => this.dungeonCleared(e.site.id, e.site.tier));
     events.on('playerDeath', () => this.died());
+    events.on('sovereignEngaged', () => { this.duelling = true; });
+    events.on('sovereignSlain', () => { this.duelling = false; });
+    events.on('respawn', () => { this.duelling = false; this.fillFlasks(); });
+    // Pushing a Sovereign into its next form earns a mouthful back.
+    events.on('sovereignPhase', () => { const f = this.slots.find((s) => s?.id === FLASK); if (f && f.count < this.flaskMax) { f.count++; this.ctx.ui.toast('One flask fills again.'); this.ctx.audio.sfx('heal', { volume: 0.5 }); } });
   }
 
   // --- Slots ----------------------------------------------------------------
@@ -215,7 +224,10 @@ export class Rpg implements RpgHost, StatSource {
   /** Drinks from the first flask, whatever is in hand. For a quick-heal key. */
   quickFlask(): boolean {
     const i = this.slots.findIndex((s) => s?.id === FLASK && s.count > 0);
-    if (i < 0) { this.refuse('Your flasks are empty.'); return false; }
+    if (i < 0) { this.refuse('Your flasks are empty. Rest at a lantern to fill them.'); return false; }
+    // Pressed in the middle of a swing: drink as soon as the hands are free.
+    if (this.ctx.combat.busy && !this.ctx.combat.dead) { this.thirst = 1.2; return true; }
+    this.thirst = 0;
     return this.use(i);
   }
 
@@ -465,7 +477,8 @@ export class Rpg implements RpgHost, StatSource {
 
   private died() {
     if (this.free) return;
-    const lost = Math.floor(this.ash * DEATH_TOLL);
+    const lost = this.duelling ? 0 : Math.floor(this.ash * DEATH_TOLL);
+    this.thirst = 0;
     this.buffs.clear();
     if (lost > 0) { this.ash -= lost; this.remains.leave(this.safe, lost); }
     this.refresh();
@@ -516,6 +529,7 @@ export class Rpg implements RpgHost, StatSource {
   update(dt: number) {
     const { player } = this.ctx;
     if (player.onGround) this.safe.copy(player.pos);
+    if (this.thirst > 0) { this.thirst -= dt; if (!this.ctx.combat.busy) this.quickFlask(); }
     let changed = false;
     for (const [id, b] of this.buffs) if ((b.left -= dt) <= 0) { this.buffs.delete(id); changed = true; }
     this.clock -= dt;

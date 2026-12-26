@@ -47,7 +47,9 @@ export class Kagerou extends Boss {
   readonly faceAt = 0.6;
 
   constructor(ctx: Ctx, at: THREE.Vector3) {
-    super(ctx, 'kagerou', at, { hp: 3600, radius: 0.42, height: 2.15, speed: 3.6, damage: 17, poise: 210 }, { width: 3.4, height: 4 });
+    super(ctx, 'kagerou', at, { hp: 2800, radius: 0.42, height: 2.15, speed: 3.6, damage: 13, poise: 180 }, { width: 3.4, height: 4 });
+    // A pale edge, because red on red cannot be read.
+    this.skin.u.uRim.value.set(0xffd9cc);
     this.makeRig(slender(2.15, { shoulders: 0.2 }));
     const { rig } = this;
     this.look = sculptKagerou(rig, (p, g) => this.wear(p, g));

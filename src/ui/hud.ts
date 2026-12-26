@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Ctx, RiteDef, RiteSlot } from '../core/contract';
+import type { Ctx, RiteDef, RiteSlot, UiApi } from '../core/contract';
 import type { Story } from '../story/story';
 import { brushWord } from './brush';
 import { calmMotion, el, hex, live, type Live } from './dom';
@@ -44,6 +44,9 @@ export class Hud {
   private crosshair = live(el('div', 'crosshair'));
   private promptBox = live(el('div', 'prompt')); private promptText = live(el('span'));
   private lesson = live(el('div', 'lesson'));
+  private bossStagger = live(el('i', 'fill')); private broken = live(el('div', 'broken', 'Broken'));
+  private cueBox = live(el('div', 'cue')); private cueLeft = 0;
+  private flask = live(el('div', 'flask')); private flaskImg = el('img', { attr: { alt: '' } }); private flaskCount = live(el('b')); private flasks = -1;
   private quest = live(el('div', 'objective')); private questParts = { chapter: live(el('small')), title: live(el('h3')), detail: live(el('p')) }; private questKey = '';
   private ash = live(el('div', 'ash')); private ashText = live(el('b')); private ashShown = -1;
   private beacon = live(el('div', 'beacon')); private beaconText = live(el('span'));
@@ -57,7 +60,8 @@ export class Hud {
     this.stamina = live(el('i', 'fill')); stamina.append(this.stamina.el);
     this.hpText = live(el('span', 'num')); this.dreadText = live(el('span', 'num'));
     hp.append(this.hpText.el); dread.append(this.dreadText.el);
-    this.vitals.el.append(el('div', 'level', this.level.el), el('div', 'bars', hp, dread, stamina));
+    this.flask.el.append(this.flaskImg, this.flaskCount.el, el('kbd', {}, 'Z'));
+    this.vitals.el.append(el('div', 'level', this.level.el), el('div', 'bars', hp, dread, stamina), this.flask.el);
 
     const rites = el('div', 'rites');
     for (const [slot, key] of SLOT_KEYS) {
@@ -79,7 +83,7 @@ export class Hud {
 
     const bossBar = bar('boss-hp');
     this.bossBar = new GhostBar(bossBar);
-    this.bossRoot.el.append(this.bossHead, bossBar, this.bossPips);
+    this.bossRoot.el.append(this.bossHead, bossBar, el('div', 'bar boss-stagger', this.bossStagger.el), this.broken.el, this.bossPips);
     this.combo.el.append(this.comboWord, el('div', 'count', this.comboCount.el, el('small', {}, 'cuts')));
     this.reticle.el.append(el('div', { class: 'mark', html: '<svg viewBox="0 0 64 64"><path d="M32 2 L40 14 L32 10 L24 14Z M62 32 L50 40 L54 32 L50 24Z M32 62 L24 50 L32 54 L40 50Z M2 32 L14 24 L10 32 L14 40Z" fill="currentColor"/></svg>' }), el('div', 'bar', this.reticleHp.el));
     this.charge.el.append(this.chargeFill.el);
@@ -89,7 +93,7 @@ export class Hud {
     this.beacon.el.append(el('i'), this.beaconText.el);
     this.compass = new Compass(ctx);
     this.root.append(this.compass.root, this.quest.el, this.ash.el, this.bossRoot.el, this.beacon.el, this.reticle.el, this.crosshair.el, this.charge.el,
-      this.combo.el, this.lesson.el, this.promptBox.el, this.itemName.el, this.vitals.el, hotbar, rites);
+      this.combo.el, this.cueBox.el, this.lesson.el, this.promptBox.el, this.itemName.el, this.vitals.el, hotbar, rites);
     this.root.classList.toggle('builder', ctx.mode === 'builder');
   }
 
@@ -100,13 +104,22 @@ export class Hud {
     if (text) this.promptText.text(text.replace(/^(press )?\[?e\]?( to)?[:\s]+/i, '').replace(/^./, (c) => c.toUpperCase()));
   }
 
-  /** How-to line shown during the prologue, such as "Q  Spend Dread". */
+  /** How-to line, such as "Q  Spend Dread". */
   teach(keys: string[] | null, text = '') {
     this.lesson.toggle('on', !!keys);
     if (keys) { this.lesson.el.replaceChildren(...keys.map((k) => el('kbd', {}, k)), el('span', {}, text)); if (!calmMotion.matches) this.lesson.kick('enter'); }
   }
 
-  boss(b: { name: string; title: string; hp: number; phase: number; phases: number; color: number } | null) {
+  /** One word at the moment it matters. */
+  cue(kind: 'parry' | 'dodge') {
+    if (!this.ctx.settings.hints || this.ctx.cam.inCinematic) return;
+    this.cueLeft = kind === 'parry' ? 0.42 : 0.6;
+    this.cueBox.el.dataset.kind = kind;
+    this.cueBox.text(kind === 'parry' ? 'Parry' : 'Dodge').toggle('on', true);
+    if (!calmMotion.matches) this.cueBox.kick('flash');
+  }
+
+  boss(b: Parameters<UiApi['boss']>[0]) {
     this.bossRoot.toggle('on', !!b);
     this.compass.hide(!!b);
     if (!b) { this.bossKey = ''; return; }
@@ -118,6 +131,8 @@ export class Hud {
       this.bossPips.replaceChildren(...Array.from({ length: b.phases }, () => el('i')));
     }
     this.bossHp = b.hp;
+    this.bossStagger.fill(b.broken ? 1 : b.stagger ?? 0);
+    this.bossRoot.toggle('is-broken', !!b.broken).toggle('near', !b.broken && (b.stagger ?? 0) > 0.7);
     [...this.bossPips.children].forEach((p, i) => p.classList.toggle('spent', i < b.phase - (b.phase >= 1 ? 1 : 0)));
   }
 
@@ -130,6 +145,10 @@ export class Hud {
     this.stamina.fill(c.stamina / c.maxStamina);
     this.vitals.toggle('low', c.hp / c.maxHp < 0.3);
     this.vitals.toggle('full', c.dread >= c.maxDread * 0.98);
+    if (this.cueLeft > 0 && (this.cueLeft -= dt) <= 0) this.cueBox.toggle('on', false);
+    const flasks = r.count('ember-flask');
+    if (flasks !== this.flasks) { if (this.flasks < 0) this.flaskImg.src = r.icon('ember-flask'); this.flasks = flasks; this.flaskCount.text(String(flasks)); this.flask.toggle('none', !flasks); }
+    this.flask.toggle('need', flasks > 0 && c.hp / c.maxHp < 0.45);
     this.level.text(String(r.level));
     this.xp.fill(r.xp / Math.max(1, r.xpNext));
     if (r.ash !== this.ashShown) { this.ashText.text(r.ash.toLocaleString('en')); if (this.ashShown >= 0 && r.ash > this.ashShown) this.ash.kick('pop'); this.ashShown = r.ash; }
