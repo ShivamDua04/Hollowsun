@@ -43,7 +43,7 @@ export const refusal: Rite = {
     fx.smoke(k.ground(from.clone().addScaledVector(k.flat, 3)), { color: 0x3a3344, count: 9, size: 1.2, seconds: 1, vel: k.flat.clone().multiplyScalar(14), spread: 2.5 });
     const hit = ctx.actors.hostiles('player', from, 10).filter((a) => middle(a).sub(from).normalize().dot(dir) > 0.35 || a.pos.distanceTo(k.feet) < 3);
     for (const a of hit) {
-      const d = k.damage(24, { poise: 70 });
+      const d = k.damage(24, { poise: 70, status: 'gravity', seconds: 4 });
       d.knockback = dir.clone().multiplyScalar(lerp(30, 17, a.pos.distanceTo(from) / 10)).setY(8);
       a.takeDamage(d); fx.impact(middle(a), { color: k.color, size: 1.3 });
       fx.play(slam(k, a));
@@ -92,7 +92,7 @@ export const drowningstar: Rite = {
     yield* over(2.1, (t, dt) => {
       const size = lerp(0.5, 1.5, Math.min(1, t * 2.5)) * (1 + 0.05 * Math.sin(k.fx.clock.value * 40));
       orb.set(12, size).move(at).hold(0.4);
-      for (const a of k.near(at, R)) { drag(a, at, 85, dt); if (!a.isBoss) a.applyStatus('gravity', 0.2); }
+      for (const a of k.near(at, R)) { drag(a, at, 85, dt); a.applyStatus('gravity', 3); }
       fx.gather(at, { color: k.color, radius: 8.5, count: 4, seconds: 0.75, swirl: 5, flat: 0.5, size: 0.06 });
       fx.gather(at, { color: PALE, radius: size * 2.6, count: 5, seconds: 0.35, swirl: 7, flat: 0.12, size: 0.035 });
       disc -= dt; if (disc <= 0) { disc = 0.16; fx.batches.glows.add(0.5, at, ringTilt, _violet, [size * 3.6, 3, -0.75, 1.7], [0, 0, 0, 0.2]); }
@@ -146,7 +146,7 @@ export const kneel: Rite = {
         if (last) k.carver.cut(cx, y - 1, cz, d > R - 2.6 ? B.VOID_STONE : B.BLACKSTONE);
       }
       k.carver.flush(); floor.y -= 1;
-      for (const a of k.near(at, R + 1)) { a.applyStatus('stagger', 0.6); a.vel.set(0, -32, 0); k.strike(a, last ? 48 : 15, at, { push: 0, lift: -12, poise: 50 }); fx.beam(middle(a).setY(a.pos.y + 9), a.pos, { color: k.color, width: 0.35, seconds: 0.25 }); }
+      for (const a of k.near(at, R + 1)) { a.applyStatus('stagger', 0.6); a.vel.set(0, -32, 0); k.strike(a, last ? 48 : 15, at, { push: 0, lift: -12, poise: 50, status: 'gravity', seconds: 3 }); fx.beam(middle(a).setY(a.pos.y + 9), a.pos, { color: k.color, width: 0.35, seconds: 0.25 }); }
       yield last ? 0.1 : 0.16;
     }
     fx.smoke(floor, { color: 0x3a3344, count: 14, size: 1.6, spread: R * 1.5, seconds: 1.6 });

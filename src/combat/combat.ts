@@ -6,6 +6,7 @@ import { castSolid, clearLine } from './cast';
 import { Defence } from './defence';
 import { LockOn } from './lockon';
 import { Melee } from './melee';
+import { Reactions } from './reactions/reactions';
 
 const COMBO_TIME = 2.6, ENGAGED = 5, AIM_RANGE = 90;
 const STAMINA_REGEN = 36, STAMINA_REST = 0.45, SPRINT_DRAIN = 8;
@@ -20,6 +21,7 @@ export class Combat implements CombatApi {
   readonly defence: Defence;
   readonly afflictions: Afflictions;
   readonly ghosts: Afterimages;
+  readonly reactions: Reactions;
   private readonly lock: LockOn;
   private fresh = true;
   private knownMax = 0;
@@ -46,6 +48,7 @@ export class Combat implements CombatApi {
     };
     this.ghosts = new Afterimages(ctx.scene, () => ctx.hero.root, () => ctx.camera);
     this.lock = new LockOn(ctx);
+    this.reactions = new Reactions(ctx, () => this.melee.hits.weapon.damage);
     this.melee = new Melee(ctx, this);
     this.defence = new Defence(ctx, this);
     this.afflictions = new Afflictions(ctx, (kind, amount) => this.actor.takeDamage({ amount, element: kind === 'burn' ? 'ember' : kind === 'shock' ? 'storm' : 'blood', source: null, kind: 'dot' }));
@@ -215,6 +218,7 @@ export class Combat implements CombatApi {
     this.melee.update(dt);
     this.melee.hits.enchants.update(dt);
     this.ghosts.update(dt);
+    this.reactions.update(dt);
     if (!this.dead) { this.faceLock(dt); this.regenerate(dt); this.keepApart(); }
 
     p.speedScale = ctx.rpg.stats.speed * this.afflictions.slow;

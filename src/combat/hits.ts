@@ -11,6 +11,7 @@ export interface Strike {
   /** How important the hit feels, 0..1. Scales hitstop, shake, sparks and sound. */
   weight: number;
   crit?: boolean; critBonus?: number;
+  heavy?: boolean;
   /** Keeps an airborne victim up. */
   juggle?: boolean;
 }
@@ -68,7 +69,7 @@ export class Hits {
       const push = s.push < 0 && a.pos.distanceTo(ctx.player.pos) < 1.8 ? 0 : s.push;
       if (s.juggle && !a.isBoss) { a.vel.y = Math.max(a.vel.y, 3.4); a.applyStatus('stagger', 0.55); }
       const knockback = away.clone().multiplyScalar(push).setY(s.lift);
-      const dealt = a.takeDamage({ amount, element, source: combat.actor, kind: 'melee', crit, poise: weapon.poise * s.poise * spread, knockback, point });
+      const dealt = a.takeDamage({ amount, element, source: combat.actor, kind: 'melee', crit, heavy: s.heavy, poise: weapon.poise * s.poise * spread, knockback, point });
       if (dealt <= 0) { if (a.alive) { blocked++; fx.burst(point, { color: 0xffe9b0, count: 12, speed: 7, size: 0.06, seconds: 0.25, dir: z.dir.clone().negate(), spread: 0.8 }); } continue; }
       if (s.lift > 9 && !a.isBoss) a.applyStatus('stagger', 1);
       landed++; if (crit) crits++; if (!a.alive) killed = true;
