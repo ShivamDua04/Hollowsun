@@ -27,7 +27,7 @@ Tone: short lines, dry humour, real sadness. No lore dumps. Original characters 
 - UI: ink-brush and bone-white on black, sharp angles, crimson accents. No rounded friendly boxes.
 
 ## Controls
-Mouse: light attack (hold for heavy), right button guard (tap just before a hit to parry). Shift tap dodge, hold sprint. Space jump, again in the air to double jump. C sneak. B grave chain (tap to reel in, hold to swing). Q R F G rites, X Domain. E interact. T or middle click lock on. V first/third person. 1-9 hotbar, Z use item. Tab bag and crafting, K rites, L skills, J journal, M map. Holding a weapon means combat; holding a block or tool means mining and building.
+Mouse: light attack (hold for heavy), right button guard (tap just before a hit to parry). Shift tap dodge, hold sprint. Space jump, again in the air to double jump. C sneak. B grave chain (tap to reel in, hold to swing). Guard + click or H weapon art. Q R F G rites, X Domain. E interact. T or middle click lock on. V first/third person. 1-9 hotbar, Z use item. Tab bag and crafting, K rites, L skills, J journal, M map. Holding a weapon means combat; holding a block or tool means mining and building.
 
 ## Shared names
 - Enemies: `husk` (sword fodder), `mawling` (rolling jaws, swarms), `wailer` (floating, ranged), `stalker` (fast ambusher that blinks), `paperwitch` (talisman caster), `gravewarden` (heavy armoured elite), `boneknight` (parrying elite duelist). Dungeon bosses: `dirgebearer`, `ironpilgrim`, `manyhands`. Beasts: `ashdeer` (peaceful), `mournwolf` (packs), `gravecrow`, `emberfox` (peaceful, rare).

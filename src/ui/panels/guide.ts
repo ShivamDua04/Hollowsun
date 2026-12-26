@@ -2,6 +2,9 @@ import { SOVEREIGNS, type Ctx, type SovereignId } from '../../core/contract';
 import { GARBS, garbSource, REMNANTS } from '../../rpg/garbs';
 import { TELLS, bestBlade, foundOn, readyFor, readyText, usedFor } from '../../rpg/guide';
 import { hasChain } from '../../combat/chain/chain';
+import type { Combat } from '../../combat/combat';
+import { ARTS, HONE, LEARN } from '../../combat/arts/table';
+import { WEAPONS } from '../../rpg/items';
 import { el } from '../dom';
 import { costRow } from './items';
 import { reactionsPage } from './reactions';
@@ -12,6 +15,19 @@ type Row = [keys: string, what: string];
 
 const text = (t: string) => el('p', {}, t);
 const rows = (list: Row[]) => el('dl', 'moves', ...list.map(([k, v]) => el('div', {}, el('dt', {}, ...k.split(' + ').map((x) => el('kbd', {}, x))), el('dd', {}, v))));
+
+/** Every weapon has one art. Only the ones for weapons the player has held are named. */
+function artsPage(ctx: Ctx): HTMLElement[] {
+  const m = (ctx.combat as Combat).arts.mastery, known = (Object.keys(ARTS) as (keyof typeof ARTS)[]).filter((id) => id === 'gravebrand' || m.of(id) > 0 || ctx.rpg.count(id) > 0);
+  return [
+    text(`Every weapon has one art of its own. Fight with it and you learn it: every hit, parry and kill made with it in hand counts. At ${LEARN} the art is yours. At ${HONE} it is honed, and comes back sooner.`),
+    rows([['Right click + Click', 'Hold guard and click to use the art of the weapon in hand'], ['H', 'The same, from the keyboard'], ['Gem by the rites', 'The held weapon. Grey until its art is learned, with mastery as the thin line under it']]),
+    text('One art at a time. After one, every art waits for the same cooldown, so changing weapons does not help. Most arts have the body like a heavy cut. Red Whirl can be dodged out of.'),
+    text('An art is made for an opening. On an enemy that is broken, dazed, hobbled or frozen, or just after a parry or a perfect dodge, it hits far harder and says OPENING. Thrown at a Sovereign that is ready for it, it does little, and they shake off what it does sooner.'),
+    text('What an art leaves behind counts for reactions, like a rite: its burns, shocks, frost and gravity, and its heavy blows.'),
+    el('dl', 'moves', ...known.map((id) => el('div', {}, el('dt', {}, `${ARTS[id].name}`, el('small', {}, ` ${WEAPONS[id].name}`)), el('dd', {}, ARTS[id].text)))),
+  ];
+}
 
 /** The handbook: everything the lessons said, and everything they had no time for. */
 export function guidePages(ctx: Ctx, known: SovereignId[]): { name: string; pages: GuidePage[] }[] {
@@ -42,6 +58,7 @@ export function guidePages(ctx: Ctx, known: SovereignId[]): { name: string; page
         text('In a Sovereign’s arena the chain stays low and inside the ring. It gets you in close. It does not get you out of the way.'),
         text('The Chain branch of the skills (L) makes it longer and quicker, and adds wall runs, reel strikes and a falling slam.'),
       ] },
+      { title: 'Weapon arts', body: () => artsPage(ctx) },
       { title: 'Healing', body: () => [
         rows([['Z', `Drink an Ember Flask. One gives you back ${flask} health, at any time, even mid-fight`]]),
         text('Drink just after you dodge, or while the enemy is still recovering. If you press Z in the middle of a swing, you drink as soon as your hands are free.'),
