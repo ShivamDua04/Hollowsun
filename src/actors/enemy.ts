@@ -15,6 +15,10 @@ export interface Status { left: number; total: number; power: number; tick: numb
 const TINT: readonly (readonly [StatusKind, number, number, number])[] = [
   ['frozen', 0.35, 0.95, 1.5], ['burn', 1.5, 0.55, 0.18], ['shock', 0.55, 0.8, 1.6], ['chill', 0.5, 0.95, 1.25], ['gravity', 0.75, 0.4, 1.4], ['bleed', 1.3, 0.25, 0.3],
 ];
+/** Seconds after getting up from a stagger in which an ordinary enemy cannot be staggered again, so it gets its answer in. */
+const GRIT = 1.3;
+/** Seconds after a daze or hobble wears off before a Sovereign can be caught by either again. */
+const SHRUG = 5;
 let nextId = 1;
 export const newActorId = () => nextId++;
 
@@ -55,6 +59,8 @@ export abstract class Enemy implements Actor {
   /** Seconds a boss stays covered in ice it is too strong to be held by. */
   private rime = 0;
   private blocked = 0;
+  private grit = 0;
+  private shrug = 0;
 
   constructor(protected ctx: Ctx, readonly kind: string, at: THREE.Vector3, public stats: EnemyStats, o: { tier?: number; site?: string; marker?: string } = {}) {
     this.tier = o.tier ?? 1; this.site = o.site; this.marker = o.marker;
@@ -76,6 +82,11 @@ export abstract class Enemy implements Actor {
   /** 0..1, how close it is to being staggered. */
   get strain() { return THREE.MathUtils.clamp(1 - this.poiseLeft / this.stats.poise, 0, 1); }
 
+  /** In the middle of winding up an attack: a heavy cut landing now is a counter. */
+  get winding() { return false; }
+  /** How much of its speed a hobbled body keeps. */
+  get limp() { return this.hasStatus('hobbled') ? (this.isBoss ? 0.7 : 0.45) : 1; }
+
   /** Damage scaled for tier. */
   get power() { return this.stats.damage * (1 + (this.tier - 1) * 0.35); }
 
@@ -92,7 +103,12 @@ export abstract class Enemy implements Actor {
     // Burns and bleeds never break poise, but triggered effects may ask to.
     if (d.kind !== 'dot' || d.poise) {
       this.poiseLeft -= d.poise ?? 10; this.poiseRegen = this.isBoss ? 4 : 2.5;
-      if (this.poiseLeft <= 0) { this.poiseLeft = this.stats.poise; this.staggered = Math.max(this.staggered, this.isBoss ? 1.6 : 0.7); this.onStagger(); }
+      if (this.poiseLeft <= 0 && this.grit > 0) this.poiseLeft = 1;
+      else if (this.poiseLeft <= 0) {
+        this.poiseLeft = this.stats.poise; this.staggered = Math.max(this.staggered, this.isBoss ? 1.6 : 0.7);
+        if (!this.isBoss) this.grit = this.staggered + GRIT;
+        this.onStagger();
+      }
     }
     this.onHurt(d, dealt);
     this.ctx.events.emit('damage', { target: this, info: d, dealt });
@@ -110,6 +126,12 @@ export abstract class Enemy implements Actor {
   applyStatus(kind: StatusKind, seconds: number, power = 1) {
     if (kind === 'stagger') { this.staggered = Math.max(this.staggered, seconds * (this.isBoss ? 0.4 : 1)); return; }
     if (kind === 'frozen' && this.isBoss) { kind = 'chill'; this.rime = Math.max(this.rime, seconds + 1); }
+    // A Sovereign is caught for a shorter while, and then not again for a time.
+    if ((kind === 'dazed' || kind === 'hobbled') && this.isBoss) {
+      if (this.shrug > 0) return;
+      seconds *= kind === 'dazed' ? 0.45 : 0.55;
+      this.shrug = seconds + SHRUG;
+    }
     this.ctx.combat.reactions.touched(this, kind);
     const s = this.statuses.get(kind), left = Math.max(seconds, s?.left ?? 0);
     this.statuses.set(kind, { left, total: Math.max(left, s?.total ?? 0), power: Math.max(power, s?.power ?? 0), tick: s?.tick ?? 0.5 });
@@ -134,6 +156,8 @@ export abstract class Enemy implements Actor {
       if (s.left <= 0) this.statuses.delete(k);
     }
     this.rime = Math.max(0, this.rime - dt);
+    this.grit = Math.max(0, this.grit - dt);
+    this.shrug = Math.max(0, this.shrug - dt);
     this.poiseRegen -= dt;
     if (this.poiseRegen <= 0) this.poiseLeft = Math.min(this.stats.poise, this.poiseLeft + this.stats.poise * dt * (this.isBoss ? 0.1 : 0.5));
     this.staggered = Math.max(0, this.staggered - dt);
@@ -171,7 +195,7 @@ export abstract class Enemy implements Actor {
   }
   /** Accelerates along the ground. Hops up single blocks and slides around walls. */
   walk(dx: number, dz: number, speed: number, dt: number) {
-    const slow = this.hasStatus('chill') ? 0.5 : this.hasStatus('gravity') ? 0.7 : 1, k = 1 - Math.exp(-9 * dt);
+    const slow = (this.hasStatus('chill') ? 0.5 : this.hasStatus('gravity') ? 0.7 : 1) * this.limp, k = 1 - Math.exp(-9 * dt);
     if (this.blocked > 0.25) { const s = this.id % 2 ? 1 : -1; [dx, dz] = [dx * 0.3 - dz * s, dz * 0.3 + dx * s]; }
     this.vel.x += (dx * speed * slow - this.vel.x) * k;
     this.vel.z += (dz * speed * slow - this.vel.z) * k;

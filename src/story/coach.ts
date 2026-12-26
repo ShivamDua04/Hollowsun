@@ -2,6 +2,7 @@ import { SOVEREIGNS, type Ctx, type Damage, type SovereignId } from '../core/con
 import { isProud } from '../rpg/moments';
 import { READY, TELLS, bestBlade, foundOn, howTo, usedFor } from '../rpg/guide';
 import type { UI } from '../ui/ui';
+import type { Combat } from '../combat/combat';
 import { foundCount } from '../combat/reactions/discovery';
 import { chance, pair } from '../combat/reactions/hints';
 
@@ -55,6 +56,7 @@ export class Coach {
     if (d.kind === 'dot' || d.kind === 'fall' || !d.source) return;
     if (ctx.combat.stamina <= 0 && ctx.combat.actor.hasStatus('stagger')) { this.tip('guardbreak', 3, [], 'Holding your guard costs stamina, the thin bar. Tap it for each blow instead', 5, true); return; }
     if (ctx.hero.current === 'guard') return;
+    if (ctx.combat.locked) { this.tip('locked', 2, ['Hold click'], 'A heavy cut cannot dodge or guard. Start it when they are open, or as they wind up', 5, true); return; }
     const parryable = d.parryable ?? (d.kind === undefined || d.kind === 'melee' || d.kind === 'projectile');
     this.wounds++;
     if (!parryable && ctx.hero.current !== 'dash') this.tip('unblockable', 2, ['Shift'], 'That one cannot be parried. Dodge when you see DODGE, or a mark on the ground');
@@ -88,6 +90,7 @@ export class Coach {
       else if (c.hp < c.maxHp * 0.45 && flasks > 0) this.tip('heal', 6, ['Z'], `Drink. ${flasks} left`, 4, true);
       else if (c.hp < c.maxHp * 0.3 && !flasks) this.tip('dry', 2, [], this.duel ? 'No flasks left. Finishing moves heal you, and every new form gives one flask back' : 'No flasks left. Finishing moves heal you, or run and rest at a lantern', 5);
       else if (this.unarmed > 1.5) this.tip('unarmed', 5, [String(Math.max(0, r.slots.findIndex((s) => s && r.items.get(s.id)?.kind === 'weapon')) + 1)], 'That is not a sword. Switch back to it');
+      else if (this.mashed()) return;
       else if (this.react()) return;
       else if (this.idleDread > 18) { this.idleDread = 0; this.tip('rite', 3, ['Q'], 'Your red bar has enough for a rite'); }
       else if (!c.lockOn && this.duel) this.tip('lock', 2, ['T'], 'Lock on, so you never lose sight of them');
@@ -103,6 +106,13 @@ export class Coach {
     if (two && this.tip('pair', 2, two.keys, two.text, 5.5)) return;
     if (r.charms.some((x) => !x) && r.slots.some((s) => s && r.items.get(s.id)?.kind === 'charm')) this.tip('charm', 3, ['Tab'], 'A charm in the bag does nothing. Double-click it to wear it');
     else if (r.garb === 'grave-coat' && r.garbs.size > 1) this.tip('garb', 2, ['Tab'], 'You have something better to wear than a burial coat. Pick it under Garb');
+  }
+  /** Clicking faster than the cuts only loses clicks. */
+  private mashed(): boolean {
+    const melee = (this.ctx.combat as Combat).melee;
+    if (melee.fumbles < 10) return false;
+    melee.fumbles = 0;
+    return this.tip('rhythm', 2, ['Click'], 'Clicks before a cut lands are lost and slow you down. Click as each one lands', 5);
   }
   /** Points at a reaction within reach. Once a few are known, finding the rest is the player's own business. */
   private react(): boolean {

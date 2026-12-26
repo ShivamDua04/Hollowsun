@@ -64,7 +64,12 @@ export class Defence {
     if (this.ctx.hero.current === 'guard') this.ctx.hero.stop('guard');
   }
 
-  dodge() { this.wanted = 0.25; this.tryDodge(); }
+  dodge() {
+    this.wanted = 0.25;
+    // A heavy cut has the body. The dodge waits, and says so.
+    if (this.combat.melee.locked) this.ctx.audio.sfx('denied', { volume: 0.35, pitch: 0.8 });
+    this.tryDodge();
+  }
 
   private tryDodge() {
     const { ctx, combat } = this, p = ctx.player;
