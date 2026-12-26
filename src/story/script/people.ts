@@ -84,7 +84,7 @@ export const TALKS: readonly Talk[] = [
 
   // --- After each shard -------------------------------------------------
   { id: 'maren-1', who: 'maren', if: (m) => before(m) && m.n >= 1, script: [
-    ['Maren', 'I saw it crack. I was hammering, and I had a shadow. I have not had a shadow since spring.'],
+    ['Maren', 'I saw it crack. I was hammering, and I had a shadow. I have not had a shadow in ninety-nine days.'],
     ['Maren', 'I made you a second grave, by the way. In case. You can stop looking at me like that, it is good practice.'],
   ] },
   { id: 'tomo-1', who: 'tomo', if: (m) => before(m) && m.n >= 1, script: [

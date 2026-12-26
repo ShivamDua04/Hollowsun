@@ -7,7 +7,7 @@ import type { QuestDef, QuestState, Tally } from './types';
 const DEFS: readonly QuestDef[] = [
   { id: 'wake', chapter: 'Prologue', title: 'Get up', detail: 'Walk to the lantern light', notes: ['You woke in a grave with your own name on it. There is a voice where your heart was. It says its name is Vey, and that it is on your side.'] },
   { id: 'lantern', chapter: 'The Last Lantern', title: 'The living', detail: 'Speak with Maren, the smith', notes: ['One light is left in the whole of the dark, and a few stubborn people underneath it.', 'Whoever buried you is here.'] },
-  { id: 'prepare', chapter: 'The Last Lantern', title: 'Not like that', detail: 'Get ready for the first Sovereign', notes: ['Maren took one look at your sword and laughed, which she says she has not done since spring.', 'The forge makes a weapon stronger. Skill points come with every level. Lanterns refill your flasks and mark where you wake up.', 'Iron and ash come from the dead. Better things come from chests, and from whatever guards the old places.', 'You can go to Kagerou whenever you like. He will not mind. She will.'] },
+  { id: 'prepare', chapter: 'The Last Lantern', title: 'Not like that', detail: 'Get ready for the first Sovereign', notes: ['Maren took one look at your sword and laughed, which she says she has not done since the sun went out.', 'The forge makes a weapon stronger. Skill points come with every level. Lanterns refill your flasks and mark where you wake up.', 'Iron and ash come from the dead. Better things come from chests, and from whatever guards the old places.', 'You can go to Kagerou whenever you like. He will not mind. She will.'] },
   ...COURT_IDS.flatMap((id): QuestDef[] => {
     const c = COURTS[id], chapter = SOVEREIGNS[id].name;
     return [

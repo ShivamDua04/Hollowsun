@@ -19,12 +19,15 @@ export const TURN: Script = [
 /** The hill. Played over darkness. */
 export const HILL: Script = [
   ['', 'Snow on the hill. A candle that burns downwards.'],
-  ['', 'On the road below, a small lamp is still lit. That is where they found her.'],
+  ['', 'In the yard below, a small lamp is still lit. They carried it in with her, in the night.'],
   ['Vey', 'What would you pay?'],
   ['You', 'All of it. Take tomorrow. Take every one there is. Just give her back.'],
   ['', 'And the sun went out, like an eye closing.'],
   ['Iori', 'Nobody stole it. You opened the sky, and you paid with it.'],
-  ['Vey', 'I took the first bite. But it was too much, even for me. So I passed the rest around. Five sad people, five shards. And then you and I spent such a lovely while collecting them.'],
+  ['Vey', 'I took the first bite. But it was too much, even for me. So I passed the rest around. Five sad people, five shards.'],
+  ['Vey', 'Three of them had said yes to me years ago. The swordsman, the bride, the king. It leaves a hole, and I know where I left every one.'],
+  ['Vey', 'The other two came after you. An abbot whose city was freezing in the dark. A conductor who had lost a girl from the second row. So those two are a little bit yours.'],
+  ['Vey', 'And then you and I spent such a lovely while collecting them.'],
   ['Vey', 'You counted the Sovereigns. Everybody counts five. Nobody ever counts the mouth that did the asking.'],
   { ask: ['Vey', 'You are angry. You are allowed to be. Say something.'], options: [
     { say: 'You used me.', flag: 'turn-used', then: [['Vey', 'Yes. And I liked it. I liked you. Both of those are true, and the second one was not in the plan.']] },
@@ -37,6 +40,7 @@ export const PARTING: Script = [
   ['Maren', 'You came back down with a hole in you. You said sorry, and then you fell over. I have waited a long time to ask what for.'],
   ['Maren', 'That lamp of hers was still burning when we carried her in. I hung it up over the yard. It has never gone out. You have been living under it.'],
   ['Vey', 'I am nearly full. One sixth to go, and I have been sitting in it this whole time. It is the part with you in.'],
+  ['Vey', 'I have left the fire on for you. You would fall over without it, and then who would I talk to?'],
   ['Vey', 'Keep the rites. I mean it. Nobody has ever fought me before, they only ever said yes. I should like to know what it feels like.'],
   ['Vey', 'Come to the Black Meridian. I will wear something nice.'],
   ['', 'Something steps out of your chest. It has your face, and it is smiling with it.'],

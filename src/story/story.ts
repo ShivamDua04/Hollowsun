@@ -433,7 +433,7 @@ export class Story implements StoryApi {
       case 'hunts':
         for (const s of COURT_IDS) this.open(`hunt:${s}`, true);
         this.log.track('hunt:kagerou');
-        ui.banner({ title: 'Five Sovereigns', subtitle: 'Any order you like. They are all sorry.', kind: 'chapter' });
+        ui.banner({ title: 'Five Sovereigns', subtitle: 'The swordsman first. After him, any order you like.', kind: 'chapter' });
         break;
       case 'trail': if (!this.slain.has(id as SovereignId)) { this.open(`trail:${id}`); if (!this.log.is('prepare', 'open')) this.log.track(`trail:${id}`); } break;
       case 'prepare': if (this.log.open('prepare')) { this.prep.begin(); this.log.track('prepare'); ui.toast('Maren gives you iron and ash.'); } break;

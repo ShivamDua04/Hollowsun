@@ -3,7 +3,7 @@ import type { Note } from '../types';
 /** Things people left behind. A note is chosen when it is read, so every page found is a new one. */
 export const NOTES: readonly Note[] = [
   { id: 'own-grave', title: 'Your headstone', text: 'Your name. Under it, one word, in a different hand:\nSORRY.\nThen a line scored through it, and:\nNo. You do not get to be sorry. Get up.', by: 'Maren, both times', fixed: true },
-  { id: 'lantern-tree', title: 'A plaque on the roots', text: 'This lamp was carried up from the bridge road on the last morning.\nIt was still lit. We did not know what else to do with it, so we built a village.', by: 'The Last Lantern', fixed: true },
+  { id: 'lantern-tree', title: 'A plaque on the roots', text: 'This lamp was carried in from the bridge road, the night before the dark.\nIt was still lit. When every other light went out, we moved what was left of the village in underneath it.', by: 'The Last Lantern', fixed: true },
   { id: 'the-ninety-nine', title: 'Ninety-nine sticks', text: 'Somebody has pushed a stick into the ground for every day without a sun. They are very straight.\nThe first forty have flowers on. After that, I suppose, there were no more flowers.', by: 'Brother Ash cannot see them. He counts by touch.', fixed: true },
   { id: 'regret-vey', title: 'A bill, on black paper', text: 'One sister: returned, as agreed.\nOne sun: received, with thanks.\nCompany, while it lasted: no charge.', by: 'V.', fixed: true },
   { id: 'baker', title: 'On a bakery door', text: 'Back in five minutes.\nIf it is still dark when you read this, I have gone to see why.', by: 'The baker' },
@@ -27,7 +27,7 @@ export const NOTES: readonly Note[] = [
   { id: 'nih-treaty', title: 'Treaty of peace', text: 'Both sides agree to stop fighting, since neither can remember who it was for.\nSigned:\nSigned:', by: 'Two armies', near: ['nihil', 'palms'] },
   { id: 'ash-order', title: 'Rule of the order', text: 'One. A fire is a guest.\nTwo. Feed it, thank it, and never ask it for advice.\nThe second rule has been underlined, later, by a shaking hand.', by: 'Brother Ash', near: ['ossuary'] },
   { id: 'fox', title: 'A receipt', text: 'Rope, 1. Rope, 1. Bell, 1. Boat, 1.\nCandle, black, 1.\nNo refunds. I did try to say.', by: 'T.' },
-  { id: 'maren-tally', title: 'A gravedigger\'s tally', text: 'Forty-one this spring.\nForty-two is small. Took me all day. The ground was not even hard.\nForty-three I put next to her.', by: 'M.', near: ['ossuary'] },
+  { id: 'maren-tally', title: 'A gravedigger\'s tally', text: 'Forty-one this winter.\nForty-two is small. Took me all day. I told everyone it was the frost.\nForty-three I put next to her.', by: 'M.', near: ['ossuary'] },
   { id: 'lamp', title: 'Lamplighter\'s round', text: 'Hill lamp: lit. Mill lamp: lit. Well lamp: lit.\nBridge lamp: out again. Will do it tomorrow.', by: 'In your own handwriting' },
   { id: 'coat', title: 'An order form', text: 'One winter coat. Girl\'s. Red lining.\nShe will say she does not need it. Please make it anyway.', by: 'In your own handwriting' },
   { id: 'song', title: 'A tune, with no words', text: 'Eleven notes, pencilled on the back of a hymn.\nThe last bar is empty. Underneath: ask them how it ends, they always hum it wrong.', by: 'Iori' },
