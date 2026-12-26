@@ -30,6 +30,8 @@ export class Fx implements FxApi {
   private trails: Trail[] = [];
   private shroud = new Veil();
   private warm = 3;
+  /** Share of particles made, set by the graphics preset. */
+  density = 1;
 
   constructor(private ctx: Ctx) {
     const c = this.clock;
@@ -45,6 +47,7 @@ export class Fx implements FxApi {
   }
 
   private addTrail() { const t = new Trail(); this.trails.push(t); this.group.add(t.mesh); return t; }
+  private many(count: number, most: number) { return Math.min(most, count > 0 ? Math.max(1, Math.round(count * this.density)) : 0); }
   private color(hex: number, boost = 1) { return _c.set(hex).multiplyScalar(boost); }
   /** Surface height below a point, for sparks to land on and shapes to stand on. */
   floor(at: V3, down = 9) { const y = surfaceY(this.ctx.world, at.x, at.y + 0.2, at.z, 5, down); return y === NO_GROUND ? at.y - 60 : y; }
@@ -73,7 +76,7 @@ export class Fx implements FxApi {
   }
 
   burst(at: V3, o: { color: number; count?: number; speed?: number; size?: number; seconds?: number; gravity?: number; dir?: V3; spread?: number; kind?: keyof typeof S.SPARK; drag?: number; radius?: number; boost?: number; opacity?: number }): void {
-    const n = Math.min(400, o.count ?? 24), speed = o.speed ?? 8, c = this.color(o.color, o.boost ?? 2.2), kind = S.SPARK[o.kind ?? 'streak'], b = this.batches.sparks, d = b.data, floor = this.floor(at);
+    const n = this.many(o.count ?? 24, 400), speed = o.speed ?? 8, c = this.color(o.color, o.boost ?? 2.2), kind = S.SPARK[o.kind ?? 'streak'], b = this.batches.sparks, d = b.data, floor = this.floor(at);
     const cos = Math.cos(o.dir ? o.spread ?? 0.6 : Math.PI);
     if (o.dir) { _d.copy(o.dir).normalize(); _x.crossVectors(_d, Math.abs(_d.y) > 0.9 ? _y.set(1, 0, 0) : UPWARDS).normalize(); _y.crossVectors(_x, _d); }
     else { _d.set(0, 1, 0); _x.set(1, 0, 0); _y.set(0, 0, 1); }
@@ -132,7 +135,7 @@ export class Fx implements FxApi {
   }
 
   smoke(at: V3, o: { color: number; count?: number; size?: number; seconds?: number; rise?: number; spread?: number; opacity?: number; vel?: V3 }): void {
-    const n = Math.min(60, o.count ?? 6), size = o.size ?? 0.8, c = this.color(o.color);
+    const n = this.many(o.count ?? 6, 60), size = o.size ?? 0.8, c = this.color(o.color);
     c.r = c.r * 0.7 + 0.01; c.g = c.g * 0.7 + 0.01; c.b = c.b * 0.7 + 0.012;
     for (let i = 0; i < n; i++) {
       const a = Math.random() * 6.2832, r = (o.spread ?? size * 1.6) * Math.sqrt(Math.random()), b = this.batches.puffs, k = b.alloc((o.seconds ?? 1.4) * rand(0.6, 1.1), 0), d = b.data;
@@ -200,7 +203,7 @@ export class Fx implements FxApi {
   /** Energy streaming in to a point, for charging. */
   gather(at: V3, o: { color: number; radius: number; count: number; seconds?: number; size?: number; swirl?: number; kind?: 'mote' | 'streak' | 'flake'; boost?: number; opacity?: number; flat?: number }): void {
     const b = this.batches.sparks, d = b.data, c = this.color(o.color, o.boost ?? 2);
-    for (let i = 0; i < o.count; i++) {
+    for (let i = 0, n = this.many(o.count, 400); i < n; i++) {
       _e.set(rand(-1, 1), rand(-1, 1) * (o.flat ?? 1), rand(-1, 1)).normalize().multiplyScalar(o.radius * rand(0.6, 1.1));
       const k = b.alloc((o.seconds ?? 0.5) * rand(0.6, 1.1));
       d[k] = at.x + _e.x; d[k + 1] = at.y + _e.y; d[k + 2] = at.z + _e.z; d[k + 4] = at.x; d[k + 5] = at.y; d[k + 6] = at.z;
@@ -215,7 +218,7 @@ export class Fx implements FxApi {
     const def = BLOCKS[o.block], b = this.batches.rocks, d = b.data, floor = this.floor(at);
     if (!def || def.shape === 'air' || def.shape === 'liquid') return;
     const c = this.color(o.color ?? 0xffffff, 1.6), layer = def.faces[3];
-    for (let i = 0; i < Math.min(80, o.count); i++) {
+    for (let i = 0, n = this.many(o.count, 80); i < n; i++) {
       const k = b.alloc((o.seconds ?? 1.6) * rand(0.6, 1.1)), sp = (o.speed ?? 7) * rand(0.4, 1.1), r = o.spread ?? 0.6;
       _e.set(rand(-1, 1), rand(0.2, 1.4), rand(-1, 1)).normalize();
       if (o.dir) _e.lerp(o.dir, 0.6).normalize();

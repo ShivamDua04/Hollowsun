@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 import type { Actor, Ctx } from '../core/contract';
 import { encode, fileName, REPORT_FORMAT, type World } from './backup';
+import { binds } from '../controls/keys';
 import type { Journal } from './journal';
 
 /** What the report needs from the game, which main.ts provides. */
@@ -46,7 +47,7 @@ export class Reporter {
   get open() { return !this.box.hidden; }
 
   private key(e: KeyboardEvent) {
-    if (!this.open) { if (e.type === 'keydown' && e.code === 'F8' && !e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); this.begin(); } return; }
+    if (!this.open) { if (e.type === 'keydown' && binds.action(e.code) === 'report' && !e.repeat && !binds.waiting) { e.preventDefault(); e.stopImmediatePropagation(); this.begin(); } return; }
     e.stopImmediatePropagation();
     if (e.type !== 'keydown') return;
     // Whatever took the focus away, the next key still lands in the box.
@@ -54,7 +55,7 @@ export class Reporter {
     if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); this.finish(this.field.value.trim()); }
     else if (e.code === 'Escape') { e.preventDefault(); this.finish(''); }
     // Tab would carry the focus out of the box and the rest of the note with it.
-    else if (e.code === 'F8' || e.code === 'Tab') e.preventDefault();
+    else if (binds.action(e.code) === 'report' || e.code === 'Tab') e.preventDefault();
   }
 
   /** Takes everything down at the moment of the press, then asks for a line. */

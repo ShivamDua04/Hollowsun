@@ -2,6 +2,9 @@ import type { Bakery } from '../bakery';
 import { level, slice } from '../dsp';
 import { FIRST, RECIPES, type SoundId } from './index';
 
+/** Seconds of sound one job renders at most. */
+const CHUNK = 4.5;
+
 /** Rendered sound effects, matched in loudness. */
 export class SfxBank {
   private takes = new Map<SoundId, AudioBuffer[]>();
@@ -9,8 +12,11 @@ export class SfxBank {
   private last = new Map<SoundId, number>();
 
   constructor(private bakery: Bakery) {
-    for (const id of new Set([...FIRST, ...(Object.keys(RECIPES) as SoundId[])])) this.order(id);
+    for (const id of Object.keys(RECIPES) as SoundId[]) this.order(id);
+    bakery.pin(FIRST.map((id) => `sfx-${id}`));
   }
+
+  ready(ids: readonly SoundId[]) { return ids.every((id) => this.takes.has(id)); }
 
   /** A random take, never the same twice running. If it is not rendered yet, `later` runs when it is. */
   take(id: SoundId, later: () => void): AudioBuffer | null {
@@ -22,16 +28,21 @@ export class SfxBank {
     return all[i];
   }
 
+  /** Long sounds with many takes are split into a few jobs, so they render side by side and the first is heard sooner. */
   private order(id: SoundId) {
-    const r = RECIPES[id], step = r.seconds + 0.05;
-    this.bakery.add({
-      id: `sfx-${id}`, seconds: step * r.takes, channels: r.stereo ? 2 : 1,
-      build: (l) => { for (let i = 0; i < r.takes; i++) { l.origin = i * step; r.make(l, i); } },
-      done: (b) => {
-        this.takes.set(id, Array.from({ length: r.takes }, (_, i) => level(slice(b, i * step, r.seconds), r.level)));
-        this.waiting.get(id)?.();
-        this.waiting.delete(id);
-      },
-    });
+    const r = RECIPES[id], step = r.seconds + 0.05, per = Math.max(1, Math.floor(CHUNK / step)), all: AudioBuffer[] = [];
+    for (let from = 0; from < r.takes; from += per) {
+      const n = Math.min(per, r.takes - from);
+      this.bakery.add({
+        id: `sfx-${id}`, seconds: step * n, channels: r.stereo ? 2 : 1,
+        build: (l) => { for (let i = 0; i < n; i++) { l.origin = i * step; r.make(l, from + i); } },
+        done: (b) => {
+          for (let i = 0; i < n; i++) all.push(level(slice(b, i * step, r.seconds), r.level));
+          this.takes.set(id, all);
+          this.waiting.get(id)?.();
+          this.waiting.delete(id);
+        },
+      });
+    }
   }
 }

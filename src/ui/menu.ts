@@ -8,6 +8,9 @@ import { SUN } from './icons';
 import { paintEclipse, paintTitle } from './logo';
 import { fillNight } from './night';
 import { TRIAL } from '../modes/trial';
+import { ControlsPage } from '../controls/page';
+import { binds } from '../controls/keys';
+import { PRESETS, QUALITIES, choose } from '../controls/quality';
 
 type Page = 'main' | 'settings' | 'controls' | 'new' | 'again' | 'restore' | 'night';
 const HEAD: Record<Page, string> = { main: 'Paused', settings: 'Settings', controls: 'Controls', new: 'Dig a new grave', again: 'Walk it again', restore: 'Load a save', night: 'The Long Night' };
@@ -18,16 +21,9 @@ const SLIDERS: [label: string, key: 'distance' | 'fov' | 'sensitivity' | 'volume
   ['Effects', 'effects', 0, 100, (v) => (v ? `${v}%` : 'Off')], ['Ambience', 'ambience', 0, 100, (v) => (v ? `${v}%` : 'Off')],
 ];
 /** The first is the one a new player is most likely to look for. */
-const SWITCHES: [label: string, key: 'fancy' | 'autoJump' | 'bobbing' | 'hints', hint: string][] = [
-  ['Fight hints', 'hints', 'Shows when to parry or dodge, and gives tips'], ['High quality', 'fancy', 'Sharper shadows and full effects'], ['Step up blocks', 'autoJump', 'Climbs single blocks for you'], ['View sway', 'bobbing', 'The camera moves as you walk'],
+const SWITCHES: [label: string, key: 'showFps' | 'autoJump' | 'bobbing' | 'hints', hint: string][] = [
+  ['Fight hints', 'hints', 'Shows when to parry or dodge, and gives tips'], ['Frame rate', 'showFps', 'Shows frames a second in a corner'], ['Step up blocks', 'autoJump', 'Climbs single blocks for you'], ['View sway', 'bobbing', 'The camera moves as you walk'],
 ];
-const CONTROLS: [group: string, rows: [keys: string, what: string][]][] = [
-  ['Fight', [['Click', 'Cut'], ['Hold click', 'Heavy cut, or a plunge from the air'], ['S + click', 'Launch them. Click again to follow'], ['Right click', 'Guard. Just before a hit, parry'], ['Guard + click, or H', 'Weapon art, once learned'], ['Tap Shift', 'Dodge'], ['Click or E', 'Execute a broken enemy'], ['T or middle click', 'Lock on'], ['Z', 'Drink a flask and heal, even mid-fight']]],
-  ['Rites', [['Q R F G', 'Cast a rite'], ['Hold', 'Charge it, if it can be charged'], ['X', 'Open your Domain'], ['K', 'Choose rites'], ['L', 'Spend skill points']]],
-  ['Move', [['W A S D', 'Walk'], ['Hold Shift', 'Sprint'], ['Space', 'Jump, and again in the air'], ['C', 'Sneak, or slide while sprinting'], ['V', 'First or third person'], ['E', 'Talk, open, read, rest']]],
-  ['Carry', [['1 to 9', 'Choose what you hold'], ['Tab', 'Bag and crafting'], ['J', 'Journal'], ['M', 'Map'], ['Esc', 'Pause'], ['F8', 'Report a problem (fn F8 on a Mac)'], ['Block or pick in hand', 'Click mines, right click builds']]],
-];
-
 const TAGLINES = ['The sun was eaten. Eat it back.', 'Ninety-nine days dark. One of them was your fault.', 'You have been dead for a while. It suits you.'];
 
 /** Title, pause, settings, controls and new world. */
@@ -39,6 +35,7 @@ export class Menu {
   /** The boss rush, offered once an ending has been reached. */
   private night = button(el('span', {}, 'The Long Night'), '', () => this.go('night'));
   private nightPage = el('div', { class: 'page', data: { name: 'night' } });
+  private controls!: ControlsPage;
 
   constructor(private ctx: Ctx, private hooks: UiHooks) {
     $('logo').append(paintEclipse(), paintTitle());
@@ -68,6 +65,7 @@ export class Menu {
   }
 
   private go(page: Page) {
+    this.controls.cancel();
     if (page === 'night') fillNight(this.nightPage, this.ctx, this.hooks, this.backButton('Not tonight'));
     this.root.dataset.page = page;
     $('heading').replaceChildren(brushWord(HEAD[page], 64));
@@ -93,7 +91,7 @@ export class Menu {
     if (this.screen !== 'pause' || !story || this.ctx.mode === 'builder') { box.replaceChildren(); return; }
     const q = story.trackedQuest, n = [...story.slain].filter((s) => s !== 'vey').length;
     box.replaceChildren(el('div', 'suns', ...Array.from({ length: 5 }, (_, i) => el('span', { class: i < n ? 'on' : '', html: SUN }))), el('small', {}, `${n} of 5 shards returned`),
-      ...(q ? [el('h3', {}, q.title), el('p', {}, q.detail)] : []), el('small', {}, `Level ${this.ctx.rpg.level}   ${story.deaths === 0 ? 'Not dead since the first time' : story.deaths === 1 ? 'Died once more' : `Died ${story.deaths} more times`}`),
+      ...(q ? [el('h3', {}, q.title), el('p', {}, binds.say(q.detail))] : []), el('small', {}, `Level ${this.ctx.rpg.level}   ${story.deaths === 0 ? 'Not dead since the first time' : story.deaths === 1 ? 'Died once more' : `Died ${story.deaths} more times`}`),
       el('small', {}, this.ctx.stakes.label), ...(this.ctx.stakes.difficulty === 'hard' ? [this.easeButton()] : []));
   }
 
@@ -108,11 +106,22 @@ export class Menu {
   }
 
   private buildSettings() {
-    const s: Settings = this.ctx.settings, box = $('options');
+    const s: Settings = this.ctx.settings, box = $('options'), sliders = new Map<string, () => void>();
+    // Graphics first: on a slow machine it is the one that matters.
+    const presets = QUALITIES.map((q) => el('button', { class: 'preset', data: { quality: q }, attr: { type: 'button', 'aria-pressed': String(s.quality === q), title: PRESETS[q].blurb } }, PRESETS[q].name));
+    const blurb = el('small', {}, PRESETS[s.quality ?? 'medium'].blurb);
+    for (const b of presets) b.onclick = () => {
+      choose(s, b.dataset.quality as Settings['quality'] & string);
+      for (const o of presets) o.setAttribute('aria-pressed', String(o === b));
+      blurb.textContent = PRESETS[s.quality!].blurb; sliders.get('distance')?.();
+      this.hooks.settingsChanged();
+    };
+    box.append(el('div', 'row quality', el('span', {}, 'Graphics'), el('div', 'presets', ...presets), blurb));
     for (const [label, key, min, max, show] of SLIDERS) {
       const out = el('output', {}, show(s[key])), input = el('input', { attr: { type: 'range', min: String(min), max: String(max), value: String(s[key]) } });
       const paint = () => input.style.setProperty('--at', `${((+input.value - min) / (max - min)) * 100}%`);
       paint();
+      sliders.set(key, () => { input.value = String(s[key]); out.textContent = show(s[key]); paint(); });
       input.oninput = () => { s[key] = +input.value; out.textContent = show(s[key]); paint(); this.hooks.settingsChanged(); };
       box.append(el('label', 'row', el('span', {}, label), input, out));
     }
@@ -127,8 +136,7 @@ export class Menu {
   private backButton(label: string) { return button(el('span', {}, label), 'act', () => this.go('main')); }
 
   private buildControls() {
-    const page = this.root.querySelector<HTMLElement>('[data-name=controls]')!;
-    page.append(el('div', 'keys', ...CONTROLS.map(([group, rows]) => el('section', {}, el('h3', {}, group), el('dl', {}, ...rows.map(([k, what]) => el('div', {}, el('dt', {}, k), el('dd', {}, what))))))), this.backButton('Back'));
+    this.controls = new ControlsPage(this.root.querySelector<HTMLElement>('[data-name=controls]')!, this.ctx.settings, () => this.hooks.settingsChanged(), this.backButton('Back'));
   }
 
   private buildNew() {

@@ -66,6 +66,12 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) for how to set up, branch and send chang
 | 1-9 | Hotbar. Hold a block or the pick to build and dig |
 | F8 | Report a problem (on a Mac laptop, fn + F8) |
 
+These are the defaults. **Every key can be changed** in Esc > Controls: click a key, press the new one (Esc cancels, Backspace clears a second key). A key that another action used is swapped over, and the page says so; Reset to defaults puts everything back. Invert look and aim help are on the same page. Every hint and lesson in the game names your keys, not these.
+
+**Controller:** plug in any standard gamepad and press a button; hints switch to its buttons. Left stick moves, right stick looks. RT cut (hold for heavy), LT guard, LT + RT weapon art. A jump, B dodge (hold to sprint), X talk and use, Y the chain. LB and RB the first two powers, LT + LB and LT + RB the other two, d-pad down the Domain, d-pad up a flask, d-pad left and right the hotbar. L3 sneak, R3 lock on, View the bag, Menu pauses. In menus the d-pad or stick moves, A presses, B backs out. The Controller tab of Esc > Controls remaps it (hold LT first for a pair). Tested with a simulated pad only so far: tell us if yours misbehaves.
+
+**Graphics:** Esc > Settings > Graphics has Low, Medium and High. The first run picks one from your graphics chip and a few seconds of play, and says so if it steps down. Low turns off shadows and smoothing, renders smaller and draws fewer particles and less distance, for older laptops. Frame rate can be shown there too.
+
 New to the game? Press J and open **How to survive**: fighting, healing, what to gather, and how each Sovereign is beaten.
 
 ## Where things are
@@ -75,7 +81,8 @@ New to the game? Press J and open **How to survive**: fighting, healing, what to
 | `docs/COMPENDIUM.md` | Everything in the game: every item, recipe, weapon, charm, enchantment, garb, skill, power, reaction, enemy and resident, and how each is got and used |
 | `docs/BIBLE.md` | Story, art direction and shared names |
 | `src/core/contract.ts` | How all the systems talk to each other |
-| `src/main.ts`, `src/world.ts` | Game loop, controls, chunk streaming |
+| `src/main.ts`, `src/world.ts` | Game loop, chunk streaming |
+| `src/controls` | Actions and their keys, the rebinding page, gamepad, graphics presets |
 | `src/worldgen.ts`, `src/structures` | Terrain, village, arenas, dungeons |
 | `src/look`, `sky.ts`, `post.ts` | Sky, textures, ink lines, glow |
 | `src/hero`, `src/models` | Characters, weapons, animation |
@@ -86,4 +93,4 @@ New to the game? Press J and open **How to survive**: fighting, healing, what to
 | `src/audio` | Music and sound effects |
 | `src/rpg/guide.ts` | What items are for, boss tells and suggested strength |
 | `src/report` | F8 bug reports, the event journal behind them, and save files |
-| `tools` | Automatic playtests: `smoke.mjs` for the basics, `lessons.mjs` for the opening, `chain.mjs` for the grave chain, `report.mjs` for bug reports and save files; `replay.mjs` opens a bug report |
+| `tools` | Automatic playtests: `smoke.mjs` for the basics, `lessons.mjs` for the opening, `chain.mjs` for the grave chain, `report.mjs` for bug reports and save files, `controls.mjs` for key rebinding, the gamepad, graphics presets and sound loading; `replay.mjs` opens a bug report |

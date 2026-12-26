@@ -1,15 +1,17 @@
-/** Keyboard, mouse and pointer-lock state. */
+import { binds } from './controls/keys';
+
+/**
+ * Keyboard, mouse and pointer-lock state. Keys and mouse buttons are reported alike as codes ("KeyW", "Mouse0"),
+ * so either can be bound to any action.
+ */
 export class Input {
-  private keys = new Set<string>();
-  left = false;
-  right = false;
+  private held = new Set<string>();
   dx = 0;
   dy = 0;
   locked = false;
-  onKey: (code: string, e: KeyboardEvent) => void = () => {};
-  onButton: (button: number) => void = () => {};
-  onButtonUp: (button: number) => void = () => {};
-  onKeyUp: (code: string) => void = () => {};
+  /** A key or mouse button went down. Not called for key repeats. */
+  onPress: (code: string, e: KeyboardEvent | MouseEvent) => void = () => {};
+  onRelease: (code: string) => void = () => {};
   onWheel: (dir: number) => void = () => {};
   onLockChange: (locked: boolean) => void = () => {};
   onLockFailed: () => void = () => {};
@@ -19,38 +21,39 @@ export class Input {
     addEventListener('keydown', (e) => {
       if (e.metaKey || (e.target as HTMLElement).tagName === 'INPUT') return;
       if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Quote', 'Slash'].includes(e.code)) e.preventDefault();
-      if (!e.repeat) this.onKey(e.code, e);
-      this.keys.add(e.code);
+      binds.setDevice('keys');
+      if (!e.repeat) this.onPress(e.code, e);
+      this.held.add(e.code);
     });
     addEventListener('keyup', (e) => {
-      this.keys.delete(e.code);
-      this.onKeyUp(e.code);
+      this.held.delete(e.code);
+      this.onRelease(e.code);
       // macOS never reports key-up for keys released while Cmd is held.
-      if (e.key === 'Meta') this.keys.clear();
+      if (e.key === 'Meta') this.held.clear();
     });
     addEventListener('blur', () => this.reset());
     addEventListener('mousemove', (e) => {
       if (!this.locked) return;
       // Browsers occasionally report one huge jump right after locking.
       if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return;
+      if (e.movementX || e.movementY) binds.setDevice('keys');
       this.dx += e.movementX;
       this.dy += e.movementY;
     });
     el.addEventListener('mousedown', (e) => {
       if (!this.locked) return;
-      // Ctrl+click is a right click on a Mac.
-      const button = e.button === 0 && e.ctrlKey ? 2 : e.button;
-      if (button > 2) e.preventDefault();
-      if (button === 0) this.left = true;
-      if (button === 2) this.right = true;
-      this.onButton(button);
+      if (e.button > 2) e.preventDefault();
+      binds.setDevice('keys');
+      const code = mouseCode(e);
+      this.held.add(code);
+      this.onPress(code, e);
     });
     addEventListener('mouseup', (e) => {
-      // The side buttons throw the chain, so they must not also go back a page.
+      // The side buttons may throw the chain, so they must not also go back a page.
       if (e.button > 2 && this.locked) e.preventDefault();
-      this.onButtonUp(e.button === 0 && e.ctrlKey ? 2 : e.button);
-      if (e.button === 0) { this.left = false; if (e.ctrlKey) this.right = false; }
-      if (e.button === 2) this.right = false;
+      const code = mouseCode(e);
+      // Ctrl may be let go before the button, so a right click from Ctrl+click ends either way.
+      for (const c of e.button === 0 ? ['Mouse0', 'Mouse2'] : [code]) if (this.held.delete(c)) this.onRelease(c);
     });
     addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('wheel', (e) => {
@@ -68,7 +71,8 @@ export class Input {
     document.addEventListener('pointerlockerror', () => this.onLockFailed());
   }
 
-  down(...codes: string[]) { return codes.some((c) => this.keys.has(c)); }
+  /** Whether this key or mouse button is held. */
+  down(code: string) { return this.held.has(code); }
 
   takeMouse(): [number, number] {
     const m: [number, number] = [this.dx, this.dy];
@@ -77,8 +81,7 @@ export class Input {
   }
 
   reset() {
-    this.keys.clear();
-    this.left = this.right = false;
+    this.held.clear();
     this.dx = this.dy = 0;
   }
 
@@ -92,3 +95,6 @@ export class Input {
 
   unlock() { if (document.pointerLockElement) document.exitPointerLock(); }
 }
+
+/** Ctrl+click is a right click on a Mac. */
+export const mouseCode = (e: MouseEvent) => `Mouse${e.button === 0 && e.ctrlKey ? 2 : e.button}`;

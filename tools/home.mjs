@@ -51,7 +51,7 @@ try {
 
   const placed = await g.js(async (at) => {
     const c = game.ctx, out = {};
-    for (const [id, cell] of [['hearth', at.hearth], ['strongbox', at.box], ['trophy-stand', at.stand]]) { hold(id); await face(...cell); game.input.onButton(2); out[id] = c.world.get(...cell); }
+    for (const [id, cell] of [['hearth', at.hearth], ['strongbox', at.box], ['trophy-stand', at.stand]]) { hold(id); await face(...cell); game.key('Mouse2', true); out[id] = c.world.get(...cell); }
     await step(0.6); const h = c.rpg.homestead.hearth;
     out.left = ['hearth', 'strongbox', 'trophy-stand'].map((id) => c.rpg.count(id)); out.home = !!h && [h.x, h.y, h.z]; out.lamp = c.world.lightAt(at.hearth[0], at.hearth[1] + 1, at.hearth[2])[1];
     return out;
@@ -119,7 +119,7 @@ try {
   check('single stacks move and lose nothing', single.there && single.back && single.flask === false && single.blade.level === 1 && single.blade.enchants?.length === 1, single);
   const digging = await g.js(async ([x, y, z]) => {
     const c = game.ctx, h = c.rpg.homestead; c.ui.closePanel(); hold('gravepick'); const iron = owned('hollow-iron');
-    const dig = async (s) => { await face(x, y, z); c.player.pitch = -0.55; await step(0.1); const aim = game.hit?.id; game.input.left = true; for (let i = 0; i < s * 10 && c.world.get(x, y, z); i++) await step(0.1); game.input.left = false; return aim; };
+    const dig = async (s) => { await face(x, y, z); c.player.pitch = -0.55; await step(0.1); const aim = game.hit?.id; game.input.held.add('Mouse0'); for (let i = 0; i < s * 10 && c.world.get(x, y, z); i++) await step(0.1); game.input.held.delete('Mouse0'); return aim; };
     const aim = await dig(3), stood = c.world.get(x, y, z) === 90 && owned('hollow-iron') === iron;
     c.player.pos.set(x + 0.5, y, z + 1.8); await step(0.2); use(`strongbox:${x},${y},${z}`); press('Take all'); const empty = h.box.slots.every((s) => !s) && c.rpg.count('hollow-iron') === iron; c.ui.closePanel();
     const n = c.rpg.count('strongbox'); hold('gravepick'); await dig(3); await step(1.5);
@@ -128,7 +128,7 @@ try {
   check('a full strongbox cannot be broken', digging.aim === 90 && digging.stood, digging);
   check('take all empties it, and then it can be moved', digging.empty && digging.gone === 0 && digging.back === 1 && !digging.key, digging);
   const refill = await g.js(async ([x, y, z]) => {
-    const c = game.ctx, h = c.rpg.homestead; hold('strongbox'); await face(x, y, z); game.input.onButton(2); await step(0.5); c.player.pos.set(x + 0.5, y, z + 1.8); use(`strongbox:${x},${y},${z}`); h.stashMaterials();
+    const c = game.ctx, h = c.rpg.homestead; hold('strongbox'); await face(x, y, z); game.key('Mouse2', true); await step(0.5); c.player.pos.set(x + 0.5, y, z + 1.8); use(`strongbox:${x},${y},${z}`); h.stashMaterials();
     c.ui.closePanel(); const iron = h.stored('hollow-iron'); c.crater(c.player.pos.clone().set(x + 0.5, y + 0.5, z + 0.5), 3); const stood = c.world.get(x, y, z) === 90;
     const floor = []; for (let i = -4; i <= 4; i++) for (let k = -4; k <= 4; k++) for (let j = -4; j < 0; j++) floor.push([x + i, y + j, z + k, 77]); c.world.setMany(floor); return { iron, stood };
   }, at.box);
@@ -171,7 +171,7 @@ try {
 
   // --- A second hearth, then saving ---
   const second = await g.js(async ([a, b]) => {
-    const c = game.ctx, h = c.rpg.homestead; c.ui.closePanel(); await step(0.5); hold('hearth'); await face(...b); game.input.onButton(2); await step(0.6);
+    const c = game.ctx, h = c.rpg.homestead; c.ui.closePanel(); await step(0.5); hold('hearth'); await face(...b); game.key('Mouse2', true); await step(0.6);
     return { home: [h.hearth.x, h.hearth.y, h.hearth.z], old: c.world.get(...a), fresh: c.world.get(...b), prompt: c.interactables.get(`hearth:${a}`).prompt, wake: Math.hypot(game.spawnPoint.x - b[0], game.spawnPoint.z - b[2]) };
   }, [at.hearth, at.second]);
   check('a second hearth moves home, and the first goes cold', String(second.home) === String(at.second) && second.old === 89 && second.fresh === 88 && /instead/.test(second.prompt) && second.wake < 5, second);
@@ -183,7 +183,7 @@ try {
   const now = await g.js(snap);
   check('everything is there after a reload', before === now && after.models === 4 && String(after.blocks) === '89,88,90' && after.linked > 0, { after, before: before.slice(0, 300), now: now.slice(0, 300) });
   const out = await g.js(async ([x, y, z]) => {
-    const c = game.ctx, h = c.rpg.homestead; const was = h.back.toArray(); hold('gravepick'); await face(x, y, z); c.player.pitch = -0.55; await step(0.1); game.input.left = true; for (let i = 0; i < 30 && c.world.get(x, y, z); i++) await step(0.1); game.input.left = false; await step(1);
+    const c = game.ctx, h = c.rpg.homestead; const was = h.back.toArray(); hold('gravepick'); await face(x, y, z); c.player.pitch = -0.55; await step(0.1); game.input.held.add('Mouse0'); for (let i = 0; i < 30 && c.world.get(x, y, z); i++) await step(0.1); game.input.held.delete('Mouse0'); await step(1);
     const moved = game.spawnPoint.toArray(), old = structuredClone(c.rpg.serialize()); delete old.homestead; c.rpg.restore(old); await step(0.6);
     return { hearth: h.hearth, was: String(was) === String(moved), pieces: h.pieces.length, level: c.rpg.level };
   }, at.second);

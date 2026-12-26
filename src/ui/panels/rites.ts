@@ -1,13 +1,13 @@
 import { ELEMENTS, SOVEREIGNS, type Ctx, type Element, type RiteDef, type RiteSlot } from '../../core/contract';
 import { button, el } from '../dom';
 import { SLOT_KEYS } from '../hud';
+import { binds, kbd } from '../../controls/keys';
 import { elementColor, elementIcon, riteIcon } from '../icons';
 
 const SCHOOL: Record<Element, [name: string, line: string]> = {
   steel: ['Steel', 'What you were buried with.'], cleave: ['Cleave', 'Everything is already in two pieces. You only show it where.'], storm: ['Storm', 'The sky keeps its promises, eventually, all at once.'],
   ember: ['Ember', 'Warmth, taken too far.'], frost: ['Frost', 'A silence you can hold in your hand.'], void: ['Void', 'What was there before anything had a name.'], blood: ['Blood', 'Vey\'s own. Do not ask who taught Vey.'],
 };
-const KEY_SLOT: Record<string, RiteSlot> = { KeyQ: 0, KeyR: 1, KeyF: 2, KeyG: 3, KeyX: 'domain' };
 
 export class RitesPanel {
   readonly root = el('div', 'rites-panel');
@@ -17,7 +17,7 @@ export class RitesPanel {
     const first = ctx.rites.defs.find((d) => ctx.rites.equipped.includes(d.id));
     this.school = first?.school ?? ctx.rites.defs[0]?.school ?? 'cleave';
     this.pick = first ?? null;
-    this.root.addEventListener('keydown', (e) => { if (e.code in KEY_SLOT && this.pick) { this.bind(KEY_SLOT[e.code]); e.stopPropagation(); } });
+    this.root.addEventListener('keydown', (e) => { const a = binds.action(e.code), slot = SLOT_KEYS.find(([, k]) => k === a)?.[0]; if (slot !== undefined && this.pick) { this.bind(slot); e.stopPropagation(); } });
     this.paint();
   }
 
@@ -47,17 +47,17 @@ export class RitesPanel {
     const slotOf = (r: RiteDef) => SLOT_KEYS.find(([s]) => (s === 'domain' ? rites.domainRite : rites.equipped[s]) === r.id)?.[1];
     const list = el('div', 'rite-list', ...defs.map((r) => {
       const known = rites.known.has(r.id), at = slotOf(r);
-      const b = button([el('i', { class: 'gem', html: riteIcon(r, rites.defs) }), el('div', {}, el('h4', {}, r.name), el('small', {}, known ? (r.domain ? 'Domain' : r.input === 'hold' ? 'Hold to charge' : 'Instant') : hint(r))), at ? el('kbd', {}, at) : null], `${known ? '' : 'locked '}${r === d ? 'on' : ''}`, () => { this.pick = r; this.paint(true); }, { 'data-id': r.id });
+      const b = button([el('i', { class: 'gem', html: riteIcon(r, rites.defs) }), el('div', {}, el('h4', {}, r.name), el('small', {}, known ? (r.domain ? 'Domain' : r.input === 'hold' ? 'Hold to charge' : 'Instant') : hint(r))), at ? kbd(at) : null], `${known ? '' : 'locked '}${r === d ? 'on' : ''}`, () => { this.pick = r; this.paint(true); }, { 'data-id': r.id });
       b.addEventListener('focus', () => { if (this.pick !== r) { this.pick = r; this.paint(true); } });
       return b;
     }));
     const known = !!d && rites.known.has(d.id);
     const detail = el('div', 'rite-detail', ...(d ? [el('div', { class: `big${known ? '' : ' locked'}`, html: riteIcon(d, rites.defs) }), el('h3', {}, d.name), el('p', {}, d.description),
       el('dl', {}, el('div', {}, el('dt', {}, 'Dread'), el('dd', {}, String(d.cost))), el('div', {}, el('dt', {}, 'Rest'), el('dd', {}, `${d.cooldown} s`)), el('div', {}, el('dt', {}, 'Cast'), el('dd', {}, d.input === 'hold' ? 'Hold' : 'Tap'))),
-      el('p', 'hint', known ? (d.domain ? 'Press X to make this your Domain.' : 'Press Q, R, F or G to give it a key.') : `${hint(d)}.`)] : [el('p', 'empty', 'Nothing here.')]));
+      el('p', 'hint', known ? (d.domain ? `Press ${binds.label('domain')} to make this your Domain.` : `Press ${binds.label('rite1')}, ${binds.label('rite2')}, ${binds.label('rite3')} or ${binds.label('rite4')} to give it a key.`) : `${hint(d)}.`)] : [el('p', 'empty', 'Nothing here.')]));
     const slots = el('div', 'rite-slots', ...SLOT_KEYS.map(([slot, key]) => {
       const id = slot === 'domain' ? rites.domainRite : rites.equipped[slot], r = rites.defs.find((x) => x.id === id);
-      const b = button([el('i', { class: 'gem', html: r ? riteIcon(r, rites.defs) : '' }), el('kbd', {}, key), el('span', {}, r?.name ?? 'Empty')], slot === 'domain' ? 'domain' : '', () => this.bind(slot));
+      const b = button([el('i', { class: 'gem', html: r ? riteIcon(r, rites.defs) : '' }), kbd(key), el('span', {}, r?.name ?? 'Empty')], slot === 'domain' ? 'domain' : '', () => this.bind(slot));
       b.style.setProperty('--accent', r ? elementColor(r.school) : '#4a424c');
       return b;
     }));

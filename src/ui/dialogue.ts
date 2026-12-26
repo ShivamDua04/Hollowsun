@@ -3,6 +3,7 @@ import type { Ctx, Line } from '../core/contract';
 import { raycast } from '../raycast';
 import { brushWord } from './brush';
 import { $, el } from './dom';
+import { binds } from '../controls/keys';
 import { accentOf, portrait, portraitKey } from './portraits';
 
 export interface SceneOptions {
@@ -47,7 +48,7 @@ export class Dialogue {
 
   private show() {
     const t = this.talk!, l = t.lines[t.i], key = portraitKey(l.who), plain = !l.who;
-    this.full = l.text; this.shown = 0; this.blip = 0;
+    this.full = binds.say(l.text); this.shown = 0; this.blip = 0;
     this.text.textContent = '';
     for (const e of [this.box, this.choices]) { e.classList.toggle('dark', !!t.opts.dark); e.classList.toggle('narration', plain); }
     this.box.dataset.who = key ?? '';
@@ -138,11 +139,11 @@ export class Dialogue {
 
   /** Returns true if the key was used. */
   key(code: string): boolean {
-    const digit = /^(?:Digit|Numpad)([1-4])$/.exec(code);
+    const a = binds.action(code), digit = /^(?:Digit|Numpad)([1-4])$/.exec(code) ?? (a && /^slot([1-4])$/.exec(a));
     if (this.hush > 0 && this.choices.firstChild) return true;
     if (digit) { this.pick(+digit[1] - 1); return true; }
     if (code === 'Escape') { this.skip(); return true; }
-    if (['Space', 'KeyE', 'Enter'].includes(code)) {
+    if (code === 'Enter' || code === 'Space' || a === 'use' || a === 'jump') {
       const chosen = (document.activeElement as HTMLElement | null)?.dataset?.choice;
       if (chosen !== undefined) this.pick(+chosen); else this.advance();
       return true;

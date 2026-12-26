@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { PostApi } from './core/contract';
+import type { Quality } from './settings';
 import { clamp } from './noise';
 import { FINAL, INK, BLOOM_DOWN, BLOOM_UP, RAYS, RAY_MASK, FULLSCREEN } from './look/post-shaders';
 import { shared } from './materials';
@@ -15,7 +16,7 @@ export class Post implements PostApi {
   private ink = this.target(THREE.UnsignedByteType, THREE.NearestFilter);
   private bloom = Array.from({ length: BLOOM_LEVELS }, () => this.target(THREE.HalfFloatType, THREE.LinearFilter));
   private shafts = [this.target(THREE.HalfFloatType, THREE.LinearFilter), this.target(THREE.HalfFloatType, THREE.LinearFilter)];
-  private fancy = true;
+  private level: Quality = 'high';
   private width = 1; private height = 1; private ratio = 1;
 
   private quad = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial());
@@ -76,14 +77,15 @@ export class Post implements PostApi {
     const { width: w, height: h } = this, at = (t: THREE.WebGLRenderTarget, d: number) => t.setSize(Math.max(1, w >> d), Math.max(1, h >> d));
     at(this.scene, 0); at(this.ink, 0);
     // The cheap mode starts the glow one step smaller, which quarters its cost.
-    this.bloom.forEach((t, i) => at(t, i + (this.fancy ? 1 : 2)));
-    this.shafts.forEach((t) => at(t, this.fancy ? 2 : 6));
+    const high = this.level === 'high';
+    this.bloom.forEach((t, i) => at(t, i + (high ? 1 : 2)));
+    this.shafts.forEach((t) => at(t, high ? 2 : 6));
   }
-  setQuality(fancy: boolean) {
-    if (fancy === this.fancy) return;
-    this.fancy = fancy;
-    this.scene.dispose(); this.scene.depthTexture?.dispose();
-    this.scene = this.makeScene(fancy ? 4 : 0);
+  setQuality(level: Quality) {
+    if (level === this.level) return;
+    const samples = level === 'high' ? 4 : 0, was = this.level === 'high' ? 4 : 0;
+    this.level = level;
+    if (samples !== was) { this.scene.dispose(); this.scene.depthTexture?.dispose(); this.scene = this.makeScene(samples); }
     this.resize();
   }
 
@@ -139,7 +141,7 @@ export class Post implements PostApi {
 
     this.mDown.uniforms.uFirst.value = 1;
     let src: THREE.WebGLRenderTarget = hdr;
-    const levels = this.fancy ? BLOOM_LEVELS : BLOOM_LEVELS - 1;
+    const levels = this.level === 'high' ? BLOOM_LEVELS : this.level === 'medium' ? BLOOM_LEVELS - 1 : BLOOM_LEVELS - 2;
     for (let i = 0; i < levels; i++) {
       this.mDown.uniforms.tSrc.value = src.texture;
       this.mDown.uniforms.uPixel.value.set(1 / src.width, 1 / src.height);
@@ -156,7 +158,7 @@ export class Post implements PostApi {
       this.draw(this.mUp, this.bloom[i - 1]);
     }
 
-    const rays = this.fancy ? clamp((facing - 0.1) * 1.6, 0, 1) * shared.uOutdoor.value * (1 - shared.uUnder.value) : 0;
+    const rays = this.level === 'high' ? clamp((facing - 0.1) * 1.6, 0, 1) * shared.uOutdoor.value * (1 - shared.uUnder.value) : 0;
     if (rays > 0.01) {
       this.mMask.uniforms.tScene.value = this.bloom[0].texture; this.mMask.uniforms.tInk.value = this.ink.texture;
       this.draw(this.mMask, this.shafts[0]);
