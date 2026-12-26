@@ -556,6 +556,8 @@ export interface UiHooks {
   read(file: File): Promise<{ about: string } | { why: string }>;
   /** Puts the world read last in place of this one, for good. */
   replace(): void;
+  /** The Long Night, a boss rush that never touches the save. */
+  night(o: { heralds: boolean }): void;
 }
 
 // --- World places -----------------------------------------------------------

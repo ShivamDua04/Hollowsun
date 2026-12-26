@@ -7,6 +7,7 @@ import { ARTS, HONE, LEARN } from '../../combat/arts/table';
 import { WEAPONS } from '../../rpg/items';
 import { el } from '../dom';
 import { costRow } from './items';
+import { heraldPages } from './heralds';
 import { reactionsPage } from './reactions';
 import { eclipsePage, folkPage } from './folk';
 
@@ -124,5 +125,6 @@ export function guidePages(ctx: Ctx, known: SovereignId[]): { name: string; page
     ...(known.length ? [{ name: 'Sovereigns', pages: known.map((id): GuidePage => ({ title: SOVEREIGNS[id].name, body: () => [
       el('p', 'goal', ctx.story.slain.has(id) ? 'Given back to the dark.' : readyFor(ctx, id) ? `You are ready. Level ${rpg.level}, weapon +${bestBlade(ctx)}.` : `A fair fight at ${readyText(id)}. You are level ${rpg.level}, with a +${bestBlade(ctx)}.`),
       ...TELLS[id].map(text)] })) }] : []),
+    ...heraldPages(ctx, known),
   ];
 }

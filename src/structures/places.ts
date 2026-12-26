@@ -9,6 +9,8 @@ import { makeDungeon, pickTheme } from './dungeon/dungeon';
 import type { Feature, Pad } from './feature';
 import { CS, SEA, gridKey } from './grid';
 import { GRAVE } from './layout';
+import { makeHeraldCourt } from './heralds';
+import { HERALDS } from '../actors/heralds/roster';
 import { FOOTPRINT, type LandmarkKind, chooseKind, makeLandmark, makeShrine } from './landmarks';
 import { Roads } from './roads';
 import { makeSanctuary } from './sanctuary';
@@ -33,6 +35,8 @@ export class Places {
   readonly spawn: { x: number; z: number } = GRAVE;
   readonly major: readonly Site[];
   readonly roads: Roads;
+  /** Where each Herald waits. */
+  readonly heralds: Site[] = [];
   private fixed: Feature[] = [];
   private dungeons = new Map<number, Feature | null>();
   private landmarks = new Map<number, Feature | null>();
@@ -46,6 +50,7 @@ export class Places {
     this.major = majors.map((f) => f.site!);
     this.fixed.push(...majors);
     this.placeRoadShrines();
+    this.placeHeralds();
     this.placeFirstDungeon();
   }
 
@@ -111,6 +116,30 @@ export class Places {
     });
   }
 
+  /** Each Herald waits beside the road to its court, past the pilgrim's shrine and short of the last one. */
+  private placeHeralds() {
+    const roads = this.gen.anchors.slice(1);
+    for (const h of HERALDS) {
+      const i = roads.findIndex((a) => a.sovereign === h.serves);
+      if (i < 0) continue;
+      const a = roads[i], nodes = this.roads.nodes[i], total = nodes[nodes.length - 1].s;
+      const place = (s: number) => {
+        const k = Math.max(1, nodes.findIndex((n) => n.s >= s)), n = nodes[k], p = nodes[k - 1], dx = n.x - p.x, dz = n.z - p.z, l = Math.hypot(dx, dz) || 1;
+        for (const side of [17, -17, 21, -21]) {
+          const x = Math.round(n.x - (dz / l) * side), z = Math.round(n.z + (dx / l) * side), c = this.gen.raw(x, z);
+          if (n.y < SEA + 1 || c.h < SEA + 1 || Math.abs(c.h - n.y) > 7 || Math.hypot(x - a.x, z - a.z) < a.radius + 34) continue;
+          if (this.fixed.some((f) => f.site && f.site.kind !== 'sanctuary' && f.site.kind !== 'arena' && Math.hypot(x - f.x, z - f.z) < 34)) continue;
+          const tx = n.x - x, tz = n.z - z, rot = Math.abs(tx) > Math.abs(tz) ? (tx > 0 ? 3 : 1) : tz > 0 ? 0 : 2;
+          const f = makeHeraldCourt(h, x, Math.round((Math.floor(n.y) + c.h) / 2) + 1, z, rot, a.tier);
+          this.fixed.push(f); this.heralds.push(f.site!);
+          return true;
+        }
+        return false;
+      };
+      for (const f of [0.74, 0.68, 0.8, 0.62, 0.86, 0.56]) if (place(total * f)) break;
+    }
+  }
+
   /** One easy dungeon is always within a short walk of home. */
   private placeFirstDungeon() {
     for (let k = 0; k < 90; k++) {
@@ -124,7 +153,7 @@ export class Places {
     const c = this.base(x, z);
     if (c.h < SEA + 5 || c.h > 92 || c.road < 90) return null;
     for (const a of this.gen.anchors) if (Math.hypot(x - a.x, z - a.z) < (a.sovereign ? a.radius + 62 : 122)) return null;
-    for (const f of this.fixed) if (f.site?.kind === 'shrine' && Math.hypot(x - f.x, z - f.z) < 40) return null;
+    for (const f of this.fixed) if ((f.site?.kind === 'shrine' || f.site?.id.startsWith('herald-')) && Math.hypot(x - f.x, z - f.z) < 40) return null;
     return makeDungeon(this.gen.seed, x, z, theme ?? pickTheme(c.biome, hash3(x, 9, z, this.gen.seed)), tier, this.ground);
   }
 
