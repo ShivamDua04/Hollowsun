@@ -22,7 +22,7 @@ try {
   function world(mode = 'story', difficulty = 'normal') {
     const events = createEvents(), toasts = [];
     const ctx = {
-      mode, events, stakes: new Stakes({ difficulty }), scene: new THREE.Scene(), time: 0, flags: new Set(), interactables: new Map(), settings: { distance: 12 },
+      mode, events, stakes: new Stakes({ difficulty }), scene: new THREE.Scene(), time: 0, lightAt: (_p, out) => out.setScalar(1), flags: new Set(), interactables: new Map(), settings: { distance: 12 },
       player: { pos: new THREE.Vector3(0, 60, 0), vel: new THREE.Vector3(), yaw: 0, airJumps: 1, onGround: true },
       world: { loaded: () => [], isSolid: () => false, gen: { structures: { markersIn: () => [] } } },
       actors: { list: [], hostiles: () => [], damageArea: () => [], kinds: () => [], spawn: () => null },
