@@ -16,7 +16,7 @@ export const TALKS: readonly Talk[] = [
     ] },
     ['Maren', 'Here is how it stands. Five of them out there, each with a piece of the sun inside. Sovereigns, they call themselves. Every night the dark comes in one more step, and this lantern does not get any bigger.'],
     ['Maren', 'People went out to kill them. I made the swords. Then I made the graves.'],
-    ['Vey', 'Tell her we will do it. Tell her we are very good.'],
+    ['Vey', 'Tell her we will do it. Cut one open and its piece goes back in the sky. Five pieces, one sun. I have done the arithmetic.'],
     { ask: ['Maren', 'Why do you keep looking at your chest?'], options: [
       { say: 'There is a voice in it.', flag: 'maren-knows', then: [['Maren', '...'], ['Maren', 'Do not tell the monk that.']] },
       { say: 'Heartburn.', then: [['Maren', 'You have not got a heart. I went to close your shirt, and I looked.']] },
@@ -50,11 +50,13 @@ export const TALKS: readonly Talk[] = [
   ] },
 
   // --- Reasons to go ----------------------------------------------------
-  { id: 'lead-kagerou', who: 'maren', if: (m) => before(m) && !m.slain.has('kagerou'), do: ['trail:kagerou'], script: [
+  // On the way back from the first road lantern, which is when she asked to be looked in the eye.
+  { id: 'lead-kagerou', who: 'maren', if: (m) => before(m) && !m.slain.has('kagerou') && (m.has('prep:lamp') || m.n > 0), do: ['trail:kagerou'], script: [
     ['Maren', 'Kagerou. I made his sword. The first one, when he only had the one.'],
     ['Maren', 'He paid in full. Then he said sorry to it. Out loud, to the sword. I have sold blades to a hundred killers and nobody else ever apologised first.'],
     ['Maren', 'He was guarding somebody. Every fool in three valleys had sworn to have her head, and he met them on the road, one after another. He kept count. They told him to stop counting. He said somebody ought to.'],
     ['Maren', 'He will not respect you for being strong. Turn a blade aside, properly, face to face. Do it three times and you will have learned his language.'],
+    { ask: ['Maren', 'Well? You did not walk all this way to hear me talk.'], options: [{ say: 'Let me use the forge.', do: 'panel:forge' }, { say: 'I should go.' }] },
   ] },
   { id: 'lead-raijuna', who: 'tomo', if: (m) => before(m) && m.n >= 1 && !m.slain.has('raijuna'), do: ['trail:raijuna'], script: [
     ['Tomo', 'The Bride of the Storm. Lovely girl. Terrible customer.'],
