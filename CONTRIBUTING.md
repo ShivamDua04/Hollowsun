@@ -67,4 +67,4 @@ Fix any conflicts, run the checks again, and push.
 
 ## Where to ask
 
-Open an **Issue** on GitHub for bugs and ideas, so everyone can see them. Put steps to reproduce bugs, and your computer and browser.
+Open an **Issue** on GitHub for bugs and ideas, so everyone can see them. Put steps to reproduce bugs, and attach the file the game saves when you press F8 at the moment it goes wrong (it holds your computer, browser and save). `node tools/replay.mjs <file>` opens the game at that moment.

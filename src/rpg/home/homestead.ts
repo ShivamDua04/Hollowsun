@@ -30,7 +30,10 @@ export interface RaidLog {
   /** Seconds spent near the hearth since the last raid, or since it was lit. */
   calm: number;
   won: number; lost: number;
+  /** A raid under way when the game was left: where they came from and how many were still coming. */
+  owed?: OwedRaid;
 }
+export interface OwedRaid { angle: number; count: number; tier: number }
 
 export interface HomesteadHooks {
   /** Heals, fills the flasks and lets the dead get up again. */
@@ -316,7 +319,7 @@ export class Homestead implements HomesteadApi {
     return {
       pieces: this.pieces.map((p) => ({ kind: p.kind, at: [p.x, p.y, p.z], yaw: p.yaw, ...(p.kind === 'strongbox' && { slots: p.slots }), ...(p.trophy && { trophy: p.trophy }) })),
       hearth: this.burning ? this.pieces.indexOf(this.burning) : -1, stand: this.burning && this.stand.toArray(), back: this.back && this.back.toArray(), wakes: this.wakes,
-      cold: this.cold, raids: { ...this.log },
+      cold: this.cold, raids: { ...this.log, owed: this.log.owed && { ...this.log.owed } },
     };
   }
 
@@ -338,7 +341,8 @@ export class Homestead implements HomesteadApi {
     this.wakes = !!d?.wakes;
     this.cold = !!d?.cold && !!this.burning;
     this.safety = null;
-    this.log = { calm: d?.raids?.calm ?? 0, won: d?.raids?.won ?? 0, lost: d?.raids?.lost ?? 0 };
+    const o = d?.raids?.owed;
+    this.log = { calm: d?.raids?.calm ?? 0, won: d?.raids?.won ?? 0, lost: d?.raids?.lost ?? 0, owed: o && [o.angle, o.count, o.tier].every(Number.isFinite) && o.count > 0 ? { ...o } : undefined };
   }
 }
 

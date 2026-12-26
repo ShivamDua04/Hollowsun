@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import type { Ctx, Element, GarbId, HeroAnim, HeroApi, HeroMotion, WeaponId } from '../core/contract';
 import { itemMaterial } from '../materials';
 import { Aura, chestFlame, CHEST_WOUND, handFlame, type Flames } from '../models/aura';
+import { bodyModel } from '../models/body';
 import { Figure } from '../models/figure';
 import type { GaitInput } from '../models/gait';
 import { dressed, GARB_LOOKS } from '../models/garbs';
+import { garbIcon } from '../models/mannequin';
 import { BONE } from '../models/skeleton';
 import type { ArmId } from '../models/weapons';
 import { isFlat, itemGeometry } from '../rpg/icons';
@@ -74,6 +76,25 @@ export class Hero implements HeroApi {
     for (const f of [this.body, this.view.figure]) { f.dress(dressed(HERO_LOOK, id)); f.uniforms.uTint.value.set(GARB_LOOKS[id].light); }
   }
   setGarbGlow(v: number) { this.lamps = v; }
+
+  /**
+   * Builds the body, arms and picture of one owned garb that does not have them yet. Each takes 10 to 40 ms,
+   * so this runs only while the game stands still (title, pause, bag), and putting a garb on later costs nothing.
+   */
+  prepare() {
+    const owned = this.ctx.rpg.garbs;
+    if (owned.size === this.tailored.size) return;
+    for (const id of owned) {
+      if (this.tailored.has(id)) continue;
+      const look = dressed(HERO_LOOK, id), stage = this.stage++;
+      if (stage === 0) bodyModel(look);
+      else if (stage === 1) bodyModel(look, true);
+      else { garbIcon(id); this.tailored.add(id); this.stage = 0; }
+      return;
+    }
+  }
+  private tailored = new Set<GarbId>();
+  private stage = 0;
   flare() { this.pride = 1; }
   private arm(id: ArmId | null) {
     this.armed = id;

@@ -136,8 +136,8 @@ export class MapPanel {
   }
 
   private place(x0: number, z0: number, W: number, H: number, k: number) {
-    const s = this.story, p = this.ctx.player, q = s.trackedQuest?.target, out: HTMLElement[] = [];
-    const put = (e: HTMLElement, x: number, z: number) => { const l = (x - x0) / k, t = (z - z0) / k; if (l < 0 || t < 0 || l > W || t > H) return; e.style.transform = `translate(${l.toFixed(1)}px, ${t.toFixed(1)}px) translate(-50%, -50%)`; out.push(e); };
+    const s = this.story, p = this.ctx.player, q = s.trackedQuest?.target, out: HTMLElement[] = [], spots: Spot[] = [];
+    const put = (e: HTMLElement, x: number, z: number) => { const l = (x - x0) / k, t = (z - z0) / k; if (l < 0 || t < 0 || l > W || t > H) return; e.style.transform = `translate(${l.toFixed(1)}px, ${t.toFixed(1)}px) translate(-50%, -50%)`; out.push(e); spots.push({ e, x: l, y: t }); };
     const sites = new Map([...this.ctx.sites(this.x, this.z, Math.hypot(W, H) * k * 0.5), ...this.ctx.world.gen.structures.major].map((v) => [v.id, v]));
     for (const v of sites.values()) {
       if (this.ctx.mode === 'story' && !s.seen.has(v.id) && v.kind !== 'sanctuary') continue;
@@ -152,5 +152,43 @@ export class MapPanel {
     (me.firstElementChild as SVGElement).style.transform = `rotate(${-p.yaw}rad)`;
     put(me, p.pos.x, p.pos.z);
     this.marks.replaceChildren(...out);
+    declutter(spots);
+  }
+}
+
+interface Spot { e: HTMLElement; x: number; y: number }
+type Box = [left: number, top: number, right: number, bottom: number];
+/** Who gets to keep a name when names collide: the places that matter most to the player first. */
+const RANK = ['hearth', 'grave', 'arena', 'sanctuary', 'dungeon', 'landmark', 'shrine'], MUST = 3;
+const SIDES = ['below', 'above', 'right', 'left'] as const;
+const meets = (a: Box, b: Box) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+
+/**
+ * Close places, such as a hearth next to a shrine, would print their names over each other.
+ * Each name tries below its mark, then above, right and left, and is left for hovering when none is free.
+ * Names never cover names.
+ * Marks stacked on top of its own, like the player standing at the hearth, do not count against it.
+ */
+function declutter(spots: Spot[]) {
+  const marks: (Box & { x: number; y: number })[] = [], words: Box[] = [], named: { spot: Spot; span: HTMLElement; w: number; h: number; half: number; rank: number }[] = [];
+  for (const spot of spots) {
+    // The icon, not the element: markers like the player arrow are blocks as wide as the map.
+    const half = (spot.e.firstElementChild?.getBoundingClientRect().width ?? spot.e.offsetWidth) / 2 + 1, span = spot.e.querySelector('span');
+    marks.push(Object.assign([spot.x - half, spot.y - half, spot.x + half, spot.y + half] as Box, { x: spot.x, y: spot.y }));
+    const kind = RANK.findIndex((r) => spot.e.classList.contains(r));
+    if (span && kind >= 0) { delete span.dataset.side; named.push({ spot, span, w: span.offsetWidth + 6, h: span.offsetHeight + 2, half, rank: kind }); }
+  }
+  named.sort((a, b) => a.rank - b.rank);
+  for (const { spot: { x, y }, span, w, h, half, rank } of named) {
+    // Shrine names only show on hover anyway; they must not push others aside.
+    if (rank === RANK.length - 1) continue;
+    const boxes: Box[] = [[x - w / 2, y + half, x + w / 2, y + half + h], [x - w / 2, y - half - h, x + w / 2, y - half], [x + half, y - h / 2, x + half + w, y + h / 2], [x - half - w, y - h / 2, x - half, y + h / 2]];
+    const unworded = (b: Box) => !words.some((t) => meets(b, t));
+    const clear = (b: Box) => unworded(b) && !marks.some((m) => (Math.abs(m.x - x) >= half || Math.abs(m.y - y) >= half) && meets(b, m));
+    // Home, graves, courts and the sanctuary would rather cover a neighbour's mark than go without a name.
+    let free = boxes.findIndex(clear);
+    if (free < 0 && rank <= MUST) free = boxes.findIndex(unworded);
+    span.dataset.side = free < 0 ? 'hidden' : SIDES[free];
+    if (free >= 0) words.push(boxes[free]);
   }
 }

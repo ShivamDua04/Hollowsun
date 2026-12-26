@@ -536,6 +536,12 @@ export interface UiHooks {
   settingsChanged(): void; respawn(): void;
   /** New Game+, once an ending has been reached. */
   again(): void;
+  /** Writes this world to a file the player keeps. */
+  download(): void;
+  /** Reads a save file: what it holds, in a line, or why it cannot be used. */
+  read(file: File): Promise<{ about: string } | { why: string }>;
+  /** Puts the world read last in place of this one, for good. */
+  replace(): void;
 }
 
 // --- World places -----------------------------------------------------------

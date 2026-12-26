@@ -17,6 +17,8 @@ export interface Blow {
 }
 
 const ELITE_RIM = 0xff2a3c;
+/** Grave-fire on raiders: pale enough to stand out from a crimson elite, warm enough to belong to the dead. */
+const RAID_RIM = 0xffb09a;
 const BLOOD = 0xff2a2a;
 
 /** Shared mind of every creature: senses, moods, manners in a group, telegraphed attacks and a proper death. */
@@ -32,6 +34,8 @@ export abstract class Creature extends Enemy {
   protected model: Model | null = null;
   protected steer: Steering;
   protected age = 0;
+  /** How brightly eyes and cracks burn at rest. */
+  private glowBase = 1;
   /** 0..1 while an attack winds up. Drives pose and glow. */
   protected charge = 0;
   /** Seconds until it may attack again. Only runs down between attacks. */
@@ -68,6 +72,20 @@ export abstract class Creature extends Enemy {
     this.stats = { ...this.stats, damage: this.stats.damage * 1.25, poise: this.stats.poise * 1.7, ash: this.stats.ash * 3, xp: this.stats.xp * 3 };
     this.poiseLeft = this.stats.poise;
     this.model?.rim(ELITE_RIM, 2.6);
+  }
+
+  /** Marks one of a raid. They come at night, so they carry a hard pale rim and burning eyes that read against the dark. */
+  brand() {
+    this.glowBase = 2.6;
+    if (!this.elite) this.model?.rim(RAID_RIM, 3.2);
+  }
+
+  /** Sinks into the ground and climbs out again somewhere else, as the dead do. */
+  resurface(at: THREE.Vector3) {
+    this.cancel();
+    this.ctx.fx.smoke(this.pos, { color: 0x120a16, count: 8, size: 0.7, seconds: 1, rise: 0.4 });
+    this.pos.copy(at); this.vel.set(0, 0, 0);
+    this.age = 0;
   }
 
   // --- Subclass hooks ---
@@ -328,7 +346,7 @@ export abstract class Creature extends Enemy {
     const m = this.model;
     if (m) {
       m.shade(this.light, this.flash);
-      m.glow = damp(m.glow, this.alive ? 1 + this.charge * 2.4 + (this.staggered > 0 ? -0.6 : 0) : 2.5 * (1 - fallen), 14, dt);
+      m.glow = damp(m.glow, this.alive ? this.glowBase + this.charge * 2.4 + (this.staggered > 0 ? -0.6 : 0) : 2.5 * (1 - fallen), 14, dt);
       if (!this.alive) m.dissolve = ease(fallen, 0.25, 1);
     }
     if ((!this.alive && fallen < 0.8) || (this.elite && this.alive)) this.embers(dt, this.alive ? 0.35 : 0.09);
