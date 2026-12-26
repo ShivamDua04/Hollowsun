@@ -33,7 +33,7 @@ const SEEN_HOLD = 2.5;
 /** A dodge this close to the blow is a read. */
 const READ_EARLY = 0.4, READ_LATE = 0.45;
 /** After a read dodge or a parry it stands open: cuts bite harder, shake it properly and do not count as pressing. */
-const OPEN_TIME = 2.5, OPEN_K = 1.5;
+const OPEN_TIME = 2.5, OPEN_K = 1.4;
 
 export interface Move {
   id: string; run: () => Script;
@@ -119,8 +119,8 @@ export abstract class Boss extends Enemy {
   private stood = 0;
   /** Seconds the player has stood in its face since last stepping out. */
   private hug = 0;
-  /** The last rite it saw, how often it has seen it lately, and until when that rite's damage is dulled. */
-  private seen = new Map<string, number>();
+  /** When it last saw each rite and how many times in a row; how much the current cast's damage is dulled, and until when. */
+  private seen = new Map<string, { at: number; times: number }>();
   private riteK = 1; private riteUntil = -9;
   /** When the player last began a dodge, and last got hurt by this body. */
   private dodgedAt = -9; private hurtAt = -9; private wasDodging = false;
@@ -266,7 +266,7 @@ export abstract class Boss extends Enemy {
   private get pressed() { return this.pressure >= PRESS_LIMIT && this.ctx.time - this.pressedAt < PRESS_GAP && this.ctx.time - this.answerAt > 1.2; }
   /** Someone who never leaves its face gets answered between moves, cutting or not. */
   private get hugged() { return this.hug > HUG_LIMIT && this.ctx.time - this.answerAt > 1.2; }
-  /** Open after a read: the next cuts are free. */
+  /** Open after a read: cuts bite harder, shake it properly and do not count as pressing. */
   get open() { return this.ctx.time < this.openUntil && this.staggered <= 0; }
 
   /** Reads the player each frame: dodges end runs and close stands, and a dodge on the beat opens it up. */
@@ -296,12 +296,11 @@ export abstract class Boss extends Enemy {
   /** It braces for a rite it saw a moment ago. */
   private saw(id: string) {
     if (!this.fighting) return;
-    const t = this.ctx.time, last = this.seen.get(id) ?? -99, times = t - last < SEEN_TIME ? (this.seenCount.get(id) ?? 0) + 1 : 0;
-    this.seen.set(id, t); this.seenCount.set(id, times);
+    const t = this.ctx.time, last = this.seen.get(id), times = last && t - last.at < SEEN_TIME ? last.times + 1 : 0;
+    this.seen.set(id, { at: t, times });
     this.riteK = SEEN_K[Math.min(times, SEEN_K.length - 1)]; this.riteUntil = t + SEEN_HOLD;
     if (times === 1 && !this.ctx.flags.has('tip:seen')) { this.ctx.flags.add('tip:seen'); this.ctx.ui.toast('It has seen that rite. Wait, or use another.'); }
   }
-  private seenCount = new Map<string, number>();
 
   /** The answer to a player who will not stop swinging: a short flare, then a burst around the body that only a dodge escapes. Afterwards it is open for a moment, so stepping out and back in pays. */
   private *answer(): Script {
