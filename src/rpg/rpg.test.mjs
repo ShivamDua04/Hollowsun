@@ -43,7 +43,7 @@ try {
   {
     const { rpg } = world(), kinds = {};
     for (const i of rpg.items.values()) kinds[i.kind] = (kinds[i.kind] ?? 0) + 1;
-    check('enough content', kinds.weapon === 11 && kinds.charm >= 14 && rpg.recipes.length >= 45 && rpg.enchants.length >= 12 && rpg.skills.length >= 24, JSON.stringify({ ...kinds, recipes: rpg.recipes.length, enchants: rpg.enchants.length, skills: rpg.skills.length }));
+    check('enough content', kinds.weapon === 11 && kinds.charm >= 14 && kinds.garb === 9 && rpg.recipes.length >= 45 && rpg.enchants.length >= 12 && rpg.skills.length >= 24, JSON.stringify({ ...kinds, recipes: rpg.recipes.length, enchants: rpg.enchants.length, skills: rpg.skills.length }));
     const bare = [...rpg.items.values()].filter((i) => i.kind !== 'block' && !hasArt(i.id)).map((i) => i.id);
     check('every item has an icon', !bare.length, bare.join());
     check('all seven elements can be enchanted', new Set(rpg.enchants.map((e) => e.element)).size === 7);
@@ -93,6 +93,33 @@ try {
     rpg.equipCharm(0, 1); check('weapons are not charms', !rpg.charms[1] && rpg.slots[0].id === 'gravebrand');
     rpg.equipCharm(at('glass-oath'), 0); check('swap charms', rpg.charms[0].id === 'glass-oath' && rpg.count('paper-heart') === 2 && rpg.stats.attack > 1.4);
     rpg.equipCharm(-1, 0); check('take charm off', !rpg.charms[0] && rpg.count('glass-oath') === 1);
+  }
+
+  // --- Garbs ---
+  {
+    const w = world(), { rpg, events } = w, at = (id) => rpg.slots.findIndex((s) => s?.id === id);
+    check('starts in the burial coat', rpg.garb === 'grave-coat' && rpg.wears('grave-coat') && rpg.garbs.size === 1);
+    check('nobody wears what they do not own', !rpg.equipGarb('empty-robe') && !rpg.equipGarb('gravebrand') && rpg.garb === 'grave-coat');
+    for (const [id, n] of [['beast-sinew', 7], ['spirit-thread', 4], ['bone-shard', 6]]) rpg.give(id, n);
+    const speed = rpg.stats.speed, filled = rpg.slots.filter(Boolean).length;
+    check('Maren makes the pelt from the start', rpg.craft('wolf-pelt') && rpg.count('beast-sinew') === 0 && rpg.garbs.has('wolf-pelt') && !rpg.craft('wolf-pelt'));
+    check('garbs take no room in the bag', rpg.slots.filter(Boolean).length === filled - 3 && at('wolf-pelt') === -1);
+    check('wearing changes the numbers', rpg.equipGarb('wolf-pelt') && rpg.garb === 'wolf-pelt' && Math.abs(rpg.stats.speed - speed - 0.05) < 1e-9);
+    check('sovereign garbs are locked', !rpg.craft('crimson-haori'));
+    events.emit('sovereignSlain', { id: 'kagerou' });
+    rpg.give('spirit-thread', 8); rpg.give('bone-shard', 12);
+    check('a remnant becomes a garb', rpg.count('haori-scrap') === 1 && rpg.salvageValue(at('haori-scrap')) === -1 && rpg.craft('crimson-haori') && rpg.count('haori-scrap') === 0 && rpg.equipGarb('crimson-haori'));
+    events.emit('dungeonCleared', { site: { id: 'd1', tier: 1 } }); const ash = rpg.ash; rpg.give('penitent-plate');
+    check('the first dungeon gives the plate, a second one is ash', rpg.garbs.has('penitent-plate') && rpg.ash > ash);
+    const other = world().rpg; other.restore(structuredClone(rpg.serialize()));
+    check('the garb is saved', other.garb === 'crimson-haori' && other.garbs.size === 4 && other.count('haori-scrap') === 0 && JSON.stringify(other.stats) === JSON.stringify(rpg.stats));
+    const old = structuredClone(rpg.serialize()); delete old.garb; delete old.garbs; old.seen = []; old.slots = [{ id: 'gravebrand', count: 1 }]; old.slain = ['kagerou', 'raijuna', 'vey'];
+    const back = world().rpg; back.restore(old);
+    check('older saves wear the coat and get what they were owed', back.garb === 'grave-coat' && back.count('haori-scrap') === 1 && back.count('veil-train') === 1 && back.slots.filter(Boolean).length === 3);
+    const again = world().rpg; again.restore(structuredClone(back.serialize())); check('and only once', again.count('haori-scrap') === 1);
+    other.restore({ ...old, garb: 'gravebrand', garbs: ['gravebrand', 'garb-from-the-future'] }); check('nonsense is not worn', other.garb === 'grave-coat' && other.garbs.size === 1);
+    let chests = 0; const lucky = world().rpg; while (!lucky.count('crow-mantle') && chests < 400) { lucky.openChest('common', 1, lucky.ctx.player.pos); chests++; }
+    check('chests hold the mantle', chests < 90, `${chests} plain chests`);
   }
 
   {
@@ -169,6 +196,7 @@ try {
   check('something new every ten minutes', mean((r) => r.gap) <= 10.5 && worstGap <= 14, `longest wait ${mean((r) => r.gap).toFixed(1)} min on average, ${worstGap} in the worst run`);
   check('level after three hours', mean((r) => r.level) > 20 && mean((r) => r.level) < 36, mean((r) => r.level).toFixed(1));
   check('main weapon after three hours', mean((r) => r.weapon) >= 7 && mean((r) => r.weapon) <= 10, `+${mean((r) => r.weapon).toFixed(1)}`);
+  check('garbs are spread over the run', mean((r) => r.garbs.filter((m) => m <= 60).length) <= 4.5 && mean((r) => r.garbs.length) >= 6, runs[0].garbs.join());
   check('ash is spent, not hoarded', mean((r) => r.left) < mean((r) => r.earned) * 0.3, `${mean((r) => r.earned).toFixed(0)} earned, ${mean((r) => r.left).toFixed(0)} left`);
   // This player crafts every charm the moment it is affordable, so it marks the fastest a collection can fill up.
   const half = (r) => r.charmAt.filter((m) => m <= 60).length;
@@ -183,12 +211,12 @@ process.exit(failed ? 1 : 0);
 function simulate(w, kill, E) {
   const { rpg, events } = w, sovereigns = { 28: 'kagerou', 62: 'raijuna', 98: 'goroth', 134: 'shiora', 168: 'nihil' };
   const mobs = [['husk', 'husk', 'mawling', 'wailer'], ['husk', 'mawling', 'wailer', 'stalker', 'mournwolf'], ['husk', 'stalker', 'wailer', 'paperwitch', 'mournwolf'], ['stalker', 'paperwitch', 'wailer', 'mawling', 'boneknight'], ['stalker', 'paperwitch', 'boneknight', 'gravewarden', 'mawling']];
-  const news = [], charmAt = [], log = {};
+  const news = [], charmAt = [], garbs = [], log = {};
   let earned = 0, last = 0, minute = 0;
   const fresh = (what) => { news.push([minute, what]); if (process.argv.includes('--verbose')) console.log(`      ${String(minute).padStart(3)} min  ${what}`); };
   events.on('levelUp', (e) => { fresh(`level ${e.level}`); });
   const owned = new Set();
-  const look = () => { for (const s of [...rpg.slots, ...rpg.charms]) { const k = s && rpg.items.get(s.id).kind; if ((k === 'weapon' || k === 'charm' || k === 'consumable') && !owned.has(s.id)) { owned.add(s.id); if (k === 'charm') charmAt.push(minute); if (minute) fresh(rpg.items.get(s.id).name); } } };
+  const look = () => { for (const s of [...rpg.slots, ...rpg.charms, ...[...rpg.garbs].map((id) => ({ id }))]) { const k = s && rpg.items.get(s.id).kind; if ((k === 'weapon' || k === 'charm' || k === 'garb' || k === 'consumable') && !owned.has(s.id)) { owned.add(s.id); if (k === 'charm') charmAt.push(minute); if (k === 'garb' && minute) garbs.push(minute); if (minute) fresh(rpg.items.get(s.id).name); } } };
   look();
   const order = [...rpg.skills].sort(() => Math.random() - 0.5);
   for (minute = 1; minute <= 180; minute++) {
@@ -214,7 +242,7 @@ function simulate(w, kill, E) {
       const pays = (ash, needs) => rpg.ash >= ash && needs.every((n) => rpg.count(n.id) >= n.count);
       for (const e of rpg.enchants) { const lvl = rpg.slots[0].enchants?.find((x) => x.id === e.id)?.level ?? 0, full = !lvl && (rpg.slots[0].enchants?.length ?? 0) >= rpg.enchantSlots(0); if (!full && lvl < e.maxLevel && pays(rpg.enchantCost(0, e.id), rpg.enchantNeeds(0, e.id)) && rpg.enchant(0, e.id)) { fresh(`${e.name} ${lvl + 1}`); break; } }
       for (let i = 0; i < 2; i++) { const c = rpg.upgradeCost(0); if ((rpg.slots[0].level ?? 0) < 10 && pays(c.ash, c.needs) && rpg.upgradeWeapon(0)) fresh(`${rpg.slots[0].id} +${rpg.slots[0].level}`); }
-      for (const r of rpg.recipes) { const d = rpg.items.get(r.out.id); if ((d.kind === 'charm' || d.kind === 'weapon') && !owned.has(r.out.id) && rpg.canCraft(r) && rpg.craft(r.id)) { look(); break; } }
+      for (const r of rpg.recipes) { const d = rpg.items.get(r.out.id); if ((d.kind === 'charm' || d.kind === 'weapon' || d.kind === 'garb') && !owned.has(r.out.id) && rpg.canCraft(r) && rpg.craft(r.id)) { look(); break; } }
       for (const s of rpg.slots) if (s && rpg.items.get(s.id).kind === 'consumable' && s.id !== 'ember-flask' && s.count > 1) rpg.take(s.id, 1);
       rpg.slots.forEach((s, i) => { const d = s && rpg.items.get(s.id); if (i && d?.weapon && d.rarity !== 'sovereign') rpg.salvage(i); });
       const spare = () => rpg.slots.filter((s) => !s).length;
@@ -225,5 +253,5 @@ function simulate(w, kill, E) {
     if ([15, 30, 60, 90, 120, 150, 180].includes(minute)) { log[minute] = { level: rpg.level, weapon: rpg.slots[0].level ?? 0, attack: rpg.stats.attack * E.weaponPower(rpg.slots[0].level ?? 0), income: earned - last }; last = earned; }
   }
   const at = [0, ...news.map((n) => n[0]), 180];
-  return { gap: Math.max(...at.slice(1).map((t, i) => t - at[i])), level: rpg.level, weapon: rpg.slots[0].level ?? 0, earned, left: rpg.ash, charmAt, log };
+  return { gap: Math.max(...at.slice(1).map((t, i) => t - at[i])), level: rpg.level, weapon: rpg.slots[0].level ?? 0, earned, left: rpg.ash, charmAt, garbs, log };
 }

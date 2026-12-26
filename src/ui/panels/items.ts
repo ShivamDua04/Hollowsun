@@ -1,9 +1,10 @@
-import type { Ctx, ItemDef, ItemId, ItemStack } from '../../core/contract';
+import type { Ctx, GarbId, ItemDef, ItemId, ItemStack } from '../../core/contract';
+import { garbSource } from '../../rpg/garbs';
 import { foundOn, howTo, usedFor } from '../../rpg/guide';
 import { el } from '../dom';
 import { elementColor } from '../icons';
 
-const KIND: Record<ItemDef['kind'], string> = { weapon: 'Weapon', tool: 'Tool', block: 'Block', consumable: 'Consumable', material: 'Material', charm: 'Charm', key: 'Key', furniture: 'Home' };
+const KIND: Record<ItemDef['kind'], string> = { weapon: 'Weapon', tool: 'Tool', block: 'Block', consumable: 'Consumable', material: 'Material', charm: 'Charm', garb: 'Garb', key: 'Key', furniture: 'Home' };
 const CLASS = { katana: 'Katana', greatsword: 'Greatsword', twin: 'Twin blades', spear: 'Spear', scythe: 'Scythe', hammer: 'Hammer', rapier: 'Rapier' };
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 export const roman = (n: number) => ROMAN[n] ?? String(n);
@@ -25,7 +26,7 @@ export function itemCard(ctx: Ctx, s: ItemStack, slot = -1): HTMLElement {
     if (d) box.append(el('div', 'enchant', tag(`${d.name} ${roman(e.level)}`, elementColor(d.element)), el('p', {}, d.description)));
   }
   if (def.description) box.append(el('p', 'flavour', def.description));
-  const facts: [string, string][] = def.kind === 'material' ? [['Use', usedFor(s.id)], ['Found', foundOn(s.id)]] : [['How', howTo(s.id)]];
+  const facts: [string, string][] = def.kind === 'material' ? [['Use', usedFor(s.id)], ['Found', foundOn(s.id)]] : def.kind === 'garb' ? [['Worn', howTo(s.id)], ['From', garbSource(ctx, s.id as GarbId)]] : def.kind === 'key' ? [['Use', usedFor(s.id)]] : [['How', howTo(s.id)]];
   for (const [k, v] of facts) if (v) box.append(el('p', 'fact', el('b', {}, k), v.replace(/^./, (c) => c.toUpperCase())));
   return box;
 }

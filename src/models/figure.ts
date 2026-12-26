@@ -25,10 +25,10 @@ export interface Direction { aim: number; lookYaw: number; lookPitch: number; sl
 export class Figure {
   readonly root = new THREE.Group();
   readonly uniforms: ToonUniforms;
-  readonly skeleton: PoseSkeleton;
+  skeleton!: PoseSkeleton;
   readonly animator = new Animator();
-  readonly cloth: Cloth;
-  readonly solver: Solver;
+  cloth!: Cloth;
+  solver!: Solver;
   weapon: WeaponModel | null = null;
   /** Something else held in the right hand, such as a block. */
   prop: THREE.Object3D | null = null;
@@ -36,23 +36,43 @@ export class Figure {
   smear = 1;
   readonly body: THREE.SkinnedMesh;
   private ink: THREE.SkinnedMesh;
+  /** Everything that moves with the skeleton, so new clothes can be put on all of it. */
+  private worn: THREE.SkinnedMesh[] = [];
   private materials: THREE.ShaderMaterial[];
   private blinkAt = Math.random() * 4;
   private lastTip = new THREE.Vector3();
   private visible = true;
 
   /** `armsOnly` builds just the sleeves and hands, for the first-person view. */
-  constructor(readonly look: HeroLook, armsOnly = false) {
-    const model = bodyModel(look, armsOnly);
+  constructor(public look: HeroLook, private armsOnly = false) {
+    const model = this.fit(look);
     this.uniforms = toonUniforms(faceTexture(look, look.chosen), look.chosen ? 0xd8b4c4 : 0xb9a8c8);
-    this.skeleton = new PoseSkeleton(model.rig);
-    this.solver = new Solver(this.skeleton);
-    this.cloth = new Cloth(this.skeleton);
     this.materials = [bodyMaterial(this.uniforms), inkMaterial(this.uniforms)];
     [this.body, this.ink] = this.materials.map((m) => this.skinned(model.geometry, m));
     this.body.castShadow = true;
     this.root.add(this.body, this.ink);
     this.root.scale.setScalar(look.height / RIG_HEIGHT);
+  }
+
+  private fit(look: HeroLook) {
+    const model = bodyModel(look, this.armsOnly);
+    this.skeleton = new PoseSkeleton(model.rig);
+    this.solver = new Solver(this.skeleton);
+    this.cloth = new Cloth(this.skeleton);
+    return model;
+  }
+
+  /** Changes clothes on the spot. Pose, weapon and light carry on as they were. */
+  dress(look: HeroLook) {
+    const old = this.skeleton, { geometry } = this.fit(look);
+    this.look = look;
+    for (const m of this.worn) { m.geometry = geometry; m.bind(this.skeleton, m.bindMatrix); }
+    old.dispose();
+    // The game may be paused behind a panel, so the new clothes take the old pose at once.
+    this.skeleton.copyPose(old);
+    this.root.updateWorldMatrix(true, false);
+    this.cloth.update(0, this.root.matrixWorld, 0);
+    this.skeleton.flush();
   }
 
   /** Another mesh that moves with the body, such as an aura shell. */
@@ -61,12 +81,13 @@ export class Figure {
     mesh.bindMode = THREE.DetachedBindMode;
     mesh.bind(this.skeleton, new THREE.Matrix4());
     mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.9);
+    this.worn.push(mesh);
     return mesh;
   }
 
-  setWeapon(id: ArmId | null, enchant: Element | null) {
+  setWeapon(id: ArmId | null, enchant: Element | null, level = 0) {
     this.weapon?.dispose();
-    this.weapon = id ? makeWeapon(id, enchant, this.uniforms) : null;
+    this.weapon = id ? makeWeapon(id, enchant, this.uniforms, level) : null;
     this.animator.style = id === null ? 'unarmed' : id === 'gravepick' ? 'katana' : WEAPON_CLASS[id as WeaponId];
     if (!this.weapon) return;
     for (const o of [this.weapon.root, this.weapon.offhand]) if (o) { o.matrixAutoUpdate = false; this.root.add(o); }

@@ -5,6 +5,7 @@ import { ENCHANTS } from './enchants';
 import { ITEMS } from './items';
 import { RECIPES } from './recipes';
 import { FLASK } from './consumables';
+import { GARB_BY_ID } from './garbs';
 
 /** Plain answers to "what is this for" and "where do I get more", worked out from the real tables so they cannot go stale. */
 
@@ -43,6 +44,7 @@ export function howTo(id: ItemId): string {
     case 'consumable': return 'Hold it with 1 to 9, then press Z.';
     case 'charm': return 'Works only while worn. Double-click it in your bag. You can wear three.';
     case 'weapon': return 'Drag it to a slot from 1 to 9. Maren can make it stronger.';
+    case 'garb': return GARB_BY_ID.get(id)!.effect;
     case 'tool': return 'Hold it, then hold click to dig.';
     case 'furniture': return 'Hold it with 1 to 9, then right click to set it down. Mine it to take it back.';
     default: return '';

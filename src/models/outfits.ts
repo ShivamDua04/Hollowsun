@@ -4,7 +4,7 @@ import { shade } from './face';
 import { V, type Tailor } from './parts';
 
 /** Panel edges pulled back over the chest, showing the lining. */
-function lapels(t: Tailor, o: { open: number; to: number; width: number }) {
+export function lapels(t: Tailor, o: { open: number; to: number; width: number }) {
   const k = t.bulk;
   t.s.skin(t.torsoW, () => {
     for (const e of [1, -1]) {
@@ -16,13 +16,13 @@ function lapels(t: Tailor, o: { open: number; to: number; width: number }) {
     }
   });
 }
-function collar(t: Tailor, o: { h: number; flare: number; open: number }) {
+export function collar(t: Tailor, o: { h: number; flare: number; open: number }) {
   t.s.skin(() => [[B.chest, 1]], () => t.s.wrap([
     { y: 1.475 + o.h, rx: 0.075 + o.flare, rz: 0.07 + o.flare, z: 0.016 }, { y: 1.475 + o.h * 0.45, rx: 0.074 + o.flare * 0.45, rz: 0.068 + o.flare * 0.4, z: 0.018 }, { y: 1.455, rx: 0.09, rz: 0.078, z: 0.014 },
   ], { a0: o.open, a1: 360 - o.open, nu: 17, out: t.main, inn: t.trim, thick: 0.012 }));
 }
 /** Upper half of a coat: open at the front from `open` degrees. */
-function jacket(t: Tailor, open: number, to = 1.03) {
+export function jacket(t: Tailor, open: number, to = 1.03) {
   const k = t.bulk;
   const rows: Ring[] = [
     { y: 1.482, rx: 0.078, rz: 0.066, z: 0.014 }, { y: 1.462, rx: 0.135, rz: 0.088, z: 0.012, sq: 2.3 }, { y: 1.425, rx: 0.19, rz: 0.106, z: 0.008, sq: 2.6 }, { y: 1.35, rx: 0.19, rz: 0.12, z: 0.004, sq: 2.6 },
@@ -32,8 +32,8 @@ function jacket(t: Tailor, open: number, to = 1.03) {
 }
 
 const SKIRT_ANGLES = [48, 92, 138, 172];
-interface SkirtShape { top: number; hem: number; flare: number; rx?: number; rz?: number }
-const skirtRings = (t: Tailor, o: SkirtShape): Ring[] => [0, 0.33, 0.66, 1].map((v) => ({
+export interface SkirtShape { top: number; hem: number; flare: number; rx?: number; rz?: number }
+export const skirtRings = (t: Tailor, o: SkirtShape): Ring[] => [0, 0.33, 0.66, 1].map((v) => ({
   y: o.top + (o.hem - o.top) * v, rx: ((o.rx ?? 0.138) + o.flare * Math.pow(v, 0.8)) * t.bulk, rz: ((o.rz ?? 0.106) + o.flare * 1.05 * Math.pow(v, 0.8)) * t.bulk, sq: 2.2,
 }));
 
@@ -105,7 +105,7 @@ export function coat(t: Tailor) {
 }
 
 /** The hero's chest: split open, black inside, ringed with cracks. The flame itself is drawn separately. */
-function ribcage(t: Tailor) {
+export function ribcage(t: Tailor) {
   const { s } = t, black = paint(0x070406), ember = paint(0xb81226, { glow: 0.75 });
   s.on(B.chest, () => {
     const z = -0.108;
@@ -123,7 +123,7 @@ function ribcage(t: Tailor) {
 }
 
 /** Overlapping collar edges of robes and kimono. */
-function crossed(t: Tailor, p = t.trim, under = paint(0xd9d0c6)) {
+export function crossed(t: Tailor, p = t.trim, under = paint(0xd9d0c6)) {
   const k = t.bulk, bust = t.soft ? 0.018 : 0;
   t.s.skin(t.torsoW, () => {
     for (const [e, q, off] of [[1, under, 0.0], [-1, under, 0.002], [1, p, 0.006], [-1, p, 0.011]] as const) {
@@ -136,7 +136,7 @@ function crossed(t: Tailor, p = t.trim, under = paint(0xd9d0c6)) {
     }
   });
 }
-function wideSleeves(t: Tailor, o: { drop: number; hands?: 'skin' | 'wrap' }) {
+export function wideSleeves(t: Tailor, o: { drop: number; hands?: 'skin' | 'wrap' }) {
   for (const e of [1, -1]) {
     t.arm(e, t.main, [[1.488, 0.03], [1.472, 0.062], [1.42, 0.07], [1.32, 0.062], [1.2, 0.056], [1.1, 0.05]], { cap: 'top' });
     t.arm(e, t.skin, [[1.15, 0.034], [1.08, 0.036], [0.97, 0.032], [0.87, 0.026], [0.85, 0.02]]);
@@ -145,7 +145,8 @@ function wideSleeves(t: Tailor, o: { drop: number; hands?: 'skin' | 'wrap' }) {
     t.hand(e, o.hands === 'wrap' ? t.wrapping : t.skin);
   }
 }
-function closedSkirt(t: Tailor, o: SkirtShape & { pleats?: boolean; torn?: number; a0?: number; soft?: number; under?: Paint }) {
+export function closedSkirt(t: Tailor, o: SkirtShape & { pleats?: boolean; torn?: number; a0?: number; soft?: number; under?: Paint; out?: Paint; inn?: Paint; /** Colour the cloth fades to at the hem. */ singe?: Paint }) {
+  const out = o.out ?? t.main, inn = o.inn ?? t.trimDark, fold = o.out ? inn : t.mainDark;
   const rings = skirtRings(t, o), a0 = o.a0 ?? 0, base = [24, 68, 112, 156], angles = [...base, ...base.map((a) => 360 - a).reverse()], nu = 33;
   const st = t.strands(B.hips, angles, rings, { soft: o.soft ?? 0.55, k: 90, drag: 0.6, skirt: true }), n = angles.length;
   const hang = (a: number, v: number) => {
@@ -154,9 +155,9 @@ function closedSkirt(t: Tailor, o: SkirtShape & { pleats?: boolean; torn?: numbe
     const f = a > 180 ? (a - angles[n - 1]) / (360 - angles[n - 1] + angles[0]) : (a + 360 - angles[n - 1]) / (360 - angles[n - 1] + angles[0]);
     return t.hang({ angles: [0, 1], chains: [st.chains[n - 1], st.chains[0]] }, Math.min(0.999, f), v);
   };
-  t.s.skin(t.torsoW, () => t.s.wrap(rings, { a0, a1: 360 - a0, nu, out: t.main, inn: t.trimDark, trim: o.torn ? undefined : t.trim, thick: 0.01, hem: o.torn ? t.torn(nu, o.torn) : undefined, w: hang }));
+  t.s.skin(t.torsoW, () => t.s.wrap(o.singe ? rings.map((r, i) => (i === rings.length - 1 ? { ...r, p: o.singe } : r)) : rings, { a0, a1: 360 - a0, nu, out, inn, trim: o.torn || o.out ? undefined : t.trim, thick: 0.01, hem: o.torn ? t.torn(nu, o.torn) : undefined, w: hang }));
   if (o.under) t.s.skin(t.torsoW, () => t.s.wrap(rings.map((r, i) => ({ ...r, y: r.y - i * 0.022, rx: r.rx - 0.012 - i * 0.004, rz: r.rz - 0.012 - i * 0.004 })), { a0: 0, a1: 360, nu, out: o.under!, inn: t.trimDark, trim: paint(0xe6e0e4), thick: 0.006, w: hang }));
-  if (o.pleats) t.s.skin(t.torsoW, () => { for (let a = 12; a < 360; a += 24) t.s.wrap(rings.map((r) => ({ ...r, rx: r.rx + 0.004, rz: r.rz + 0.004 })), { a0: a - 2.4, a1: a + 2.4, nu: 2, out: t.mainDark, inn: t.mainDark, thick: 0.004, w: hang }); });
+  if (o.pleats) t.s.skin(t.torsoW, () => { for (let a = 12; a < 360; a += 24) t.s.wrap(rings.map((r) => ({ ...r, rx: r.rx + 0.004, rz: r.rz + 0.004 })), { a0: a - 2.4, a1: a + 2.4, nu: 2, out: fold, inn: fold, thick: 0.004, w: hang }); });
 }
 
 export function robe(t: Tailor) {

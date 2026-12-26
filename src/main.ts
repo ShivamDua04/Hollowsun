@@ -11,6 +11,7 @@ import { SaveStore, type SaveState } from './save';
 import { loadSettings, saveSettings } from './settings';
 import { raycast, type Hit } from './raycast';
 import { itemGeometry, itemTint } from './rpg/icons';
+import { edgeElement, temper } from './rpg/tempering';
 import { itemMaterial, shared } from './materials';
 import { createTileTexture } from './textures';
 import { clamp } from './noise';
@@ -166,6 +167,7 @@ class Game {
     p.onStep = () => c.audio.step(this.groundSound());
     p.onLand = (v) => { c.audio.land(this.groundSound(), v); this.fallDamage(v); };
     p.onJump = () => c.audio.sfx('jump');
+    p.onAirJump = () => c.events.emit('airJump', {});
     p.onSplash = (v) => c.audio.splash(v);
 
     const home = c.world.gen.structures.spawn;
@@ -532,13 +534,13 @@ class Game {
 
   private motion(dt: number, forward: number, strafe: number) {
     const c = this.ctx, p = c.player, held = c.rpg.held, def = c.rpg.heldDef;
-    const key = held ? held.id + (held.enchants?.map((e) => e.id).join() ?? '') : '';
+    const key = held ? held.id + temper(held.level) + (held.enchants?.map((e) => e.id).join() ?? '') : '';
     if (key !== this.heldKey) {
       this.heldKey = key;
-      const element = held?.enchants?.length ? c.rpg.enchants.find((e) => e.id === held.enchants![0].id)?.element ?? null : null;
       c.hero.setBlock(def?.kind === 'block' ? +def.id.slice(6) : null);
-      c.hero.setWeapon(def?.kind === 'weapon' ? (def.id as never) : null, element ?? (def?.weapon && def.weapon.element !== 'steel' ? def.weapon.element : null));
+      c.hero.setWeapon(def?.kind === 'weapon' ? (def.id as never) : null, edgeElement(c.rpg, held), held?.level);
     }
+    c.hero.setGarb(c.rpg.garb);
     c.hero.update(dt, {
       pos: p.pos, yaw: p.yaw, pitch: p.pitch, move: _move.set(strafe, forward), speed: Math.hypot(p.vel.x, p.vel.z), vy: p.vel.y,
       onGround: p.onGround, sneaking: p.sneaking, sprinting: p.sprinting, swimming: p.inWater && !p.flying, flying: p.flying,

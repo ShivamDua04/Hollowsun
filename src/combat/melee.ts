@@ -3,6 +3,7 @@ import { ELEMENT_COLOR, type Actor, type Ctx } from '../core/contract';
 import type { Combat } from './combat';
 import { Execution } from './execution';
 import { Hits, type Zone } from './hits';
+import { edgeElement, temper, TRAIL } from '../rpg/tempering';
 import { AIR_FINISH, MOVESETS, PLUNGE, type Move, type Moveset } from './movesets';
 
 type Kind = 'light' | 'heavy' | 'sprint' | 'launcher' | 'air' | 'charge' | 'plunge';
@@ -65,7 +66,9 @@ export class Melee {
   /** Builders and rites have to wait while this is true. */
   get committed() { return this.active && !(this.swing && this.swing.since >= 0 && this.cancellable); }
   /** Small hits do not interrupt the current swing. */
-  get armored() { const s = this.swing; return !!s && ((!!s.move.armor && s.since < 0) || s.kind === 'plunge' || (s.kind === 'charge' && !!s.move.armor)); }
+  get armored() { const s = this.swing; return !!s && ((!!s.move.armor && s.since < 0) || s.kind === 'plunge' || (s.kind === 'charge' && !!s.move.armor) || this.unshaken); }
+  /** The Penitent Plate: a heavy cut that has begun cannot be stopped. */
+  get unshaken() { const s = this.swing; return !!s && this.ctx.rpg.wears('penitent-plate') && (s.kind === 'charge' || (s.kind === 'heavy' && s.since < 0)); }
   get moveScale() {
     const s = this.swing;
     if (this.execution.active || s?.kind === 'plunge') return 0;
@@ -218,7 +221,9 @@ export class Melee {
 
   private trail(s: Swing) {
     const { fx, hero } = this.ctx, imbue = this.hits.imbues[0];
-    fx.trail((b, t) => hero.blade(b, t), { color: imbue ? ELEMENT_COLOR[imbue.element] : s.power >= 1 ? ELEMENT_COLOR.cleave : ELEMENT_COLOR.steel, seconds: 0.12 + s.move.damage * 0.03, alive: () => this.swing === s && s.since < 0.07 + (s.move.echo?.length ?? 0) * 0.07 });
+    const { rpg } = this.ctx, tier = temper(rpg.held?.level), look = TRAIL[tier], own = tier ? edgeElement(rpg, rpg.held) : null;
+    const element = imbue?.element ?? (s.power >= 1 ? 'cleave' : own ?? 'steel');
+    fx.trail((b, t) => { hero.blade(b, t); if (tier) t.sub(b).multiplyScalar(look.reach).add(b); }, { color: ELEMENT_COLOR[element], boost: look.boost, seconds: (0.12 + s.move.damage * 0.03) * look.linger, alive: () => this.swing === s && s.since < 0.07 + (s.move.echo?.length ?? 0) * 0.07 });
   }
 
   private run(s: Swing, dt: number) {
@@ -273,7 +278,8 @@ export class Melee {
       const damage = Math.min(PLUNGE.maxDamage, PLUNGE.damage + fallen * PLUNGE.perBlock);
       this.slamFx(zone, 0.6 + 0.4 * power, ELEMENT_COLOR.steel);
       this.hits.chip(zone, true);
-      this.hits.strike(this.hits.gather(zone), { damage, poise: PLUNGE.poise, push: 8, lift: 7, weight: 0.7 + 0.3 * power, heavy: true }, zone);
+      const victims = this.hits.gather(zone), landed = this.hits.strike(victims, { damage, poise: PLUNGE.poise, push: 8, lift: 7, weight: 0.7 + 0.3 * power, heavy: true }, zone);
+      ctx.events.emit('swung', { kind: 'plunge', from: zone.from, dir: zone.dir, range: zone.angle, landed, victims });
       ctx.cam.shake(0.4 + 0.4 * power, 0.4);
       ctx.hero.stop('plunge');
       this.finish();
@@ -304,6 +310,7 @@ export class Melee {
       damage: m.damage * charge, poise: m.poise * charge, push: last ? m.push * (1 + s.power * 0.4) : 0.4, lift: last ? m.lift : 0.6, weight,
       heavy, crit: s.crit, critBonus: s.set.critBonus + (s.power >= 1 ? 0.15 : 0), juggle: s.kind === 'air' && m.lift >= 0,
     }, zone, s.target && victims.includes(s.target) ? s.target : undefined);
+    if (last) this.ctx.events.emit('swung', { kind: s.kind, from: zone.from, dir: zone.dir, range: zone.range, landed, victims });
     if (landed && s.kind === 'launcher') this.follow = 0.6;
     if (!victims.length) this.hits.scrape(zone);
     this.hits.chip(zone, heavy);

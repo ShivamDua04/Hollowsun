@@ -98,7 +98,8 @@ export class Defence {
     ctx.audio.sfx('ready', { pitch: 1.3 });
     ctx.post.flash(0xdfe8ff, 0.18, 0.3);
     ctx.cam.punch(-5);
-    combat.ghosts.emit(5, 0.03, 0xdfe8ff, { seconds: 0.4, strength: 0.6 });
+    const shadow = ctx.rpg.wears('crimson-haori');
+    combat.ghosts.emit(shadow ? 2 : 5, 0.03, shadow ? ELEMENT_COLOR.cleave : 0xdfe8ff, { seconds: shadow ? 0.75 : 0.4, strength: shadow ? 1 : 0.6 });
     combat.gainDread(14);
     combat.stamina = Math.min(combat.maxStamina, combat.stamina + DODGE_COST);
     combat.melee.afterDodge(true);
@@ -106,6 +107,7 @@ export class Defence {
     ctx.ui.damage(this.above(), 0, { text: 'PERFECT', element: 'frost' });
     if (d.source?.alive && !d.source.isBoss) d.source.applyStatus('chill', 1.2);
     this.protect(0.35);
+    ctx.events.emit('perfectDodge', { attacker: d.source });
   }
 
   private above() { const p = this.ctx.player.pos; return new THREE.Vector3(p.x, p.y + 2.1, p.z); }
@@ -129,6 +131,7 @@ export class Defence {
       if (parryable && this.guardFor <= this.window) { this.parry(d); return 0; }
       return this.block(d, parryable);
     }
+    if (ctx.rpg.wardOff(d)) { this.protect(0.5); return 0; }
     return this.take(d, 1);
   }
 
@@ -190,6 +193,7 @@ export class Defence {
     if (combat.dead) return n;
     ctx.fx.burst(at, { color: 0xffc27a, count: 14, speed: 7, size: 0.06, seconds: 0.3, gravity: 12 });
     ctx.audio.sfx('guard');
+    ctx.events.emit('blocked', { attacker: d.source });
     ctx.cam.shake(0.22);
     ctx.hitstop(0.04);
     combat.gainDread(3);
@@ -214,7 +218,7 @@ export class Defence {
     const share = n / combat.maxHp, big = share > 0.16;
     this.poise -= (d.poise ?? 12) * (armored ? 0.4 : 1);
     this.poiseRest = 2;
-    const broken = this.poise <= 0;
+    const broken = this.poise <= 0 && !combat.melee.unshaken;
     if (broken) this.poise = POISE;
     this.protect(broken ? 0.95 : AFTER_HIT);
     if (d.knockback) ctx.player.impulse(_a.copy(d.knockback).multiplyScalar(armored && !broken ? 0.25 : 1), broken ? 0.35 : 0.16);

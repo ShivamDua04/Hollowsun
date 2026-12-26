@@ -105,7 +105,6 @@ export class Notices {
   private pickup(id: string, count: number) {
     const def = this.ctx.rpg.items.get(id), old = this.items.get(id);
     if (!def) return;
-    if (def.rarity === 'sovereign') this.push({ kind: 'Sovereign relic', title: def.name, text: def.description, icon: `<img src="${this.ctx.rpg.icon(id)}" alt="">`, color: '#ffcf6b', seconds: 6 });
     if (old) { old.n += count; old.left = 3.4; old.count.textContent = `+${old.n}`; return; }
     const n = el('b', {}, `+${count}`), e = el('div', { class: 'pickup', data: { rarity: def.rarity } }, el('img', { attr: { src: this.ctx.rpg.icon(id), alt: '' } }), el('span', {}, def.name), n);
     this.pickups.append(e);
