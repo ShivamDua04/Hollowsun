@@ -355,8 +355,8 @@ export class Melee {
     const m = s.move, zone = this.zone(s), heavy = s.kind === 'heavy' || m.damage * m.poise >= 3;
     this.paint(s, zone);
     const victims = this.hits.gather(zone);
-    // A heavy that meets an enemy in its wind-up is a counter.
-    const counter = s.kind === 'heavy' && s.echoes === 0 && victims.some((a) => (a as Enemy).winding);
+    // A heavy that meets an enemy in its wind-up, or one laid bare, is a counter.
+    const counter = s.kind === 'heavy' && s.echoes === 0 && victims.some((a) => (a as Enemy).winding || a.hasStatus('bared'));
     const charge = s.kind === 'heavy' ? (1 + s.power * s.set.commit.power) * (counter ? COUNTER : 1) : 1;
     const weight = THREE.MathUtils.clamp((m.damage * charge - 0.5) / 3 + (this.set.pitch < 0.9 ? 0.12 : 0) + (counter ? 0.3 : 0), 0.05, 1);
     for (let i = 0; i < victims.length; i++) _hp[i] = victims[i].hp;

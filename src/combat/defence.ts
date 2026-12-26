@@ -5,6 +5,8 @@ import type { Combat } from './combat';
 const PARRY_SPAM = 0.07;
 const DODGE_COST = 20, DODGE_TIME = 0.26, DODGE_FRAMES = 0.32, PERFECT = 0.24, AFTER_HIT = 0.4;
 const POISE = 30;
+/** A perfect dodge into the attacker, from this close, steps through it and leaves it bare for a moment. */
+const THROUGH_REACH = 5, THROUGH_TIME = 1.2;
 const SHOT = new THREE.SphereGeometry(0.16, 10, 8), SHOT_GLOW = new THREE.MeshBasicMaterial({ color: 0xffe2b0 });
 
 /** Guard, parry, dodge and everything that happens when the player is hit. */
@@ -24,6 +26,8 @@ export class Defence {
   private mercy = 0;
   private poise = POISE;
   private poiseRest = 0;
+  /** Which way the last dodge went, flat and normalised. */
+  private heading = new THREE.Vector3();
 
   constructor(private ctx: Ctx, private combat: Combat) {}
 
@@ -86,6 +90,7 @@ export class Defence {
     // With no direction held: hop back from a locked enemy, otherwise go forward.
     if (!x && !y) y = combat.lockOn ? -1 : 1;
     p.dash(_a.set(-sin * y + cos * x, 0, -cos * y - sin * x), air ? 16 : 14.5, air ? 0.22 : DODGE_TIME, { float: air, exit: 5.4 });
+    this.heading.copy(_a).normalize();
     this.dodgeFor = 0;
     this.perfect = false;
     ctx.hero.play('dash');
@@ -111,8 +116,22 @@ export class Defence {
     combat.engage();
     ctx.ui.damage(this.above(), 0, { text: 'PERFECT', element: 'frost' });
     if (d.source?.alive && !d.source.isBoss) d.source.applyStatus('chill', 1.2);
+    this.stepThrough(d);
     this.protect(0.35);
     ctx.events.emit('perfectDodge', { attacker: d.source });
+  }
+
+  /** Dodging into the blow instead of away from it: the attacker is left bare, so the next heavy cut is a counter. */
+  private stepThrough(d: Damage) {
+    const a = d.source, p = this.ctx.player.pos;
+    if (!a?.alive || a.team === 'player') return;
+    _b.set(a.pos.x - p.x, 0, a.pos.z - p.z);
+    const far = _b.length();
+    if (far > THROUGH_REACH + a.radius || _b.normalize().dot(this.heading) < 0.55) return;
+    a.applyStatus('bared', THROUGH_TIME);
+    this.ctx.ui.damage(new THREE.Vector3(a.pos.x, a.pos.y + a.height + 0.6, a.pos.z), 0, { text: 'THROUGH', element: 'steel' });
+    this.ctx.fx.ring(new THREE.Vector3(a.pos.x, a.pos.y + a.height * 0.5, a.pos.z), { color: 0xfff4dc, radius: a.radius + 1.4, seconds: 0.3, width: 0.4 });
+    this.ctx.audio.sfx('swing', { at: a.pos, pitch: 0.6 });
   }
 
   private above() { const p = this.ctx.player.pos; return new THREE.Vector3(p.x, p.y + 2.1, p.z); }
@@ -267,4 +286,4 @@ export class Defence {
   }
 }
 
-const _a = new THREE.Vector3();
+const _a = new THREE.Vector3(), _b = new THREE.Vector3();

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Ctx } from '../../core/contract';
-import { Boss, TAU, dirOf, v3, type Lines, type Move } from './boss';
+import { ANSWER_WARN, Boss, TAU, dirOf, v3, type Lines, type Move } from './boss';
 import { arc, flare } from './kit/cloth';
 import type { Pose } from './kit/rig';
 import { outCubic, over, smooth, type Script } from './kit/script';
@@ -84,6 +84,18 @@ export class Nihil extends Boss {
   dispose() { for (const h of this.hands) h.root.traverse((o) => { if (o instanceof THREE.Mesh) (o.geometry as THREE.BufferGeometry).dispose(); }); super.dispose(); }
   protected handAt() { return this.look.eyes[0].getWorldPosition(v3()); }
   private get active() { return this.fighting || !this.alive ? this.phase * 2 : 2; }
+
+  /** Too near the throne: it presses the air flat around itself, as if closing a book. */
+  protected *rebuke(reach: number, k: number): Script {
+    const at = this.feet(), { ctx } = this;
+    this.track = 0; this.rig.pose(SPREAD, 0.12);
+    this.warnCircle(at, reach, ANSWER_WARN); this.glint(false, this.centre());
+    ctx.audio.sfx('void', { at: this.pos, pitch: 0.7, volume: 0.7 });
+    yield ANSWER_WARN;
+    this.rig.pose(PRESS, 0.08);
+    this.thud(at, reach); ctx.post.impact(0.4);
+    this.blast(this.centre(), reach, k, { push: 11, lift: 6, poise: 60 });
+  }
 
   transform(phase: number) {
     this.ctx.audio.sfx('void', { at: this.pos }); this.rig.rest(SPREAD, 0.7);

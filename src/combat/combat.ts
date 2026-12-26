@@ -38,6 +38,7 @@ export class Combat implements CombatApi {
   private tired = false;
   private later: { left: number; fn: () => void }[] = [];
   private aura = { level: -1, color: 0, wait: 0 };
+  private braced: { left: number; struck: (d: Damage) => void } | null = null;
 
   constructor(private ctx: Ctx) {
     const self = this;
@@ -46,7 +47,7 @@ export class Combat implements CombatApi {
       get pos() { return ctx.player.pos; }, get vel() { return ctx.player.vel; },
       get hp() { return self.hp; }, set hp(v) { self.hp = v; }, get maxHp() { return self.maxHp; }, set maxHp(_v) { /* comes from stats */ },
       get alive() { return !self.dead; },
-      takeDamage: (d) => (this.arts.intercept(d) ? 0 : this.defence.hurt(d)),
+      takeDamage: (d) => (this.arts.intercept(d) || this.caught(d) ? 0 : this.defence.hurt(d)),
       applyStatus: (kind: StatusKind, seconds: number, power?: number) => { if (!this.defence.safe && !this.protectedByScene) this.afflictions.apply(kind, seconds, power); },
       hasStatus: (kind) => this.afflictions.has(kind),
     };
@@ -96,6 +97,14 @@ export class Combat implements CombatApi {
   /** Short pause that a dodge has to wait for, after landing hard or being hit. */
   recover(seconds: number) { this.recovering = Math.max(this.recovering, seconds); }
   protect(seconds: number) { this.defence.protect(seconds); }
+  brace(seconds: number, struck: (d: Damage) => void) { this.braced = { left: seconds, struck }; }
+  /** A stance takes the first real blow meant for the player. */
+  private caught(d: Damage) {
+    const b = this.braced;
+    if (!b || this.dead || d.kind === 'dot' || d.kind === 'fall' || d.source?.team === 'player' || this.protectedByScene) return false;
+    this.braced = null; b.struck(d);
+    return true;
+  }
 
   aim(origin: THREE.Vector3, dir: THREE.Vector3) {
     const { player: p, camera: c, cam, world, actors, ui } = this.ctx, t = this.lockOn;
@@ -211,6 +220,7 @@ export class Combat implements CombatApi {
   update(dt: number) {
     const { ctx } = this, p = ctx.player, builder = ctx.mode === 'builder';
     if (dt <= 0) return;
+    if (this.braced && ((this.braced.left -= dt) <= 0 || this.dead)) this.braced = null;
     if (this.maxHp > this.knownMax && !this.dead) this.hp += this.fresh ? this.maxHp - this.hp : this.knownMax ? this.maxHp - this.knownMax : 0;
     this.fresh = false;
     this.knownMax = this.maxHp;

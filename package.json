@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "node tools/smoke.mjs && node tools/lessons.mjs && node tools/home.mjs && node tools/reactions.mjs && node tools/garb.mjs && node tools/feel.mjs && node tools/mash.mjs && node tools/raids.mjs && node tools/chain.mjs && node tools/stakes.mjs && node tools/report.mjs && node tools/sound.mjs && node tools/survivors.mjs && node tools/eclipse.mjs && node tools/arts.mjs && node tools/wardens.mjs && node tools/rush.mjs && node tools/controls.mjs"
+    "test": "node tools/smoke.mjs && node tools/lessons.mjs && node tools/home.mjs && node tools/reactions.mjs && node tools/garb.mjs && node tools/feel.mjs && node tools/mash.mjs && node tools/raids.mjs && node tools/chain.mjs && node tools/stakes.mjs && node tools/report.mjs && node tools/sound.mjs && node tools/survivors.mjs && node tools/eclipse.mjs && node tools/arts.mjs && node tools/wardens.mjs && node tools/rush.mjs && node tools/controls.mjs && node tools/powers.mjs"
   },
   "dependencies": {
     "three": "^0.188.0"

@@ -31,6 +31,41 @@ export function skyStrike(k: Cast, at: V3, size: number, main = true) {
   }
 }
 
+/** How long Second Thunder waits for a dodge. */
+const PRIMED = 2.4;
+export const afterclap: Rite = {
+  def: {
+    id: 'afterclap', name: 'Second Thunder', school: 'storm', cost: 12, cooldown: 4, input: 'tap', unlock: { level: 9 },
+    description: 'Hold a storm in your skin for a moment. Dodge a blow at the last instant and it falls on the one who swung. Dodge nothing and it was only weather.',
+  },
+  lock: 0.25,
+  *run(k) {
+    const { fx, ctx } = k;
+    k.pose('castSign', 1.6);
+    k.sfx('zap', undefined, { pitch: 1.4, volume: 0.6 });
+    const seen: { by: Actor | null; struck: boolean } = { by: null, struck: false };
+    const stop = ctx.events.on('perfectDodge', (e) => { if (!seen.struck) { seen.struck = true; seen.by = e.attacker; } });
+    const c = k.chest(), skin = fx.ward(c, { color: k.color, radius: 0.95, seconds: PRIMED + 0.1, bright: 0.35 });
+    try {
+      for (let t = 0; t < PRIMED && !seen.struck;) {
+        t += yield 0;
+        skin.move(k.chest(c));
+        if (Math.random() < 0.35) { const r = () => c.clone().add(vec(rand(-0.7, 0.7), rand(-0.9, 0.9), rand(-0.7, 0.7))); fx.lightning(r(), r(), { color: k.color, width: 0.02, seconds: 0.12, branches: 0, jag: 0.6 }); }
+      }
+    } finally { stop(); skin.kill(); }
+    if (!seen.struck) { fx.burst(k.chest(), { color: k.color, count: 8, speed: 2, size: 0.05, seconds: 0.3 }); return; }
+    ctx.combat.dread = Math.min(ctx.combat.maxDread, ctx.combat.dread + 12);
+    const foe = seen.by;
+    if (!foe?.alive || foe.team === 'player') return;
+    yield 0.12;
+    const at = k.ground(foe.pos.clone());
+    k.sfx('thunder', at); ctx.post.flash(WHITE, 0.3, 0.15); k.quake(at, 0.6, 0.35); ctx.hitstop(0.07);
+    skyStrike(k, at, 1.2);
+    fx.play(crackle(k, () => middle(foe), 0.6, 1));
+    k.strike(foe, 58, k.feet, { push: 3, lift: 3, poise: 85, status: 'shock', seconds: 3, power: 4 });
+  },
+};
+
 export const forkfang: Rite = {
   def: {
     id: 'forkfang', name: 'Forked Tongue', school: 'storm', cost: 14, cooldown: 1.8, input: 'tap', unlock: { level: 2 },
@@ -211,4 +246,4 @@ export const bridalspear: Rite = {
   },
 };
 
-export const STORM: Rite[] = [forkfang, heavensnail, thunderstep, bridalspear];
+export const STORM: Rite[] = [forkfang, heavensnail, afterclap, thunderstep, bridalspear];
