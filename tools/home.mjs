@@ -173,7 +173,8 @@ try {
     return { home: [h.hearth.x, h.hearth.y, h.hearth.z], old: c.world.get(...a), fresh: c.world.get(...b), prompt: c.interactables.get(`hearth:${a}`).prompt, wake: Math.hypot(game.spawnPoint.x - b[0], game.spawnPoint.z - b[2]) };
   }, [at.hearth, at.second]);
   check('a second hearth moves home, and the first goes cold', String(second.home) === String(at.second) && second.old === 89 && second.fresh === 88 && /instead/.test(second.prompt) && second.wake < 5, second);
-  const snap = () => { const h = game.ctx.rpg.homestead.serialize(); return JSON.stringify({ ...h, spawn: game.spawnPoint.toArray().map((v) => +v.toFixed(3)) }); };
+  // Time near the hearth keeps counting, so it is left out.
+  const snap = () => { const h = game.ctx.rpg.homestead.serialize(); h.raids.calm = 0; return JSON.stringify({ ...h, spawn: game.spawnPoint.toArray().map((v) => +v.toFixed(3)) }); };
   const before = await g.js(snap); await g.js(() => game.save());
   await g.page.reload(); await enter();
   const after = await g.js(async ([a, b, box]) => { const c = game.ctx; await step(1); return { models: c.rpg.homestead.props.size, blocks: [c.world.get(...a), c.world.get(...b), c.world.get(...box)], linked: c.rpg.homestead.stored('hollow-iron') }; }, [at.hearth, at.second, at.box]);

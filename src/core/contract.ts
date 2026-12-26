@@ -382,11 +382,22 @@ export interface PlayerStats {
 }
 export interface SkillDef { id: string; name: string; description: string; max: number; cost: (rank: number) => number; needs?: string; branch?: string; tier?: number }
 
+/** How well hidden and how well built a hearth is, as the dead see it. */
+export interface Safety {
+  /** 0..100. */
+  score: number;
+  word: 'Hidden' | 'Quiet' | 'Exposed' | 'Hunted';
+  /** The changes that would help most, best first, as short phrases. */
+  fixes: string[];
+}
+
 /** The player's own place: a hearth to wake at, strongboxes to fill and weapons on show. */
 export interface HomesteadApi {
   /** The burning hearth, or null. `stand` is where a traveller arrives. */
   readonly hearth: { readonly x: number; readonly y: number; readonly z: number; readonly stand: THREE.Vector3 } | null;
   nearHearth(x: number, z: number, radius: number): boolean;
+  /** Last judgement of the burning hearth, or null before there is one. Raids come more often to a poor one. */
+  readonly safety: Safety | null;
   /** The strongbox being looked into. `linked` ones can be used from any forge or altar. */
   readonly box: { readonly slots: readonly (ItemStack | null)[]; readonly linked: boolean } | null;
   /** Sets down the furniture in hand. Says why when it cannot. */

@@ -20,7 +20,7 @@ export class HearthProp extends Prop {
   private seed: number;
   private lit = 0; private kick = 0;
 
-  constructor(ctx: Ctx, at: Spot, private burning: () => boolean, private use: () => void) {
+  constructor(ctx: Ctx, at: Spot, private burning: () => boolean, private label: () => string, private use: () => void) {
     super(ctx, keyOf('hearth', at), at);
     this.seed = seedOf(at);
     this.lit = burning() ? 1 : 0;
@@ -30,7 +30,7 @@ export class HearthProp extends Prop {
     this.refresh();
   }
 
-  refresh() { this.offer(this.burning() ? 'Rest at your hearth' : 'Light this hearth instead', this.use); }
+  refresh() { this.offer(this.label(), this.use); }
   flare() { this.kick = 1; }
 
   protected tick(dt: number, glow: Glow) {

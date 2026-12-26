@@ -99,6 +99,8 @@ export class Coach {
     const slot = this.bestSlot(), cost = slot >= 0 ? r.upgradeCost(slot) : null;
     if (told('forge') && cost && cost.ash > 0 && r.ash >= cost.ash && cost.needs.every((n) => r.stock(n.id) >= n.count)) if (this.tip('forge', 6, [], `You can afford ${r.items.get(r.slots[slot]!.id)!.name} +${(r.slots[slot]!.level ?? 0) + 1}. Visit Maren’s forge`)) return;
     if (told('lamp') && !r.homestead.hearth && !r.count('hearth') && r.recipes.some((x) => x.out.id === 'hearth' && r.canCraft(x))) if (this.tip('hearth', 2, ['Tab'], 'You have the parts for a hearth. Make one, and wherever you put it is home', 6)) return;
+    const safe = r.homestead.safety;
+    if (safe && (safe.word === 'Exposed' || safe.word === 'Hunted') && this.tip('raid-risk', 1, ['E'], `The dead can find this hearth: ${safe.word}. They raid it while you are here. Look at the hearth to see what would help`, 7)) return;
     const two = foundCount(ctx) ? null : pair(ctx);
     if (two && this.tip('pair', 2, two.keys, two.text, 5.5)) return;
     if (r.charms.some((x) => !x) && r.slots.some((s) => s && r.items.get(s.id)?.kind === 'charm')) this.tip('charm', 3, ['Tab'], 'A charm in the bag does nothing. Double-click it to wear it');
