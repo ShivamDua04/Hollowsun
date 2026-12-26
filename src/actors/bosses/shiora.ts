@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Ctx, Damage } from '../../core/contract';
-import { Boss, Minion, TAU, dirOf, v3, type Lines, type Move } from './boss';
+import { ANSWER_WARN, Boss, Minion, TAU, dirOf, v3, type Lines, type Move } from './boss';
 import { arc, flare, type Cloth } from './kit/cloth';
 import { Floater, SWORD, slender } from './kit/figure';
 import { Crystals } from './kit/props';
@@ -67,6 +67,20 @@ export class Shiora extends Boss {
     this.aura.strength = 0.2;
   }
   dispose() { this.crystals.dispose(); super.dispose(); }
+
+  /** A finger to her lips. The rest in the music freezes everything standing next to her. */
+  protected *rebuke(reach: number, k: number): Script {
+    const at = this.feet(), { ctx } = this;
+    this.track = 0; this.rig.pose(HUSH, 0.12);
+    this.warnCircle(at, reach, ANSWER_WARN); this.glint(false, this.centre());
+    ctx.audio.sfx('whisper', { at: this.pos, pitch: 1.3 });
+    yield ANSWER_WARN;
+    this.rig.pose(DOWNBEAT, 0.08);
+    ctx.audio.sfx('ice', { at: this.pos }); ctx.audio.sfx('shatter', { at: this.pos, volume: 0.6, pitch: 1.3 }); ctx.cam.shake(0.4);
+    ctx.fx.ring(v3(at.x, at.y + 0.15, at.z), { color: ICE, radius: reach, seconds: 0.4, width: 1.2 });
+    ctx.fx.burst(v3(at.x, at.y + 0.3, at.z), { color: ICE, count: 40, speed: 9, size: 0.1, gravity: 10, seconds: 0.6, dir: v3(0, 1, 0), spread: 1.3 });
+    this.blast(this.centre(), reach, k, { push: 8, lift: 2, poise: 60, status: { kind: 'chill', seconds: 1.6 } });
+  }
 
   transform(phase: number) {
     this.ctx.audio.sfx('shatter', { at: this.pos, pitch: 1.2 }); this.ctx.audio.sfx('ice', { at: this.pos });

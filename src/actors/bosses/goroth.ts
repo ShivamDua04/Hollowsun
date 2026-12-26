@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import * as B from '../../blocks';
 import type { Ctx, Damage } from '../../core/contract';
-import { Boss, TAU, v3, type Lines, type Move } from './boss';
+import { ANSWER_WARN, Boss, TAU, v3, type Lines, type Move } from './boss';
 import { arc, flare } from './kit/cloth';
 import { sunGeometry, sunMaterial } from './kit/sun';
 import type { Pose } from './kit/rig';
@@ -69,6 +69,20 @@ export class Goroth extends Boss {
     this.aura.strength = 0.12; this.skin.u.uGlow.value = 1.5;
   }
 
+  /** Anyone who lives at his knees gets his shoulder: the door bangs open, he leans in, and the whole furnace moves one step. */
+  protected *rebuke(reach: number, k: number): Script {
+    const at = this.feet();
+    this.track = 0; this.doorWant = 1; this.belch(10);
+    this.rig.pose({ ...COIL, spine: [-30, -20, 0], chest: [-14, -36, 0], head: [20, 30, 0] }, 0.14);
+    this.warnCircle(at, reach, ANSWER_WARN); this.glint(false, this.centre());
+    this.ctx.audio.sfx('charge', { at: this.pos, pitch: 0.45 });
+    yield ANSWER_WARN;
+    this.rig.pose({ ...SMASH, spine: [-30, 30, 0] }, 0.08, outCubic);
+    yield* this.rush(this.forward(), 1.2, 0.08);
+    this.quake(at, 0.9); this.blast(this.centre(), reach, k, { push: 14, lift: 4, poise: 60 });
+    this.doorWant = this.phase === 3 ? 1 : 0;
+  }
+
   transform(phase: number) {
     this.ctx.audio.sfx('explosion', { at: this.pos }); this.ctx.audio.sfx('fire', { at: this.pos });
     this.ctx.fx.explosion(this.centre(), { color: FIRE, radius: 5, seconds: 0.7 });
@@ -107,7 +121,8 @@ export class Goroth extends Boss {
 
   protected soak(d: Damage): number {
     if (!this.pieces) return 1.1;
-    this.armour -= d.amount * (0.5 + (d.poise ?? 10) / 60);
+    // A cut on the opening finds the seams.
+    this.armour -= d.amount * (0.5 + (d.poise ?? 10) / 60) * (this.open ? 2 : 1);
     if (this.armour <= 0) this.breakArmour();
     else if (d.kind !== 'dot') this.ctx.audio.sfx('guard', { at: this.pos, pitch: 0.5, volume: 0.5 });
     return 0.55;
@@ -124,11 +139,11 @@ export class Goroth extends Boss {
   private belch(n = 6) { for (const v of this.look.vents) { const p = v.getWorldPosition(v3()); this.ctx.fx.smoke(p, { color: 0x1a1210, count: Math.ceil(n / 3), size: 1.2, seconds: 1.8, rise: 3 }); this.ctx.fx.burst(p, { color: FIRE, count: n, speed: 5, size: 0.12, seconds: 0.9, dir: v3(0, 1, 0), spread: 0.4, gravity: 3 }); } }
   /** Leaves a pool that burns for a while. Pools add up, so the safe floor shrinks and moves. */
   private pool(at: THREE.Vector3, radius: number, seconds = 7 + this.phase * 2) {
-    if (this.heat.length <= 5 + this.phase * 2) this.hazard(this.molten(at.clone(), radius, seconds));
+    if (this.heat.length <= 2 + this.phase * 2) this.hazard(this.molten(at.clone(), radius, seconds));
   }
   private *molten(at: THREE.Vector3, radius: number, seconds: number): Script {
     this.heat.push(at);
-    try { yield* this.burning(at, radius, seconds, 0.35, { style: 'molten', warn: 0.8, hit: { status: { kind: 'burn', seconds: 1.5, power: 2 } } }); } finally { this.heat = this.heat.filter((h) => h !== at); }
+    try { yield* this.burning(at, radius, seconds, 0.25, { style: 'molten', warn: 0.8, hit: { status: { kind: 'burn', seconds: 1.5, power: 2 } } }); } finally { this.heat = this.heat.filter((h) => h !== at); }
   }
   private scorch(at: THREE.Vector3, r: number, id: number) {
     const cells: [number, number, number, number][] = [], w = this.ctx.world, y = Math.round(at.y) - 1;
@@ -144,7 +159,7 @@ export class Goroth extends Boss {
 
   // --- Attacks ------------------------------------------------------------
 
-  /** Overhead bell. The strike is slow, the ring it sends out is not. */
+  /** Overhead bell. The strike is slow, the ring it sends out from the second phase on is not. */
   private *slam(): Script {
     const times = this.phase === 1 ? 1 : 2;
     for (let i = 0; i < times; i++) {
@@ -158,8 +173,8 @@ export class Goroth extends Boss {
       this.rig.pose(SMASH, 0.14, inCubic); this.smear(this.look.hammerBase, this.look.hammerTop, 0.3); this.ctx.audio.sfx('swingHeavy', { at: this.pos, pitch: 0.6 });
       yield 0.13;
       this.quake(at, 1.1); this.blast(v3(at.x, at.y + 0.8, at.z), 3, 1.5, { lift: 6, push: 9 });
-      this.hazard(this.wave(at, { radius: 15, speed: 11, k: 0.75 }));
-      this.pool(at, 2.6);
+      // From the second phase the bell also rings out along the floor, and the ground it struck keeps burning.
+      if (this.phase > 1) { this.hazard(this.wave(at, { radius: 15, speed: 11, k: 0.75 })); this.pool(at, 2.6); }
       yield* this.hold(0.5);
     }
     yield* this.hold(1.15);

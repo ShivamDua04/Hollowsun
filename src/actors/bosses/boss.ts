@@ -11,13 +11,29 @@ import { Skin } from './kit/skin';
 /** Cuts in one run before a Sovereign answers: a full light string. Dodge after it and the answer misses. */
 const PRESS_LIMIT = 4;
 /** A pause this long between cuts ends the run. A dodge or a step back is enough. */
-const PRESS_GAP = 1.4;
+const PRESS_GAP = 1.1;
 /** How long the answer glows before it bursts: long enough to read and dodge. */
-const ANSWER_WARN = 0.42;
+export const ANSWER_WARN = 0.42;
 /** What a cut past a full string still does, until the player steps out of the run. */
 const GLANCE = 0.3;
 /** Share of a light cut's stagger a Sovereign feels. */
 const LIGHT_POISE = 0.4;
+/** Each answer the player stands through, never stepping out, hits this much harder than the last. */
+const ANSWER_GROWS = 0.35;
+/** Seconds in a Sovereign's face, never stepping out, before it answers that too. */
+const HUG_LIMIT = 4.5;
+/** How close counts as in its face, past its own radius. */
+const HUG_REACH = 2;
+/** What the answer to standing close does, against 3.2 for cutting without pause. */
+const HUG_K = 2;
+/** A rite it saw this recently is braced for. Each recast in the window does less. */
+const SEEN_TIME = 8, SEEN_K = [1, 0.5, 0.3];
+/** How long a rite's damage belongs to the cast that made it. */
+const SEEN_HOLD = 2.5;
+/** A dodge this close to the blow is a read. */
+const READ_EARLY = 0.4, READ_LATE = 0.45;
+/** After a read dodge or a parry it stands open: cuts bite harder, shake it properly and do not count as pressing. */
+const OPEN_TIME = 2.5, OPEN_K = 1.5;
 
 export interface Move {
   id: string; run: () => Script;
@@ -99,6 +115,19 @@ export abstract class Boss extends Enemy {
   private pressedAt = -9;
   private answerAt = -9;
   private answering = false;
+  /** Answers in a row that the player stood through. */
+  private stood = 0;
+  /** Seconds the player has stood in its face since last stepping out. */
+  private hug = 0;
+  /** The last rite it saw, how often it has seen it lately, and until when that rite's damage is dulled. */
+  private seen = new Map<string, number>();
+  private riteK = 1; private riteUntil = -9;
+  /** When the player last began a dodge, and last got hurt by this body. */
+  private dodgedAt = -9; private hurtAt = -9; private wasDodging = false;
+  /** The glint already judged as read or not. */
+  private judged = -9;
+  /** Open after being read, until this time. */
+  private openUntil = -9;
   private ulting = false;
   private off: () => void;
 
@@ -117,9 +146,12 @@ export abstract class Boss extends Enemy {
     this.root.add(this.body);
     this.stage.add(this.aura.mesh, this.threads.mesh);
     ctx.scene.add(this.stage);
-    const parried = ctx.events.on('parry', (e) => { if (e.attacker === this) { this.onParried(); this.pressure = this.run = 0; } });
+    const parried = ctx.events.on('parry', (e) => { if (e.attacker === this) { this.onParried(); this.pressure = this.run = 0; this.opened(); } });
     const blocked = ctx.events.on('blocked', (e) => { if (e.attacker === this) this.pressure = this.run = 0; });
-    this.off = () => { parried(); blocked(); };
+    const dodged = ctx.events.on('perfectDodge', (e) => { if (e.attacker === this) this.opened(); });
+    const hurt = ctx.events.on('damage', (e) => { if (e.target === ctx.combat.actor && e.dealt > 0 && e.info.source === this) this.hurtAt = ctx.time; });
+    const cast = ctx.events.on('cast', (e) => this.saw(e.rite.id));
+    this.off = () => { parried(); blocked(); dodged(); hurt(); cast(); };
   }
 
   // --- For subclasses -----------------------------------------------------
@@ -175,7 +207,7 @@ export abstract class Boss extends Enemy {
     const dazed = this.hasStatus('dazed');
     if (this.track > 0) this.faceTowards(this.target.pos, this.track * (this.hasStatus('blind') ? 0.2 : 1) * (dazed ? 0.5 : 1), dt);
     // A dodge ends the run: the player is reading the fight, not leaning on the button.
-    if (this.ctx.combat.dodging) this.pressure = this.run = 0;
+    this.watch(dt);
     // Mid-move too: a Sovereign drops what it was doing to answer someone who will not stop cutting.
     if (this.fighting && this.main.busy && this.pressed && this.staggered <= 0 && !this.ascending && !this.ulting && !this.answering) { this.interrupt(); this.main.run(this.answer()); }
     if (this.fighting && !this.main.busy) this.main.run(this.nextTurn());
@@ -189,7 +221,7 @@ export abstract class Boss extends Enemy {
     const wild = this.hp < this.maxHp * 0.12 ? 0.6 : 1;
     const rules = this.ctx.stakes.rules;
     // On Hard it sometimes goes straight from one attack into the next, with no opening between.
-    if (this.pressed) { yield* this.answer(); return; }
+    if (this.pressed || this.hugged) { yield* this.answer(); return; }
     if (!this.chained && Math.random() < rules.chain) this.chained = true;
     else { this.chained = false; yield* this.prowl((this.pauses[this.phase - 1] ?? 0.6) * rules.recovery * wild * (0.8 + Math.random() * 0.4)); }
     if (this.phase === this.phases && (this.ultAt < 0 ? this.hp < this.maxHp * (this.gates[this.phases - 2] * 0.8) : this.fightTime - this.ultAt > rules.ultimateEvery)) {
@@ -232,23 +264,54 @@ export abstract class Boss extends Enemy {
   }
   /** Too many cuts in a row: it stops caring about them and answers. */
   private get pressed() { return this.pressure >= PRESS_LIMIT && this.ctx.time - this.pressedAt < PRESS_GAP && this.ctx.time - this.answerAt > 1.2; }
+  /** Someone who never leaves its face gets answered between moves, cutting or not. */
+  private get hugged() { return this.hug > HUG_LIMIT && this.ctx.time - this.answerAt > 1.2; }
+  /** Open after a read: the next cuts are free. */
+  get open() { return this.ctx.time < this.openUntil && this.staggered <= 0; }
+
+  /** Reads the player each frame: dodges end runs and close stands, and a dodge on the beat opens it up. */
+  private watch(dt: number) {
+    const { ctx } = this, t = ctx.time, dodging = ctx.combat.dodging;
+    if (dodging && !this.wasDodging) { this.dodgedAt = t; this.pressure = this.run = 0; this.hug = 0; this.stood = 0; }
+    this.wasDodging = dodging;
+    const close = this.fighting && this.staggered <= 0 && this.distTo(this.target) < this.radius + HUG_REACH;
+    this.hug = close ? this.hug + dt : Math.max(0, this.hug - dt * 2);
+    // The blow has passed: was it read?
+    const g = this.glintAt;
+    if (g !== this.judged && t > g + READ_LATE && this.fighting) {
+      this.judged = g;
+      if (this.dodgedAt > g - READ_EARLY && this.dodgedAt < g + READ_LATE && this.hurtAt < this.dodgedAt) this.opened();
+    }
+  }
+  /** Read: it stands open for a moment. */
+  private opened() {
+    const { ctx } = this;
+    if (!this.fighting || this.open || this.ascending || this.ulting) return;
+    this.openUntil = ctx.time + OPEN_TIME; this.pressure = this.run = 0;
+    ctx.ui.damage(this.centre().setY(this.pos.y + this.height + 0.3), 0, { text: 'OPEN', element: 'steel' });
+    ctx.fx.ring(v3(this.pos.x, this.arena.floor(this.pos.x, this.pos.z) + 0.12, this.pos.z), { color: 0xfff2d8, radius: this.radius + 1.6, seconds: 0.35, width: 0.5 });
+    ctx.audio.sfx('ready', { at: this.pos, pitch: 0.8, volume: 0.6 });
+    if (!ctx.flags.has('tip:open')) { ctx.flags.add('tip:open'); ctx.ui.toast('Dodge on the blow and it stands open. Cut now.'); }
+  }
+  /** It braces for a rite it saw a moment ago. */
+  private saw(id: string) {
+    if (!this.fighting) return;
+    const t = this.ctx.time, last = this.seen.get(id) ?? -99, times = t - last < SEEN_TIME ? (this.seenCount.get(id) ?? 0) + 1 : 0;
+    this.seen.set(id, t); this.seenCount.set(id, times);
+    this.riteK = SEEN_K[Math.min(times, SEEN_K.length - 1)]; this.riteUntil = t + SEEN_HOLD;
+    if (times === 1 && !this.ctx.flags.has('tip:seen')) { this.ctx.flags.add('tip:seen'); this.ctx.ui.toast('It has seen that rite. Wait, or use another.'); }
+  }
+  private seenCount = new Map<string, number>();
 
   /** The answer to a player who will not stop swinging: a short flare, then a burst around the body that only a dodge escapes. Afterwards it is open for a moment, so stepping out and back in pays. */
   private *answer(): Script {
-    this.pressure = 0; this.answerAt = this.ctx.time; this.answering = true;
+    const pressed = this.pressure >= PRESS_LIMIT;
+    this.pressure = 0; this.hug = 0; this.answerAt = this.ctx.time; this.answering = true;
     try {
     this.steady = true; this.track = 0;
-    const { ctx } = this, at = this.feet(), reach = Math.max(3.8, this.radius + 3);
-    this.rig.pose(this.staggerPose, 0.12);
-    this.glint(false, this.centre());
-    this.warnCircle(at, reach, ANSWER_WARN);
-    yield ANSWER_WARN;
-    this.rig.pose({}, 0.08);
-    ctx.audio.sfx('hitHeavy', { at: this.pos }); ctx.cam.shake(0.45);
-    ctx.fx.ring(v3(at.x, at.y + 0.15, at.z), { color: this.color, radius: reach, seconds: 0.3, width: 1.2 });
-    ctx.fx.burst(this.centre(), { color: this.color, count: 36, speed: 10, size: 0.14, seconds: 0.5 });
-    const caught = this.ctx.combat.hp;
-    this.blast(this.centre(), reach, 3.2, { push: 10, lift: 3, poise: 60 });
+    const { ctx } = this, reach = Math.max(3.8, this.radius + 3), caught = this.ctx.combat.hp;
+    // Patience runs out: each answer stood through without stepping out lands harder. Standing close is shoved, not punished.
+    yield* this.rebuke(reach, (pressed ? 3.2 : HUG_K) * (1 + ANSWER_GROWS * Math.min(3, this.stood++)));
     this.steady = false;
     // Caught by it, the next attack follows with no opening. Dodged, it stands open.
     if (this.ctx.combat.hp < caught) {
@@ -257,6 +320,23 @@ export abstract class Boss extends Enemy {
     } else yield 0.55;
     this.track = 5;
     } finally { this.answering = false; }
+  }
+
+  /**
+   * The answer itself, in the Sovereign's own manner: a warning the colour of a dodge for ANSWER_WARN
+   * seconds, then a blow around the body that only stepping out escapes. `k` scales its damage.
+   */
+  protected *rebuke(reach: number, k: number): Script {
+    const { ctx } = this, at = this.feet();
+    this.rig.pose(this.staggerPose, 0.12);
+    this.glint(false, this.centre());
+    this.warnCircle(at, reach, ANSWER_WARN);
+    yield ANSWER_WARN;
+    this.rig.pose({}, 0.08);
+    ctx.audio.sfx('hitHeavy', { at: this.pos }); ctx.cam.shake(0.45);
+    ctx.fx.ring(v3(at.x, at.y + 0.15, at.z), { color: this.color, radius: reach, seconds: 0.3, width: 1.2 });
+    ctx.fx.burst(this.centre(), { color: this.color, count: 36, speed: 10, size: 0.14, seconds: 0.5 });
+    this.blast(this.centre(), reach, k, { push: 10, lift: 3, poise: 60 });
   }
 
   /** Health at which the next phase begins. */
@@ -298,7 +378,7 @@ export abstract class Boss extends Enemy {
     const side = Math.random() < 0.5 ? -1 : 1, d = v3();
     for (let t = 0; t < seconds || (this.distTo(this.target) > this.range + 7 && t < seconds + 1.4);) {
       const dt = yield; t += dt;
-      if (this.pressed) return;
+      if (this.pressed || this.hugged) return;
       const gap = this.distTo(this.target), k = THREE.MathUtils.clamp((gap - this.range) / 2, -0.8, 1), fast = gap > this.range + 5 ? 1.9 : 1;
       this.dirTo(this.target, d);
       this.walk(d.x * k - d.z * side * 0.45, d.z * k + d.x * side * 0.45, this.stats.speed * fast, dt);
@@ -312,21 +392,25 @@ export abstract class Boss extends Enemy {
 
   takeDamage(d: Damage): number {
     if (!this.fighting || this.immune || this.ascending) return 0;
-    const open = this.staggered > 0 ? 1.25 : 1, mark = this.hasStatus('marked') ? 1.3 : 1;
+    const mine = d.kind === 'melee' && d.source === this.ctx.combat.actor, read = mine && this.open;
+    const open = this.staggered > 0 ? 1.25 : read ? OPEN_K : 1, mark = this.hasStatus('marked') ? 1.3 : 1;
     let amount = d.amount * this.soak(d) * open;
+    // A rite it has just seen is braced for.
+    if (d.kind === 'rite' && d.source === this.ctx.combat.actor && this.ctx.time < this.riteUntil) amount *= this.riteK;
     // Cuts past a full string, without ever stepping out, glance off.
-    const mine = d.kind === 'melee' && d.source === this.ctx.combat.actor;
-    if (mine && this.run >= PRESS_LIMIT && this.staggered <= 0) { amount *= GLANCE; this.ctx.fx.burst(this.centre(), { color: 0x9a948a, count: 5, speed: 3, size: 0.07, seconds: 0.2 }); }
+    if (mine && !read && this.run >= PRESS_LIMIT && this.staggered <= 0) { amount *= GLANCE; d.glanced = true; this.ctx.fx.burst(this.centre(), { color: 0x9a948a, count: 5, speed: 3, size: 0.07, seconds: 0.2 }); }
     // A single huge hit may not skip a phase.
     if (this.phase < this.phases) amount = Math.min(amount, Math.max(1, (this.hp - this.gate) / mark));
     // Light cuts barely shake a Sovereign. It breaks to parries, heavy cuts, rites and reactions: to reading it, not to clicking.
-    const poise = this.steady ? 0 : d.kind === 'melee' && !d.heavy ? (d.poise ?? 10) * LIGHT_POISE : d.poise;
+    const poise = this.steady ? 0 : d.kind === 'melee' && !d.heavy && !read ? (d.poise ?? 10) * LIGHT_POISE : d.poise;
     const dealt = super.takeDamage({ ...d, amount, poise });
-    if (dealt > 0 && d.kind === 'melee' && d.source === this.ctx.combat.actor) this.pressedBy();
+    if (dealt > 0 && mine && !read) this.pressedBy();
     if (this.alive && this.phase < this.phases && this.hp <= this.gate + 1) { this.interrupt(); this.staggered = 0; }
     return dealt;
   }
   applyStatus(kind: StatusKind, seconds: number, power = 1) {
+    // Laid bare by a stance or a knot, it stands open as if read.
+    if (kind === 'bared') this.opened();
     // Bosses are pushed towards breaking instead of being stunned outright.
     if (kind === 'stagger') {
       // An execution on a broken boss holds it down until the blow lands.
