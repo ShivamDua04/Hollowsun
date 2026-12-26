@@ -1,12 +1,12 @@
 import type { SkillDef } from '../core/contract';
 import type { PartialMods } from './mods';
 
-export type Branch = 'Blade' | 'Rite' | 'Body';
+export type Branch = 'Blade' | 'Rite' | 'Body' | 'Chain';
 export interface SkillNode extends SkillDef {
   branch: Branch;
   /** Depth in the tree, 0 for the root. */
   tier: number;
-  /** Bonus per rank. Skills without one are triggered effects in procs.ts. */
+  /** Bonus per rank. Skills without one are triggered effects in procs.ts, or read by the grave chain. */
   mods?: PartialMods;
 }
 
@@ -46,6 +46,18 @@ const TREE: Record<Branch, Row[]> = {
     ['body-slow', 'Slow Sip', 2, 1, 'body-flask', 'Flasks heal 15% more per rank.', { flaskHeal: 0.15 }],
     ['body-sky', 'Third Step', 1, 3, 'body-step', 'Jump one more time in the air.', { airJumps: 1 }],
     ['body-wick', 'Last Wick', 1, 3, 'body-slow', 'Once per rest, falling below 25% health heals 40% and throws enemies back.'],
+  ],
+  // Read by src/combat/chain: ways of moving, for anyone who would rather not stand still.
+  Chain: [
+    ['chain-reach', 'Long Burial', 3, 1, undefined, 'The chain reaches 4 blocks further per rank.'],
+    ['chain-quick', 'Quick Hands', 2, 1, 'chain-reach', 'The chain is ready again 25% sooner per rank.'],
+    ['chain-strike', 'Reel Strike', 1, 2, 'chain-reach', 'Pulling yourself to an enemy ends in a cut that hits hard and breaks balance.'],
+    ['chain-wall', 'Wall Walker', 1, 2, 'chain-quick', 'Sprint and jump beside a wall to run along it. Jump again to kick off.'],
+    ['chain-drag', 'Undertow', 2, 2, 'chain-strike', 'Yanked enemies stay stunned longer. At rank 2 the chain drags heavy ones too.'],
+    ['chain-drop', 'Headstone Drop', 1, 2, 'chain-wall', 'A plunge from high up lands as a shockwave. The further you fell, the wider and harder.'],
+    ['chain-loop', 'Unbroken', 1, 3, 'chain-wall', 'Letting go of a swing at speed readies the chain at once. Swing from one hold to the next.'],
+    ['chain-breath', 'Held Breath', 1, 2, 'chain-drag', 'Catching something in mid-air slows the world for a heartbeat.'],
+    ['chain-debt', 'Debt Collector', 1, 3, 'chain-breath', 'Every hook that catches an enemy gives 8 Dread and +40% critical chance for 3 seconds.'],
   ],
 };
 

@@ -1,6 +1,7 @@
 import { SOVEREIGNS, type Ctx, type SovereignId } from '../../core/contract';
 import { GARBS, garbSource, REMNANTS } from '../../rpg/garbs';
 import { TELLS, bestBlade, foundOn, readyFor, readyText, usedFor } from '../../rpg/guide';
+import { hasChain } from '../../combat/chain/chain';
 import { el } from '../dom';
 import { costRow } from './items';
 import { reactionsPage } from './reactions';
@@ -31,6 +32,13 @@ export function guidePages(ctx: Ctx, known: SovereignId[]): { name: string; page
         rows([['Right click', 'Guard. Pressed just as a blow lands it is a parry: no damage, a big hole in their balance, and Dread for you'], ['Shift', 'Tap to dodge. Halfway through, nothing can touch you. Go through the blow, not away from it']]),
         text('PARRY flashes when a blow you can parry is about to land. DODGE flashes for the ones you cannot. Marks on the ground always mean: do not be there.'),
         text('Holding your guard costs stamina, the thin bar. When it is empty your guard breaks. Tap it for each blow instead.'),
+      ] },
+      { title: 'The grave chain', body: () => [
+        text(hasChain(ctx) ? 'Maren’s coffin chain. It bites stone, wood and the dead.' : 'Maren gives you her coffin chain once you have lit a road lantern.'),
+        rows([['B', 'Throw it. Tap: you are reeled all the way in, and a ledge throws you over the top'], ['Hold B', 'Swing from where it bit. Let go to fling yourself on with all the speed you had'], ['Space', 'Let go with a jump. Your air jumps come back'], ['B', 'At an enemy: a small one is dragged to you, stunned. A big one, or a Sovereign, drags you to it']]),
+        text('The brackets show what a throw would catch. Pale on stone, red round an enemy, wide red round one too heavy to move. A struck-through mark means no.'),
+        text('In a Sovereign’s arena the chain stays low and inside the ring. It gets you in close. It does not get you out of the way.'),
+        text('The Chain branch of the skills (L) makes it longer and quicker, and adds wall runs, reel strikes and a falling slam.'),
       ] },
       { title: 'Healing', body: () => [
         rows([['Z', `Drink an Ember Flask. One gives you back ${flask} health, at any time, even mid-fight`]]),

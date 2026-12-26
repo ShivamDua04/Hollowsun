@@ -5,6 +5,7 @@ import type { UI } from '../ui/ui';
 import type { Combat } from '../combat/combat';
 import { foundCount } from '../combat/reactions/discovery';
 import { chance, pair } from '../combat/reactions/hints';
+import { hasChain } from '../combat/chain/chain';
 
 const FLASK = 'ember-flask';
 
@@ -83,6 +84,7 @@ export class Coach {
     this.idleDread = c.inCombat && c.dread >= 40 ? this.idleDread + dt : 0;
     if ((this.clock -= dt) > 0 || c.dead || ctx.cam.inCinematic) return;
     this.clock = 0.25;
+    if (this.chain()) return;
 
     if (c.inCombat) {
       const open = ctx.interactables.has('execute');
@@ -94,6 +96,7 @@ export class Coach {
       else if (this.react()) return;
       else if (this.idleDread > 18) { this.idleDread = 0; this.tip('rite', 3, ['Q'], 'Your red bar has enough for a rite'); }
       else if (!c.lockOn && this.duel) this.tip('lock', 2, ['T'], 'Lock on, so you never lose sight of them');
+      else if (ctx.flags.has('chain:given') && !this.duel) this.tip('chain:foe', 2, ['B'], 'Hook a small one to drag it in. A big one drags you to it');
       return;
     }
     // Maren's list already says so while it is being worked through.
@@ -116,6 +119,21 @@ export class Coach {
     melee.fumbles = 0;
     return this.tip('rhythm', 2, ['Click'], 'Clicks before a cut lands are lost and slow you down. Click as each one lands', 5);
   }
+  /** Maren's chain arrives with the first lit lantern. It is taught once, out of a fight. */
+  private chain(): boolean {
+    const { ctx } = this;
+    if (!hasChain(ctx) || ctx.combat.inCombat) return false;
+    if (!ctx.flags.has('chain:given')) {
+      ctx.flags.add('chain:given');
+      this.ui.notice({ kind: 'From Maren', title: 'The Grave Chain', text: 'Her coffin chain was in your pack. Lanterns are far apart, she says. Press B to throw it.', color: '#cfc4b0', seconds: 7 });
+      ctx.audio.sfx('quest');
+      this.gap = 4;
+      return true;
+    }
+    if (!ctx.flags.has('chain:used')) return this.tip('chain', 3, ['B'], 'Throw the chain. Tap to be reeled in, hold to swing and let go to fling', 6);
+    return this.tip('chain:swing', 1, ['B', 'Space'], 'While swinging, let go at the bottom of the arc to fly furthest. Space lets go with a jump', 6);
+  }
+
   /** Points at a reaction within reach. Once a few are known, finding the rest is the player's own business. */
   private react(): boolean {
     if (foundCount(this.ctx) >= 3) return false;
