@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ELEMENT_COLOR, type Actor, type Ctx } from '../core/contract';
+import type { Enemy } from '../actors/enemy';
 import type { Combat } from './combat';
 import { Execution } from './execution';
 import { Hits, type Zone } from './hits';
@@ -20,12 +21,27 @@ interface Swing {
   start: THREE.Vector3;
   dir: THREE.Vector3;
   crit: boolean;
+  /** Seconds from the start to the impact frame. */
+  contact: number;
+  /** Its cuts have already opened their wounds. */
+  bled: boolean;
 }
+/** Light cuts open a wound that the last cut of the string tears open. */
+interface Wound { n: number; until: number }
 
 /** Holding the button this long turns an attack into a heavy one. */
 const HOLD = 0.24, BUFFER = 0.4, MAX_HOLD = 1.6;
 const CHAIN_MEMORY = 0.55;
 const HEAVY_COST = 14, SPRINT_COST = 8;
+/**
+ * Rhythm: a press that comes before the current cut lands is lost, and each one slows the next cut a little.
+ * A press after the cut lands chains, and one with no lost press before it comes out a little quicker.
+ */
+const EARLY = 0.1, FUMBLE = 0.08, MOST_FUMBLE = 0.24, ON_BEAT = 0.9;
+/** Wounds: most open at once, how long they stay open, bleed per wound and the finisher's tear, as shares of weapon damage. */
+const WOUNDS = 3, WOUND_TIME = 3, WOUND_BLEED = 0.045, TEAR = 0.32;
+/** Seconds a full heavy dazes or hobbles an ordinary enemy. A Sovereign gets about half. */
+const DAZE = 2.4, HOBBLE = 4, COUNTER = 1.25;
 
 /** Reads the attack button and runs swings: combos, heavies, launchers, air attacks, plunges and executions. */
 export class Melee {
@@ -45,6 +61,13 @@ export class Melee {
   private dashWindow = 0;
   private sureCrit = false;
   private natural = new Map<string, { length: number; contact: number }>();
+  /** Extra share of time the next cut takes, for pressing too early. */
+  private fumble = 0;
+  /** The next cut was asked for in rhythm. */
+  private beat = false;
+  /** Presses lost to mashing, for the coach. */
+  fumbles = 0;
+  private wounds = new WeakMap<Actor, Wound>();
 
   constructor(private ctx: Ctx, private combat: Combat) {
     this.hits = new Hits(ctx, combat);
@@ -54,15 +77,18 @@ export class Melee {
   get active() { return !!this.swing || this.execution.active; }
   get plunging() { return this.swing?.kind === 'plunge'; }
   get charge() { return this.swing?.kind === 'charge' ? this.swing.power : 0; }
-  /** Past the point where a dodge, guard or rite may take over. */
+  /** Past the point where a dodge, guard or rite may take over. Light cuts always are; a heavy cut is not, until it lands. */
   get cancellable() {
     const s = this.swing;
     if (this.execution.active) return false;
-    if (!s || s.kind === 'charge') return true;
+    if (!s) return true;
+    if (s.kind === 'charge') return s.set.commit.dodge;
     if (s.kind === 'plunge') return false;
-    if (s.since < 0) return s.kind !== 'heavy';
-    return s.since >= Math.min(0.08, s.move.chain * 0.6);
+    if (s.kind === 'heavy') return s.since >= s.set.commit.lock;
+    return true;
   }
+  /** A heavy cut has the body: no dodge and no guard. */
+  get locked() { const s = this.swing; return !!s && ((s.kind === 'charge' && !s.set.commit.dodge) || (s.kind === 'heavy' && s.since < s.set.commit.lock)); }
   /** Builders and rites have to wait while this is true. */
   get committed() { return this.active && !(this.swing && this.swing.since >= 0 && this.cancellable); }
   /** Small hits do not interrupt the current swing. */
@@ -73,13 +99,23 @@ export class Melee {
     const s = this.swing;
     if (this.execution.active || s?.kind === 'plunge') return 0;
     if (!s) return 1;
-    if (s.kind === 'charge') return 0.38;
+    const slow = s.set.commit.slow;
+    if (s.kind === 'charge') return slow;
+    if (s.kind === 'heavy') return s.since < 0 ? slow * 0.6 : THREE.MathUtils.clamp(s.since / Math.max(0.05, s.move.recover), slow, 1);
     return s.since < 0 ? 0.25 : THREE.MathUtils.clamp(s.since / Math.max(0.05, s.move.recover), 0.25, 1);
   }
 
   press() {
     this.held = true;
     this.heldFor = 0;
+    const s = this.swing, rhythm = !!s && (s.kind === 'light' || s.kind === 'sprint' || s.kind === 'launcher' || s.kind === 'air');
+    if (rhythm && s && s.since < 0 && s.t < s.contact - EARLY) {
+      this.fumble = Math.min(MOST_FUMBLE, this.fumble + FUMBLE);
+      this.beat = false;
+      this.fumbles++;
+      return;
+    }
+    this.beat = rhythm && !!s && s.since >= 0 && this.fumble === 0;
     this.wanted = BUFFER;
   }
   release() { this.held = false; }
@@ -103,7 +139,8 @@ export class Melee {
     this.wanted = Math.max(0, this.wanted - dt);
     if (this.held) this.heldFor += dt;
     if (p.onGround || p.inWater) this.airStep = 0;
-    if (!this.swing && this.memory <= 0) this.step = 0;
+    if (!this.swing && this.memory <= 0) { this.step = 0; this.fumble = 0; this.beat = false; }
+    if (!combat.inCombat) this.fumbles = 0;
     this.execution.update(dt);
 
     if (this.swing) this.run(this.swing, dt);
@@ -156,11 +193,13 @@ export class Melee {
     const { ctx, combat } = this, p = ctx.player, set = this.set;
     if (!p.onGround && !p.inWater) { if (p.clearance(2) >= 1.5) this.plunge(); return; }
     if (!combat.spendStamina(HEAVY_COST)) { this.held = false; return; }
-    this.wanted = 0;
+    this.wanted = 0; this.fumble = 0; this.beat = false;
     this.cancel();
     this.swing = this.make('charge', set.heavy, set);
     ctx.hero.play('heavyCharge');
     ctx.audio.sfx('charge', { pitch: set.pitch });
+    // The feet plant: from here the cut has the body.
+    if (!set.commit.dodge) ctx.fx.smoke(p.pos, { color: 0x4a4048, count: 4, size: 0.45, seconds: 0.35, rise: 0.2 });
   }
 
   private plunge() {
@@ -177,7 +216,7 @@ export class Melee {
   // --- Running a swing ----------------------------------------------------
 
   private make(kind: Kind, move: Move, set: Moveset): Swing {
-    const s: Swing = { kind, move, set, t: 0, length: 9, since: -1, echoes: 0, power: 0, target: this.assist(move), start: this.ctx.player.pos.clone(), dir: new THREE.Vector3(), crit: false };
+    const s: Swing = { kind, move, set, t: 0, length: 9, since: -1, echoes: 0, power: 0, target: this.assist(move), start: this.ctx.player.pos.clone(), dir: new THREE.Vector3(), crit: false, contact: 9, bled: false };
     this.face(s);
     return s;
   }
@@ -187,7 +226,10 @@ export class Melee {
     s.power = power;
     s.crit = this.sureCrit; this.sureCrit = false;
     this.memory = 9;
-    const contact = this.playTimed(s, move.time / this.rate);
+    const beat = this.beat && kind !== 'heavy', pace = kind === 'heavy' ? 1 : (1 + this.fumble) * (beat ? ON_BEAT : 1);
+    this.fumble = 0; this.beat = false;
+    const contact = s.contact = this.playTimed(s, (move.time / this.rate) * pace);
+    if (beat) this.onBeat();
     // Step in just far enough to be in reach when the blade lands.
     const wants = p.wish.y > 0 || p.wish.x !== 0, reachOut = move.step * (1 + power * 0.35);
     const gap = s.target ? Math.hypot(s.target.pos.x - p.pos.x, s.target.pos.z - p.pos.z) - s.target.radius : 0;
@@ -201,6 +243,13 @@ export class Melee {
     const big = move.damage >= 1.5 || kind === 'heavy';
     ctx.audio.sfx(big ? 'swingHeavy' : 'swing', { pitch: set.pitch * (0.95 + Math.random() * 0.1) * (1 + this.step * 0.03) });
     this.trail(s);
+  }
+
+  /** A cut asked for in rhythm: a spark off the blade and a small bright tick. */
+  private onBeat() {
+    const { ctx } = this, at = ctx.hero.hand('R', _a);
+    ctx.fx.burst(at, { color: 0xfff4dc, count: 5, speed: 2.5, size: 0.05, seconds: 0.18 });
+    ctx.audio.sfx('ready', { volume: 0.16, pitch: 2.1 + this.step * 0.08 });
   }
 
   /** Weapon speed matters, but class timings already carry most of the difference. */
@@ -302,20 +351,76 @@ export class Melee {
 
   private land(s: Swing, last: boolean) {
     const m = s.move, zone = this.zone(s), heavy = s.kind === 'heavy' || m.damage * m.poise >= 3;
-    const charge = s.kind === 'heavy' ? 1 + s.power * 0.95 : 1;
     this.paint(s, zone);
     const victims = this.hits.gather(zone);
-    const weight = THREE.MathUtils.clamp((m.damage * charge - 0.5) / 3 + (this.set.pitch < 0.9 ? 0.12 : 0), 0.05, 1);
+    // A heavy that meets an enemy in its wind-up is a counter.
+    const counter = s.kind === 'heavy' && s.echoes === 0 && victims.some((a) => (a as Enemy).winding);
+    const charge = s.kind === 'heavy' ? (1 + s.power * s.set.commit.power) * (counter ? COUNTER : 1) : 1;
+    const weight = THREE.MathUtils.clamp((m.damage * charge - 0.5) / 3 + (this.set.pitch < 0.9 ? 0.12 : 0) + (counter ? 0.3 : 0), 0.05, 1);
+    for (let i = 0; i < victims.length; i++) _hp[i] = victims[i].hp;
     const landed = this.hits.strike(victims, {
-      damage: m.damage * charge, poise: m.poise * charge, push: last ? m.push * (1 + s.power * 0.4) : 0.4, lift: last ? m.lift : 0.6, weight,
+      damage: m.damage * charge, poise: m.poise * charge * (counter ? 1.2 : 1), push: last ? m.push * (1 + s.power * 0.4) : 0.4, lift: last ? m.lift : 0.6, weight,
       heavy, crit: s.crit, critBonus: s.set.critBonus + (s.power >= 1 ? 0.15 : 0), juggle: s.kind === 'air' && m.lift >= 0,
     }, zone, s.target && victims.includes(s.target) ? s.target : undefined);
+    if (landed && s.kind === 'heavy' && s.echoes === 0) this.afterHeavy(s, victims, counter);
+    if (landed && s.kind === 'light' && !s.bled) { s.bled = true; this.wound(s, victims); }
     if (last) this.ctx.events.emit('swung', { kind: s.kind, from: zone.from, dir: zone.dir, range: zone.range, landed, victims });
     if (landed && s.kind === 'launcher') this.follow = 0.6;
     if (!victims.length) this.hits.scrape(zone);
     this.hits.chip(zone, heavy);
     if (heavy && !landed) this.ctx.cam.shake(0.2 + 0.2 * s.power);
     if (s.kind === 'air' && landed) this.ctx.player.hang(0.34, 0.2);
+  }
+
+  /** A full heavy dazes or hobbles, depending on the weapon. A counter always dazes. */
+  private afterHeavy(s: Swing, victims: Actor[], counter: boolean) {
+    const { ctx } = this, c = s.set.commit, blow = counter ? 'dazed' : s.power >= 1 ? c.blow : null;
+    if (!blow) return;
+    const seconds = (blow === 'dazed' ? DAZE : HOBBLE) * c.hold + (counter ? 0.6 : 0);
+    let shown = false;
+    for (let i = 0; i < victims.length; i++) {
+      const a = victims[i];
+      if (!a.alive || a.hp >= _hp[i]) continue;
+      a.applyStatus(blow, seconds);
+      if (shown) continue;
+      shown = true;
+      _b.set(a.pos.x, a.pos.y + a.height + 0.5, a.pos.z);
+      ctx.ui.damage(_b, 0, { text: counter ? 'COUNTER' : blow === 'dazed' ? 'DAZED' : 'HOBBLED', crit: counter });
+      if (counter) {
+        ctx.hitstop(0.08); ctx.slowmo(0.3, 0.32); ctx.post.flash(0xfff4dc, 0.22, 0.2);
+        ctx.audio.sfx('parry', { at: a.pos, pitch: 0.7 });
+        ctx.fx.ring(_b.set(a.pos.x, a.pos.y + a.height * 0.6, a.pos.z), { color: 0xfff4dc, radius: 2.6, seconds: 0.3 });
+      }
+    }
+  }
+
+  /** Each light cut opens a wound that bleeds; the last cut of the string tears every open wound at once. */
+  private wound(s: Swing, victims: Actor[]) {
+    const { ctx, combat } = this, time = ctx.time, w = this.hits.weapon.damage * s.set.bleed, tear = s.move === s.set.light[3];
+    for (let i = 0; i < victims.length; i++) {
+      const a = victims[i];
+      if (!a.alive || a.hp >= _hp[i]) continue;
+      let wound = this.wounds.get(a);
+      if (!wound) this.wounds.set(a, (wound = { n: 0, until: 0 }));
+      if (time > wound.until) wound.n = 0;
+      if (!tear) {
+        wound.n = Math.min(WOUNDS, wound.n + 1); wound.until = time + WOUND_TIME;
+        a.applyStatus('bleed', WOUND_TIME, Math.max(1, Math.round(w * WOUND_BLEED * wound.n)));
+        continue;
+      }
+      if (!wound.n) continue;
+      const e = a as Enemy, bleed = e.statuses.get('bleed'), owed = bleed ? (bleed.left / 0.5) * bleed.power : 0, amount = w * ctx.rpg.stats.attack * TEAR * wound.n + owed;
+      wound.n = 0;
+      e.clearStatus('bleed');
+      combat.after(0.07, () => {
+        if (!a.alive) return;
+        const at = _a.set(a.pos.x, a.pos.y + a.height * 0.6, a.pos.z);
+        ctx.fx.burst(at, { color: ELEMENT_COLOR.blood, count: 30, speed: 7, size: 0.1, seconds: 0.5, gravity: 14 });
+        ctx.fx.slash(at, s.dir, { color: ELEMENT_COLOR.blood, size: 2.2, roll: 1.2, seconds: 0.2 });
+        ctx.audio.sfx('blood', { at, volume: 0.6 });
+        a.takeDamage({ amount, element: 'blood', source: combat.actor, kind: 'dot', crit: true, point: at.clone() });
+      });
+    }
   }
 
   /** Draws the swing itself: crescents, thrust lines and ground impacts. */
@@ -386,3 +491,5 @@ export class Melee {
 }
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3();
+/** Health of each victim before a blow, to tell who it really hurt. */
+const _hp: number[] = [];
