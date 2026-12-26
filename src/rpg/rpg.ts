@@ -628,7 +628,7 @@ export class Rpg implements RpgHost, StatSource {
     this.pickups.update(dt, this.glow);
     this.props.update(dt, this.glow);
     this.homestead.update(dt, this.glow);
-    this.graveyard.update(this.glow);
+    this.graveyard.update(dt, this.glow);
     this.glow.end();
     this.procs.observe();
   }

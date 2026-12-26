@@ -7,8 +7,8 @@ import { $, button, calmMotion, el } from './dom';
 import { SUN } from './icons';
 import { paintEclipse, paintTitle } from './logo';
 
-type Page = 'main' | 'settings' | 'controls' | 'new' | 'again';
-const HEAD: Record<Page, string> = { main: 'Paused', settings: 'Settings', controls: 'Controls', new: 'Dig a new grave', again: 'Walk it again' };
+type Page = 'main' | 'settings' | 'controls' | 'new' | 'again' | 'restore';
+const HEAD: Record<Page, string> = { main: 'Paused', settings: 'Settings', controls: 'Controls', new: 'Dig a new grave', again: 'Walk it again', restore: 'Load a save' };
 
 const SLIDERS: [label: string, key: 'distance' | 'fov' | 'sensitivity' | 'volume' | 'music', min: number, max: number, show: (v: number) => string][] = [
   ['View distance', 'distance', 4, 16, (v) => `${v * 16} m`], ['Field of view', 'fov', 60, 100, (v) => `${v}°`], ['Look speed', 'sensitivity', 10, 150, (v) => `${v}%`],
@@ -22,7 +22,7 @@ const CONTROLS: [group: string, rows: [keys: string, what: string][]][] = [
   ['Fight', [['Click', 'Cut'], ['Hold click', 'Heavy cut, or a plunge from the air'], ['S + click', 'Launch them. Click again to follow'], ['Right click', 'Guard. Just before a hit, parry'], ['Tap Shift', 'Dodge'], ['Click or E', 'Execute a broken enemy'], ['T or middle click', 'Lock on'], ['Z', 'Drink a flask and heal, even mid-fight']]],
   ['Rites', [['Q R F G', 'Cast a rite'], ['Hold', 'Charge it, if it can be charged'], ['X', 'Open your Domain'], ['K', 'Choose rites'], ['L', 'Spend skill points']]],
   ['Move', [['W A S D', 'Walk'], ['Hold Shift', 'Sprint'], ['Space', 'Jump, and again in the air'], ['C', 'Sneak, or slide while sprinting'], ['V', 'First or third person'], ['E', 'Talk, open, read, rest']]],
-  ['Carry', [['1 to 9', 'Choose what you hold'], ['Tab', 'Bag and crafting'], ['J', 'Journal'], ['M', 'Map'], ['Esc', 'Pause'], ['Block or pick in hand', 'Click mines, right click builds']]],
+  ['Carry', [['1 to 9', 'Choose what you hold'], ['Tab', 'Bag and crafting'], ['J', 'Journal'], ['M', 'Map'], ['Esc', 'Pause'], ['F8', 'Report a problem (fn F8 on a Mac)'], ['Block or pick in hand', 'Click mines, right click builds']]],
 ];
 
 const TAGLINES = ['The sun was eaten. Eat it back.', 'Ninety-nine days dark. One of them was your fault.', 'You have been dead for a while. It suits you.'];
@@ -41,7 +41,7 @@ export class Menu {
     $('quit').onclick = () => hooks.quit();
     for (const b of this.root.querySelectorAll<HTMLElement>('[data-open]')) b.onclick = () => this.go(b.dataset.open as Page);
     this.play.after(this.again);
-    this.buildSettings(); this.buildControls(); this.buildNew(); this.buildAgain();
+    this.buildSettings(); this.buildControls(); this.buildNew(); this.buildAgain(); this.buildRestore();
   }
 
   show(s: Screen) {
@@ -146,6 +146,26 @@ export class Menu {
       el('p', {}, 'The forge goes one further each walk, up to +12. Ash and finds are richer. The Sovereigns remember what you said to them.'),
       el('div', 'pair', button(el('span', {}, 'Walk it again'), 'act danger', () => this.hooks.again()), this.backButton('Not yet')));
     $('standing').before(page);
+  }
+
+  /** Download writes a file at once; Load reads one, then asks before it replaces anything. */
+  private buildRestore() {
+    const about = el('p', 'warning'), pick = el('input', { attr: { type: 'file', accept: '.json,application/json', hidden: '' } });
+    const page = el('div', { class: 'page', data: { name: 'restore' } },
+      about, el('p', {}, 'Loading it replaces the world you have now, for good. Download a save of this one first if you may want it back.'),
+      el('div', 'pair', button(el('span', {}, 'Replace my world'), 'act danger', () => this.hooks.replace()), this.backButton('Keep my world')));
+    $('standing').before(page);
+    this.root.append(pick);
+    $('download').onclick = () => this.hooks.download();
+    $('upload').onclick = () => { pick.value = ''; pick.click(); };
+    pick.onchange = async () => {
+      const file = pick.files?.[0];
+      if (!file) return;
+      const r = await this.hooks.read(file);
+      if ('why' in r) { this.ctx.ui.toast(r.why); return; }
+      about.textContent = `This save: ${r.about}`;
+      this.go('restore');
+    };
   }
 
   get saved() { return this.hasSave; }

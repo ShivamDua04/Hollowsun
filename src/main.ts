@@ -34,6 +34,9 @@ import { CameraRig } from './combat/camera';
 import { Rites } from './rites/rites';
 import { Rpg } from './rpg/rpg';
 import { Story } from './story/story';
+import { decode, encode, fileName, type Read, type World as SavedWorld } from './report/backup';
+import { Journal } from './report/journal';
+import { Reporter } from './report/report';
 
 const REACH = 5.5;
 const RITE_KEYS: Record<string, RiteSlot> = { KeyQ: 0, KeyR: 1, KeyF: 2, KeyG: 3, KeyX: 'domain' };
@@ -50,6 +53,8 @@ class Game {
   readonly renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('view') as HTMLCanvasElement, antialias: true, powerPreference: 'high-performance' });
   readonly input = new Input(this.renderer.domElement);
   readonly ctx = {} as Ctx & { ui: UI; cam: CameraRig };
+  /** Commit and date it was built from, for tools that compare it with a bug report. */
+  readonly version = __BUILD__;
   /** `?auto` runs without pointer lock or saving. */
   readonly auto = new URLSearchParams(location.search).has('auto');
   private actors!: Actors;
@@ -83,6 +88,11 @@ class Game {
   private sharp = { min: 0.75, max: 1, good: 0, bad: 0, since: 0, wait: 10, raised: false };
   private debugOn = false;
   private fps = { frames: 0, clock: 0, value: 0 };
+  /** Started first, so it hears the console from the beginning. */
+  private journal = new Journal(() => this.ctx.time ?? 0);
+  private reporter!: Reporter;
+  /** A save file that was read and waits for the player to say yes. */
+  private loaded: Read | null = null;
 
   async start() {
     const r = this.renderer, c = this.ctx, query = new URLSearchParams(location.search);
@@ -91,6 +101,11 @@ class Game {
     r.autoClear = false;
     r.info.autoReset = false;
     shared.uTiles.value = createTileTexture(Math.min(8, r.capabilities.getMaxAnisotropy()));
+    // Before the interface, so F8 and the note box hear keys ahead of everything else.
+    this.reporter = new Reporter({
+      ctx: c, renderer: r, world: () => (this.spawned ? this.world() : null), frameRate: () => this.fps.value, pixelRatio: () => this.pixelRatio,
+      hold: () => { this.input.reset(); this.input.unlock(); if (c.ui.screen === 'play') c.ui.show('pause'); },
+    }, this.journal);
 
     let saved: Saved | null = null;
     if (!this.auto) {
@@ -123,7 +138,7 @@ class Game {
     c.scene.add(c.camera);
     c.settings = loadSettings();
     c.stakes = new Stakes(stakes);
-    c.events = createEvents();
+    c.events = createEvents((name, e) => this.journal.note(name, e));
     c.time = 0;
     c.interactables = new Map();
     c.flags = new Set(saved?.state.flags);
@@ -153,6 +168,7 @@ class Game {
     c.ui = new UI(c, {
       play: () => this.play(), quit: () => { void this.save(); c.ui.show('title'); },
       newWorld: (o) => void this.newWorld(o), settingsChanged: () => { saveSettings(c.settings); this.applySettings(); }, respawn: () => this.respawn(), again: () => void this.again(),
+      download: () => this.download(), read: (file) => this.read(file), replace: () => void this.replace(),
     });
     c.story = new Story(c);
     this.extras = [new Encounters(c), new Director(c), new Ambience(c)];
@@ -194,14 +210,21 @@ class Game {
 
   // --- Saving and lifecycle -----------------------------------------------
 
-  save(): Promise<void> {
-    if (!this.store || !this.spawned) return Promise.resolve();
+  private state(): SaveState {
     const c = this.ctx, p = c.player;
-    const state: SaveState = {
+    return {
       seed: c.world.seed, time: c.sky.time, mode: c.mode, spawn: this.spawnPoint.toArray(), flags: [...c.flags], stakes: c.stakes.serialize(),
       player: { x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, flying: p.flying },
       systems: structuredClone(Object.fromEntries(Object.entries(this.persistent()).map(([k, s]) => [k, s.serialize()]))),
     };
+  }
+
+  /** Everything a save file holds: the state and every changed block, not only the ones changed since the last save. */
+  private world(): SavedWorld { return { state: this.state(), edits: this.ctx.world.edits }; }
+
+  save(): Promise<void> {
+    if (!this.store || !this.spawned) return Promise.resolve();
+    const c = this.ctx, state = this.state();
     const batch = [...this.changed].map((k) => [k, c.world.edits.get(k)!] as [number, Edits]);
     this.changed.clear();
     this.saveClock = 0;
@@ -211,6 +234,37 @@ class Game {
       console.error('Save failed:', e);
       c.ui.toast('Could not save. Check that your disk is not full.');
     });
+  }
+
+  // --- Save files -----------------------------------------------------------
+
+  private download() {
+    const c = this.ctx;
+    if (!this.spawned) { c.ui.toast('The world is still waking. Try again in a moment.'); return; }
+    const name = fileName('save', c.world.seed), a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(encode(this.world()))], { type: 'application/json' }));
+    a.download = name;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    c.ui.toast(`Saved as ${name}. Keep it somewhere safe.`);
+  }
+
+  private async read(file: File): Promise<{ about: string } | { why: string }> {
+    if (file.size > 64 * 1024 * 1024) return { why: 'That file is far too big to be a save.' };
+    const r = decode(await file.text());
+    if (typeof r === 'string') return { why: r };
+    this.loaded = r;
+    const s = r.state, when = r.saved ? new Date(r.saved).toLocaleString() : 'at an unknown time';
+    return { about: `${s.mode === 'builder' ? 'Builder' : 'Story'}, ${s.stakes?.difficulty === 'hard' ? 'Hard' : 'Normal'}, seed ${s.seed}, saved ${when}.` };
+  }
+
+  private async replace() {
+    const c = this.ctx, r = this.loaded;
+    if (!r) return;
+    if (!this.store) { c.ui.toast('This browser does not allow saving, so a save cannot be loaded here.'); return; }
+    this.spawned = false; // stops the page-hide save from writing this world over the new one
+    try { await this.store.replace(r.state, r.edits); } catch (e) { console.error('Loading a save failed:', e); this.spawned = true; c.ui.toast('Could not load it. Check that your disk is not full.'); return; }
+    location.reload();
   }
 
   private async newWorld(o: { seed: string; mode: GameMode; difficulty: Difficulty }) {
@@ -502,6 +556,7 @@ class Game {
     const c = this.ctx, r = this.renderer;
     r.info.reset();
     c.post.render(c.scene, c.camera, () => { if (c.ui.screen !== 'title') c.hero.renderView(r, c.camera); });
+    this.reporter.frame();
     this.measure(real);
   }
 
@@ -544,6 +599,7 @@ class Game {
       if (this.saveClock > (this.changed.size ? 5 : 20)) void this.save();
     }
     c.hero.setView(c.cam.first && !c.cam.inCinematic);
+    if (!running) (c.hero as Hero).prepare();
     c.fx.update(dt);
     this.debris.update(dt);
     c.cam.update(screen === 'title' ? real : dt);
