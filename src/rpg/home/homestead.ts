@@ -210,7 +210,7 @@ export class Homestead implements HomesteadApi {
     fx.ring(at, { color: 0xffa040, radius: 7, seconds: 1 });
     fx.burst(at, { color: 0xffb060, count: 34, speed: 3, size: 0.07, seconds: 0.9, gravity: -2 });
     fx.light(at, { color: 0xffa040, intensity: 4, radius: 13, seconds: 1.2 });
-    audio.sfx('fire', { at }); audio.sfx('bell', { at, volume: 0.7 });
+    audio.sfx('hearthLight', { at });
   }
 
   private wakeHere() {
@@ -222,7 +222,7 @@ export class Homestead implements HomesteadApi {
   private restAt(p: Piece) {
     const { ctx } = this;
     if (ctx.combat.inCombat) { this.refuse('They would follow the light. Finish this first.'); return; }
-    if (p !== this.burning) { this.light(p); ctx.ui.toast('This is home now. The other hearth goes cold.'); } else if (this.cold) { this.cold = false; this.settle(p); this.relabel(); ctx.audio.sfx('fire', { at: new THREE.Vector3(p.x + 0.5, p.y + 0.4, p.z + 0.5) }); }
+    if (p !== this.burning) { this.light(p); ctx.ui.toast('This is home now. The other hearth goes cold.'); } else if (this.cold) { this.cold = false; this.settle(p); this.relabel(); ctx.audio.sfx('hearthLight', { at: new THREE.Vector3(p.x + 0.5, p.y + 0.4, p.z + 0.5) }); }
     if (hasRoom(ctx.world, ctx.player.pos)) this.stand.copy(ctx.player.pos);
     this.wakeHere();
     this.hooks.rest();

@@ -27,7 +27,7 @@ export class Execution {
 
   /** Marks an enemy as open, for example after a parry. */
   expose(a: Actor, seconds: number) {
-    if (!this.open.has(a)) this.ctx.audio.sfx('ready', { at: a.pos, pitch: 0.8 });
+    if (!this.open.has(a)) this.ctx.audio.sfx('executeReady', { at: a.pos });
     this.open.set(a, this.ctx.time + seconds);
   }
 
@@ -64,7 +64,7 @@ export class Execution {
     this.film(a, dir);
     const natural = ctx.hero.play('execute');
     ctx.hero.play('execute', { speed: natural / (EXECUTE.seconds * 0.9), onHit: () => this.finish(a, dir) });
-    ctx.audio.sfx('swingHeavy', { pitch: 1.2 });
+    ctx.audio.sfx('execute');
   }
 
   /** A low, close shot from whichever side has room. */

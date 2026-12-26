@@ -22,11 +22,11 @@ const bonsho = (l: Lab, t: number, freq: number, ring: number, volume: number) =
 };
 
 export const WORLD = {
-  click: recipe({ seconds: 0.12, takes: 4, level: -26, wet: 0.04, gap: 0.02, make(l) { knock(l, 0, l.around(760, 0.04), 0.8); brush(l, 0, 0.09, 3800, 2400, 0.22); } }),
-  open: recipe({ seconds: 0.5, takes: 2, level: -23, stereo: true, make(l) { knock(l, 0, 420, 0.7); brush(l, 0.02, 0.36, 1500, 5200, 0.85); l.thump(0, 120, 70, 0.14, 0.5); koto(l, 0.05, 293.7, 0.14); } }),
-  close: recipe({ seconds: 0.4, takes: 2, level: -24, stereo: true, make(l) { brush(l, 0, 0.24, 4800, 1300, 0.8); knock(l, 0.15, 350, 0.8); l.thump(0.15, 105, 60, 0.13, 0.5); } }),
+  click: recipe({ bus: 'ui', seconds: 0.12, takes: 4, level: -26, wet: 0.04, gap: 0.02, make(l) { knock(l, 0, l.around(760, 0.04), 0.8); brush(l, 0, 0.09, 3800, 2400, 0.22); } }),
+  open: recipe({ bus: 'ui', seconds: 0.5, takes: 2, level: -23, stereo: true, make(l) { knock(l, 0, 420, 0.7); brush(l, 0.02, 0.36, 1500, 5200, 0.85); l.thump(0, 120, 70, 0.14, 0.5); koto(l, 0.05, 293.7, 0.14); } }),
+  close: recipe({ bus: 'ui', seconds: 0.4, takes: 2, level: -24, stereo: true, make(l) { brush(l, 0, 0.24, 4800, 1300, 0.8); knock(l, 0.15, 350, 0.8); l.thump(0.15, 105, 60, 0.13, 0.5); } }),
   equip: recipe({
-    seconds: 0.75, takes: 3, level: -20, wet: 0.2, make(l) {
+    bus: 'ui', seconds: 0.75, takes: 3, level: -20, wet: 0.2, make(l) {
       // Steel leaving a scabbard.
       l.air(0, 0.26, [[0, 1700], [0.22, 6200]], 4, [[0, 0], [0.18, 0.9], [0.24, 0]]);
       l.air(0, 0.2, [[0, 700], [0.18, 1500]], 1.5, [[0, 0], [0.05, 0.4], [0.18, 0]], l.out, 'pink');
@@ -54,7 +54,7 @@ export const WORLD = {
   loot: recipe({ seconds: 0.9, takes: 2, level: -20, stereo: true, wet: 0.25, spread: 0, gap: 0.05, make(l) { brush(l, 0, 0.12, 1200, 2600, 0.4); koto(l, 0, 587.3, 0.5, l.pan(-0.3)); koto(l, 0.075, 880, 0.55, l.pan(0.3)); l.strike(0.075, 1760, [1, 2.76], 0.4, 0.09); } }),
   coin: recipe({ seconds: 0.45, takes: 5, level: -22.5, gap: 0.035, spread: 0.05, make(l) { const f = l.around(2650, 0.06); l.strike(0, f, [1, 1.53, 2.33], 0.13, 0.3); l.strike(l.range(0.045, 0.07), f * 1.335, [1, 1.53, 2.33], 0.28, 0.34); l.air(0, 0.16, 5200, 1, [[0, 0.16], [0.15, 0]]); } }),
   levelUp: recipe({
-    seconds: 4, takes: 1, level: -10.5, stereo: true, wet: 0.45, cap: 1, spread: 0, duck: [0.3, 1.9], make(l) {
+    bus: 'ui', seconds: 4, takes: 1, level: -10.5, stereo: true, wet: 0.45, cap: 1, spread: 0, duck: [0.3, 1.9], make(l) {
       // The first notes of the theme, climbing to where the theme never gets: the octave.
       [[0, 293.7], [0.2, 440], [0.34, 466.2], [0.5, 587.3]].forEach(([t, f], i) => { koto(l, t, f, 0.5, l.pan(i * 0.3 - 0.45)); koto(l, t + 0.004, f / 2, 0.35); l.strike(t, f * 2, [1, 2.76], 0.7, 0.1); });
       for (const t of [0, 0.34]) l.thump(t, 110, 52, 0.3, 0.45);
@@ -65,7 +65,7 @@ export const WORLD = {
     },
   }),
   quest: recipe({
-    seconds: 2.4, takes: 1, level: -15, stereo: true, wet: 0.35, cap: 1, spread: 0, duck: [0.55, 0.9], make(l) {
+    bus: 'ui', seconds: 2.4, takes: 1, level: -15, stereo: true, wet: 0.35, cap: 1, spread: 0, duck: [0.55, 0.9], make(l) {
       brush(l, 0, 0.34, 900, 4200, 0.8); l.thump(0.3, 118, 46, 0.5, 0.55, l.drive(2)); l.snap(0.3, 0.3, 900, 0.015);
       koto(l, 0.3, 146.8, 0.6, l.pan(-0.3)); koto(l, 0.44, 293.7, 0.5); koto(l, 0.58, 440, 0.5, l.pan(0.3)); koto(l, 0.86, 466.2, 0.34, l.pan(0.3)); koto(l, 1.02, 440, 0.4, l.pan(0.3));
     },
@@ -77,7 +77,7 @@ export const WORLD = {
       l.noise(0, 0.9, [[0, 0], [0.12, 0.3], [0.85, 0]], l.filter('bandpass', [[0, 400], [0.12, 1500], [0.85, 500]], 0.8), 'pink');
     },
   }),
-  denied: recipe({ seconds: 0.3, takes: 2, level: -22, gap: 0.12, make(l) { knock(l, 0, 235, 1); knock(l, 0.095, 198, 1); l.osc(0, 0.2, 104, [[0, 0], [0.005, 0.3], [0.18, 0]], l.filter('lowpass', 500, 1), 'square'); } }),
+  denied: recipe({ bus: 'ui', seconds: 0.3, takes: 2, level: -22, gap: 0.12, make(l) { knock(l, 0, 235, 1); knock(l, 0.095, 198, 1); l.osc(0, 0.2, 104, [[0, 0], [0.005, 0.3], [0.18, 0]], l.filter('lowpass', 500, 1), 'square'); } }),
   bell: recipe({ seconds: 7, takes: 1, level: -14, stereo: true, wet: 0.5, reach: 5, cap: 2, gap: 0.1, spread: 0.004, make(l) { bonsho(l, 0, 110, 6.5, 0.4); } }),
 } satisfies Partial<Record<SfxName, Recipe>>;
 

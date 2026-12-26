@@ -72,7 +72,7 @@ export class Endings {
     h.play(DAWN_GOODBYES.iori, () => {
       ctx.player.pos.copy(g);
       ctx.hero.play('death', { speed: 0.5 });
-      ctx.audio.music('sanctuary');
+      ctx.audio.music('dawn');
       ctx.post.flash(0xfff0d0, 0.8, 4);
       ctx.cam.cinematic({ from: g.clone().add(new THREE.Vector3(1.4, 1.8, 1.4)), to: g.clone().add(new THREE.Vector3(3, 17, 3)), look: g, seconds: 5, fov: 50 });
       (ctx.ui as UI).letterbox();
@@ -83,6 +83,7 @@ export class Endings {
   private eclipse() {
     this.ctx.interactables.delete('last-light');
     this.ctx.audio.sfx('void');
+    this.ctx.audio.music('eclipse');
     this.h.play(ECLIPSE, () => this.end('eclipse', 'Eclipse', 'You kept it'), true);
   }
 

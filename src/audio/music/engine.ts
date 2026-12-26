@@ -2,21 +2,28 @@ import type { MusicMood } from '../../core/contract';
 import { db, random } from '../dsp';
 import type { Mixer } from '../mixer';
 import { INSTRUMENTS, type InstrumentId, type Orchestra } from './instruments';
-import { Bar, type NoteOptions, type Player, type Track } from './score';
+import { Bar, type Land, type NoteOptions, type Player, type Track } from './score';
 import { SCORE } from './tracks';
 
 /** How far ahead music is written, in seconds. The game may stall for this long without a missed beat. */
 const AHEAD = 1.4;
 const CALM = 0.35;
+/** Seconds for the fight layer to come in, and to go. Slow enough never to sound like a switch. */
+const RISE = 0.7, FALL = 2.6;
 const at = (v: number | ((n: number) => number), n: number) => (typeof v === 'number' ? v : v(n));
 
 /** One mood while it plays: its own fader, its own clock, and every sound it has started. */
 class Deck implements Player {
   readonly out: GainNode; readonly wet: GainNode;
+  /** The fight layer: written with everything else, heard only as loud as the fighting. */
+  private fightOut: GainNode; private fightWet: GainNode;
+  private fightLevel = 0;
+  /** A Sovereign's phase. Every phase past the first lifts the whole track a semitone. */
+  private phase = 1; private wantPhase = 1;
   bar: number;
   /** When the next bar begins. */
   next: number;
-  private channels = new Map<InstrumentId, GainNode>();
+  private channels = new Map<string, GainNode>();
   private live = new Set<AudioBufferSourceNode>();
   /** The bars written most recently, to find beats in. */
   private recent: { start: number; beat: number; beats: number }[] = [];
@@ -33,10 +40,25 @@ class Deck implements Player {
       if (track.enter) g.gain.setTargetAtTime(level, begin, track.enter / 3); else g.gain.setValueAtTime(level, begin);
       g.connect(to);
     }
+    this.fightOut = c.createGain(); this.fightWet = c.createGain();
+    this.fightOut.gain.value = this.fightWet.gain.value = 0;
+    this.fightOut.connect(this.out); this.fightWet.connect(this.wet);
     this.next = begin; this.bar = bar;
   }
 
-  write(until: number, heat: number) {
+  /** 0..1. The layer follows smoothly; notes keep being written while it is silent, so it can rise mid-bar. */
+  fight(level: number) {
+    if (Math.abs(level - this.fightLevel) < 0.01 || this.ends !== Infinity) return;
+    const now = this.mixer.ctx.currentTime, rising = level > this.fightLevel;
+    this.fightLevel = level;
+    for (const g of [this.fightOut.gain, this.fightWet.gain]) { g.cancelScheduledValues(now); g.setTargetAtTime(level, now, (rising ? RISE : FALL) / 3); }
+  }
+  /** What is heard of the fight layer right now, and the phase being played. */
+  get fighting() { return this.fightOut.gain.value; }
+  get phaseHeard() { return this.phase; }
+  turnTo(phase: number) { this.wantPhase = phase; }
+
+  write(until: number, heat: number, land: Land, alert: boolean) {
     const now = this.mixer.ctx.currentTime;
     if (this.track.battle && this.ends === Infinity && Math.abs(heat - this.heat) > 0.01) {
       this.heat = heat;
@@ -45,8 +67,13 @@ class Deck implements Player {
     // After a stall longer than the look-ahead, carry on from here instead of cramming in what was missed.
     if (this.next < now) this.next = now + 0.05;
     while (this.next < until && this.next < this.ends) {
-      const n = this.bar++, beat = 60 / at(this.track.tempo, n), beats = at(this.track.meter, n);
-      this.track.write(new Bar(this, this.next, beat, n, beats, heat, this.track.tonic + (this.track.lift?.(n) ?? 0), this.rnd));
+      const n = this.bar++, beat = 60 / at(this.track.tempo, n), beats = at(this.track.meter, n), turn = this.wantPhase !== this.phase;
+      this.phase = this.wantPhase;
+      const shift = this.track.battle ? Math.min(2, this.phase - 1) : 0;
+      const b = new Bar(this, this.next, beat, n, beats, heat, this.track.tonic + (this.track.lift?.(n) ?? 0) + shift, this.rnd, land, this.phase, turn, alert || this.fightLevel > 0.01);
+      // A new phase lands on a downbeat with the biggest drum there is, in whatever the track was doing.
+      if (turn && this.track.band.includes('boom')) { b.strike('boom', 0, 0.95); if (this.track.band.includes('crash')) b.strike('crash', 0, 0.6); }
+      this.track.write(b);
       if (this.recent.push({ start: this.next, beat, beats }) > 6) this.recent.shift();
       this.next += beats * beat;
     }
@@ -95,7 +122,7 @@ class Deck implements Player {
       if (a !== b) f.frequency.exponentialRampToValueAtTime(b, start + Math.max(0.03, length * (o.swell ?? 0.35)));
       head = src.connect(f);
     }
-    head.connect(g).connect(this.channel(id));
+    head.connect(g).connect(this.channel(id, !!o.layer));
     src.onended = () => { this.live.delete(src); g.disconnect(); src.disconnect(); };
     this.live.add(src);
     // Sustained sounds start at a random place, so two notes in a row never have the same grain.
@@ -103,14 +130,15 @@ class Deck implements Player {
     src.stop(end);
   }
 
-  private channel(id: InstrumentId): GainNode {
-    let g = this.channels.get(id);
+  private channel(id: InstrumentId, fight: boolean): GainNode {
+    const key = fight ? `${id}+` : id;
+    let g = this.channels.get(key);
     if (g) return g;
     const c = this.mixer.ctx, d = INSTRUMENTS[id], pan = c.createStereoPanner(), send = c.createGain();
     g = c.createGain();
     g.gain.value = d.volume; pan.pan.value = d.pan ?? 0; send.gain.value = d.wet;
-    g.connect(pan).connect(this.out); pan.connect(send).connect(this.wet);
-    this.channels.set(id, g);
+    g.connect(pan).connect(fight ? this.fightOut : this.out); pan.connect(send).connect(fight ? this.fightWet : this.wet);
+    this.channels.set(key, g);
     return g;
   }
 }
@@ -120,6 +148,9 @@ export class Music {
   private decks: Deck[] = [];
   private wanted: MusicMood | null = null;
   private heat = CALM;
+  private fightLevel = 0; private alert = false;
+  private phaseNow = 1;
+  private land: Land = 'plain';
   /** Where each mood left off, so returning to it does not start the same piece again. */
   private memory = new Map<MusicMood, number>();
 
@@ -131,16 +162,29 @@ export class Music {
     if (mood === this.wanted) return;
     this.wanted = mood;
     this.heat = CALM;
+    this.phaseNow = 1;
     this.orchestra.order(SCORE[mood].band, true);
-    this.mixer.setSpace(SCORE[mood].space);
   }
   intensity(v: number) { this.heat = Math.min(1, Math.max(0, v)); }
+  /**
+   * How hard the player is fighting, 0..1. `alert` while enemies are about: the fight layer is only written then,
+   * so the audio thread does not play silent drums all day, and it is already there when the first blow lands.
+   */
+  fight(v: number, alert = v > 0) { this.fightLevel = Math.min(1, Math.max(0, v)); this.alert = alert; }
+  phase(n: number) { this.phaseNow = n; }
+  setLand(l: Land) { this.land = l; }
+  /** Where the music is, for tests: the mood heard, how loud its fight layer is, and how many moods are sounding. */
+  /** The room a held track asks for, such as Shiora's cathedral. */
+  get space() { return this.wanted ? SCORE[this.wanted].space : 'open'; }
+  get state() { const d = this.decks.at(-1); return { mood: d?.mood ?? null, fight: d?.fighting ?? 0, phase: d?.phaseHeard ?? 1, decks: this.decks.length }; }
 
   update() {
     const now = this.mixer.ctx.currentTime, current = this.decks.at(-1);
     if (this.wanted && current?.mood !== this.wanted && this.orchestra.ready(SCORE[this.wanted].band)) this.hand(this.wanted, current, now);
     this.decks = this.decks.filter((d) => { if (d.ends > now) return true; d.dispose(); return false; });
-    for (const d of this.decks) d.write(now + AHEAD, this.heat);
+    const top = this.decks.at(-1);
+    if (top) { top.fight(top.track.battle ? 0 : this.fightLevel); top.turnTo(this.phaseNow); }
+    for (const d of this.decks) d.write(now + AHEAD, this.heat, this.land, this.alert);
   }
 
   private hand(mood: MusicMood, from: Deck | undefined, now: number) {

@@ -112,8 +112,8 @@ export class GraveChain {
     this.tip.copy(this.launch);
     this.state = 'out'; this.t = 0; this.twang = 0;
     if (!ctx.hero.current) ctx.hero.play('castPoint', { speed: 2.6 });
-    ctx.audio.sfx('swing', { pitch: 0.62, volume: 0.85 });
-    ctx.audio.sfx('click', { pitch: 0.5, volume: 0.6 });
+    ctx.audio.sfx('chainThrow');
+    ctx.audio.sfx('chainWhistle', { pitch: 1.1 - this.flight * 0.6 });
     ctx.cam.punch(1.5);
   }
 
@@ -153,7 +153,7 @@ export class GraveChain {
   private bite() {
     const { ctx, combat } = this, p = ctx.player;
     if (this.mode === 'miss') {
-      ctx.audio.sfx('guard', { at: this.anchor, pitch: 1.9, volume: 0.35 });
+      ctx.audio.sfx('chainMiss', { at: this.anchor });
       this.cool = MISS_COOLDOWN; this.coolTotal = MISS_COOLDOWN;
       this.retract();
       return;
@@ -165,12 +165,11 @@ export class GraveChain {
     ctx.cam.shake(0.12, 0.15);
     if (!p.onGround && this.rank('chain-breath') && ctx.time - this.breathAt > 2.5) { this.breathAt = ctx.time; ctx.slowmo(0.4, 0.3); }
     if (this.foe) {
-      ctx.audio.sfx('hit', { at: this.anchor, pitch: 0.7 });
-      ctx.audio.sfx('guard', { at: this.anchor, pitch: 0.6, volume: 0.6 });
+      ctx.audio.sfx('chainBiteFlesh', { at: this.anchor });
       ctx.hitstop(0.045);
       combat.engage();
       if (this.rank('chain-debt')) { combat.gainDread(8); host(ctx).buff('chain-debt', { critChance: 0.4 }, 3); }
-    } else ctx.audio.sfx('guard', { at: this.anchor, pitch: 0.75, volume: 0.9 });
+    } else ctx.audio.sfx('chainBiteStone', { at: this.anchor });
 
     if (this.mode === 'yank') return this.yank(this.foe!);
     const d = this.distance();
@@ -184,12 +183,12 @@ export class GraveChain {
       // Bites a little short, so the swing starts with a tug.
       this.tether.length = Math.max(this.swingLength, d - 1.4);
       if (p.onGround) p.launch(5);
-      ctx.audio.sfx('dash', { pitch: 0.65, volume: 0.7 });
+      ctx.audio.sfx('chainTaut');
     } else {
       this.tether.zip = true;
       this.tether.length = d;
       if (p.onGround) p.launch(4.2);
-      ctx.audio.sfx('dash', { pitch: 0.8 });
+      ctx.audio.sfx('chainReel');
       ctx.cam.punch(5);
     }
     p.tether = this.tether;
@@ -231,7 +230,7 @@ export class GraveChain {
     const rise = THREE.MathUtils.clamp(p.pos.y - foe.pos.y, -4, 4);
     foe.vel.set((dx / d) * travel * k, flying ? rise * k : 0.5 * 29 * YANK_TIME + rise / YANK_TIME, (dz / d) * travel * k);
     foe.applyStatus('stagger', 0.9 + 0.5 * this.rank('chain-drag'));
-    this.ctx.audio.sfx('dash', { at: foe.pos, pitch: 0.7 });
+    this.ctx.audio.sfx('chainYank', { at: foe.pos });
   }
 
   /** Reeled all the way in. On a ledge the last pull throws you over it. */
@@ -241,7 +240,7 @@ export class GraveChain {
     p.refreshAir();
     p.soften(SOFT);
     ctx.cam.punch(-3); ctx.cam.shake(0.14, 0.15);
-    ctx.audio.sfx('guard', { at: this.anchor, pitch: 0.5, volume: 0.55 });
+    ctx.audio.sfx('chainArrive', { at: this.anchor });
     if (this.mode === 'pull' && foe) {
       _to.set(foe.pos.x - p.pos.x, 0, foe.pos.z - p.pos.z).normalize();
       v.set(_to.x * 2, Math.min(v.y, 2), _to.z * 2);
@@ -282,7 +281,7 @@ export class GraveChain {
     if (fling && speed > 5) {
       v.x *= 1.12; v.z *= 1.12; v.y = Math.max(v.y + 3.2, 2);
       p.refreshAir();
-      ctx.audio.sfx('dash', { pitch: 1.25, volume: 0.8 });
+      ctx.audio.sfx('chainRelease');
       ctx.cam.punch(4);
       this.free = speed > 9 && this.rank('chain-loop') > 0;
     }
@@ -294,7 +293,7 @@ export class GraveChain {
     this.state = 'back'; this.t = 0;
     this.launch.copy(this.tip);
     this.foe = null;
-    this.ctx.audio.sfx('click', { pitch: 0.65, volume: 0.45 });
+    this.ctx.audio.sfx('chainRetract', { volume: 0.8 });
   }
 
   private reelBack() {
@@ -312,7 +311,7 @@ export class GraveChain {
   private creak(dt: number, speed: number) {
     if ((this.rattle -= dt) > 0 || speed < 3) return;
     this.rattle = THREE.MathUtils.clamp(2.2 / speed, 0.06, 0.4);
-    this.ctx.audio.sfx('click', { pitch: 0.42 + Math.random() * 0.15, volume: 0.22 });
+    this.ctx.audio.sfx('chainCreak', { volume: Math.min(1, 0.35 + speed * 0.04) });
   }
 
   /** Headstone Drop: a plunge from high up becomes a shockwave. */
