@@ -1,7 +1,7 @@
-import type { Ctx, Site } from '../core/contract';
+import type { Ctx } from '../core/contract';
 import type { Story } from '../story/story';
 import { el, live, type Live } from './dom';
-import { siteIcon } from './icons';
+import { siteIcon, type Mark } from './icons';
 
 /** Rem per degree along the strip. */
 const SCALE = 0.17, HALF = 90;
@@ -12,7 +12,7 @@ export class Compass {
   readonly root = el('div', 'compass');
   private strip = live(el('div', 'strip'));
   private pips: Pip[] = [];
-  private sites: Site[] = [];
+  private sites: { x: number; z: number; kind: Mark }[] = [];
   private clock = 0;
 
   constructor(private ctx: Ctx) {
@@ -37,7 +37,7 @@ export class Compass {
     let heading = (-c.player.yaw * 180) / Math.PI % 360;
     if (heading < 0) heading += 360;
     this.strip.style('transform', `translateX(${(-heading * SCALE).toFixed(2)}rem)`);
-    if (this.clock-- <= 0) { this.clock = 30; this.sites = c.sites(p.x, p.z, 420).filter((s) => story.seen.has(s.id) || s.kind === 'sanctuary' || Math.hypot(s.x - p.x, s.z - p.z) < s.radius + 70).slice(0, 8); }
+    if (this.clock-- <= 0) { this.clock = 30; const home = c.rpg.homestead.hearth; this.sites = c.sites(p.x, p.z, 420).filter((s) => story.seen.has(s.id) || s.kind === 'sanctuary' || Math.hypot(s.x - p.x, s.z - p.z) < s.radius + 70).slice(0, home ? 7 : 8); if (home) this.sites.push({ x: home.x + 0.5, z: home.z + 0.5, kind: 'hearth' }); }
     const target = story.trackedQuest?.target;
     this.pips.forEach((pip, i) => {
       const quest = i === 0, site = quest ? null : this.sites[i - 1], at = quest ? target : site;

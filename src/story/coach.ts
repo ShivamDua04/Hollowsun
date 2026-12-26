@@ -63,8 +63,8 @@ export class Coach {
     const { ctx } = this, d = ctx.rpg.items.get(id), key = `known:${id}`;
     if (!this.on || !d || d.kind === 'block' || d.kind === 'key' || d.rarity === 'sovereign' || ctx.flags.has(key)) return;
     ctx.flags.add(key);
-    const use = usedFor(id), from = foundOn(id), text = d.kind === 'material' ? [use && `For ${use}.`, from && `More from ${from}.`].filter(Boolean).join(' ') : `${d.kind === 'consumable' ? `${d.description} ` : ''}${howTo(id)}`;
-    if (id !== FLASK && text) this.ui.notice({ kind: d.kind === 'material' ? 'New material' : d.kind === 'charm' ? 'Charm' : d.kind === 'weapon' ? 'New weapon' : 'Supplies', title: d.name, text, icon: `<img src="${ctx.rpg.icon(id)}" alt="">`, color: '#cfc4b0', seconds: 5.5 });
+    const use = usedFor(id), from = foundOn(id), text = d.kind === 'material' ? [use && `For ${use}.`, from && `More from ${from}.`].filter(Boolean).join(' ') : `${d.kind === 'consumable' || d.kind === 'furniture' ? `${d.description} ` : ''}${howTo(id)}`;
+    if (id !== FLASK && text) this.ui.notice({ kind: d.kind === 'material' ? 'New material' : d.kind === 'charm' ? 'Charm' : d.kind === 'weapon' ? 'New weapon' : d.kind === 'furniture' ? 'For your own place' : 'Supplies', title: d.name, text, icon: `<img src="${ctx.rpg.icon(id)}" alt="">`, color: '#cfc4b0', seconds: 5.5 });
   }
 
   update(dt: number) {
@@ -93,7 +93,8 @@ export class Coach {
     const told = (step: string) => ctx.flags.has(`prep:${step}`) || ctx.story.slain.size > 0;
     if (told('skill') && r.skillPoints > 0 && r.skills.some((s) => !s.needs && r.rank(s.id) < s.max)) if (this.tip('skill', 4, ['L'], `You have ${r.skillPoints === 1 ? 'a skill point' : `${r.skillPoints} skill points`} to spend`)) return;
     const slot = this.bestSlot(), cost = slot >= 0 ? r.upgradeCost(slot) : null;
-    if (told('forge') && cost && cost.ash > 0 && r.ash >= cost.ash && cost.needs.every((n) => r.count(n.id) >= n.count)) if (this.tip('forge', 6, [], `You can afford ${r.items.get(r.slots[slot]!.id)!.name} +${(r.slots[slot]!.level ?? 0) + 1}. Visit Maren’s forge`)) return;
+    if (told('forge') && cost && cost.ash > 0 && r.ash >= cost.ash && cost.needs.every((n) => r.stock(n.id) >= n.count)) if (this.tip('forge', 6, [], `You can afford ${r.items.get(r.slots[slot]!.id)!.name} +${(r.slots[slot]!.level ?? 0) + 1}. Visit Maren’s forge`)) return;
+    if (told('lamp') && !r.homestead.hearth && !r.count('hearth') && r.recipes.some((x) => x.out.id === 'hearth' && r.canCraft(x))) if (this.tip('hearth', 2, ['Tab'], 'You have the parts for a hearth. Make one, and wherever you put it is home', 6)) return;
     if (r.charms.some((x) => !x) && r.slots.some((s) => s && r.items.get(s.id)?.kind === 'charm')) this.tip('charm', 3, ['Tab'], 'A charm in the bag does nothing. Double-click it to wear it');
   }
   private bestSlot() { const { rpg: r } = this.ctx, best = bestBlade(this.ctx); return r.slots.findIndex((s) => s && r.items.get(s.id)?.kind === 'weapon' && (s.level ?? 0) === best); }

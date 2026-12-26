@@ -57,7 +57,7 @@ export class Simulation {
       const id = this.world.get(x, y, z);
       if (id < 0 || !B.BLOCKS[id].gravity) continue;
       const below = this.world.get(x, y - 1, z);
-      if (below < 0 || B.SOLID[below]) continue;
+      if (below < 0 || B.SOLID[below] || B.isFurniture(below)) continue;
       this.world.set(x, y, z, B.AIR);
       this.world.set(x, y - 1, z, id);
     }
@@ -70,7 +70,7 @@ export class Simulation {
       this.water.delete(k);
       const [x, y, z] = this.unkey(k);
       const id = this.world.get(x, y, z);
-      if (id < 0 || B.SOLID[id] || id === B.WATER) continue;
+      if (id < 0 || B.SOLID[id] || id === B.WATER || B.isFurniture(id)) continue;
       const want = this.desired(x, y, z, id);
       if (want !== id) changes.push([x, y, z, want, id]);
     }

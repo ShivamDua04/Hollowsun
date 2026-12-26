@@ -9,12 +9,12 @@ type Cell = [x: number, y: number, z: number, id: number];
 /** Terrain that powers may change: loaded, breakable, dry and not part of a protected place. */
 export function breakable(world: World, x: number, y: number, z: number): boolean {
   const id = world.get(x, y, z);
-  return id > 0 && id !== B.BEDROCK && !B.waterLevel(id) && !world.gen.structures.isProtected(x, y, z);
+  return id > 0 && id !== B.BEDROCK && !B.isFurniture(id) && !B.waterLevel(id) && !world.gen.structures.isProtected(x, y, z);
 }
 /** Air or plants, where a power may build. */
 export function vacant(world: World, x: number, y: number, z: number): boolean {
   const id = world.get(x, y, z);
-  return id >= 0 && !B.SOLID[id] && !B.waterLevel(id) && !world.gen.structures.isProtected(x, y, z);
+  return id >= 0 && !B.SOLID[id] && !B.isFurniture(id) && !B.waterLevel(id) && !world.gen.structures.isProtected(x, y, z);
 }
 
 const isWood = (id: number) => { const n = B.BLOCKS[id]; return !!n && (n.shape === 'leaves' || (n.sound === 'wood' && n.category === 'Nature')); };
