@@ -25,6 +25,8 @@ import { Whisperer } from './whisperer';
 
 const CELL = 48, LILY = 'block:71';
 const WARES: [id: string, price: number][] = [['ember-flask', 45], ['dread-vial', 35]];
+/** Finished quests whose next step announces itself, so a "Done" card would only crowd it. */
+const SELF_EVIDENT = new Set(['lantern', 'prepare']);
 const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
 interface Saved { quests: ReturnType<QuestLog['serialize']>; slain: SovereignId[]; talked: string[]; pages: [string, string][]; lit: Flame[]; seen: string[]; walked: string[]; deaths: number; scenes: string[] }
 
@@ -58,7 +60,7 @@ export class Story implements StoryApi {
       get mercies() { return COURT_IDS.filter((s) => flags.has(`mercy:${s}`)); },
     };
     this.log = new QuestLog((id, s) => this.target(id, s), (id) => this.now(id));
-    this.coach = new Coach(ctx, () => !!this.lesson && !this.lesson.gone);
+    this.coach = new Coach(ctx, () => !!this.lesson && !this.lesson.gone, this.lit);
     this.prep = new Prepare(ctx, this.lit, {
       maren: () => this.people.where('maren') ?? undefined,
       lamp: () => this.nearest('shrine'),
@@ -92,6 +94,8 @@ export class Story implements StoryApi {
     return m.has('ending:dawn') || m.has('ending:eclipse') ? 7 : m.n >= 5 ? 6 : this.log.is('lantern', 'done') ? m.n + 1 : 0;
   }
   animate(dt: number) { this.people.animate(dt); }
+  /** The lessons are on, and own the screen. */
+  get teaching() { return !!this.lesson && !this.lesson.gone && !this.lesson.learned; }
 
   // --- Places -------------------------------------------------------------
 
@@ -241,6 +245,8 @@ export class Story implements StoryApi {
     const fresh = !this.seen.has(site.id);
     this.seen.add(site.id);
     if (site.kind === 'sanctuary') {
+      // Back from the road for the first time: the moment to hear about having a place of one's own.
+      if (this.lit.length) this.ctx.flags.add('home:back');
       if (this.memory.n >= 5 && !this.memory.has('turned')) this.queue('turn', 1.2);
       else if (!this.log.is('wake', 'open')) this.voice.say('sanctuary');
     } else if (site.kind !== 'arena' && fresh) {
@@ -300,7 +306,7 @@ export class Story implements StoryApi {
       if (id !== 'vey') this.log.open(`hunt:${id}`);
       if (!readyFor(this.ctx, id)) {
         this.ui.notice({ kind: 'You are not ready', title: SOVEREIGNS[id].name, text: `A fair fight at ${readyText(id)}. You are level ${this.ctx.rpg.level}, with a +${bestBlade(this.ctx)}. Losing leaves your ash at the gate, a short walk back, so you can try.`, seconds: 8 });
-      } else this.ui.notice({ kind: 'Remember', title: SOVEREIGNS[id].name, text: TELLS[id][0], color: elementColor(SOVEREIGNS[id].element), seconds: 7 });
+      } else this.ui.notice({ kind: 'A fair fight', title: SOVEREIGNS[id].name, text: `You are ready: level ${this.ctx.rpg.level}, with a +${bestBlade(this.ctx)}. ${TELLS[id][0]}`, color: elementColor(SOVEREIGNS[id].element), seconds: 8 });
       this.ctx.ui.banner({ title: s.name, subtitle: SOVEREIGNS[id].title, kind: 'place' });
       this.whisper(id === 'vey' ? MERIDIAN_APPROACH : COURTS[id].approach);
     }
@@ -342,6 +348,7 @@ export class Story implements StoryApi {
     if (!this.log.close(id)) return;
     if (d.reward) this.reward(d.reward);
     if (was && kind === 'trail') this.log.track(`hunt:${who}`);
+    if (SELF_EVIDENT.has(id)) return;
     this.ui.notice({ kind: 'Done', title: d.title, text: d.reward?.ash ? `${d.reward.ash} ash, and a little less to carry` : '', color: '#ffcf6b' });
     this.ctx.audio.sfx('quest');
   }

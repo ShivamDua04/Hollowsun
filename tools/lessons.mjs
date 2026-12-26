@@ -26,6 +26,8 @@ try {
     const c = game.ctx, out = {}, t0 = c.time; let hold = 0, down = false, t = 0, swing = 0, name = '';
     for (let n = 0; n < 400 && c.story.lesson && !c.story.lesson.learned; n++) await step(0.5, (dt) => {
       t += dt; const id = c.story.lesson?.id; if (id !== name) { out[name = id] = 0; } out[id] += dt;
+      // A tick on the screen means that one is done: wait for the next, as a person would.
+      if (c.story.lesson.done >= c.story.lesson.goal) { inp.forward = 0; return; }
       const e = c.actors.hostiles('player', c.player.pos, 30)[0], d = e ? e.pos.distanceTo(c.player.pos) : 99;
       if (e) c.player.yaw = Math.atan2(-(e.pos.x - c.player.pos.x), -(e.pos.z - c.player.pos.z));
       inp.forward = id === 'walk' || (e && d > (id === 'guard' ? 3 : 1.9)) ? 1 : 0;

@@ -32,6 +32,7 @@ export class UI implements UiApi {
   private numbers: Numbers; private talk: Dialogue; private embers = new Embers();
   private panel: { id: PanelId; view: { update?(dt: number): void } } | null = null;
   private waiting: { lines: Line[]; done?: (c: number) => void; opts?: SceneOptions }[] = [];
+  private later: Notice[] = [];
   /** Seconds the camera has been away from the player. */
   private away = 0; private frame = live(document.body);
   /** Finds the speaker in the world, set by the story. */
@@ -51,7 +52,8 @@ export class UI implements UiApi {
     document.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('button') && !(e.target as HTMLElement).closest('#choices')) ctx.audio.sfx('click'); });
     // Capture phase: keys used here must not also reach the game.
     addEventListener('keydown', (e) => { if (this.key(e)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
-    ctx.events.on('riteLearned', ({ rite }) => { if (this.screen !== 'title') this.notice({ kind: 'Rite remembered', title: rite.name, text: `${rite.description} Press K to give it a key.`, icon: riteIcon(rite, ctx.rites.defs), color: elementColor(rite.school), seconds: 5 }); });
+    // A rite remembered in the middle of the lessons waits until they are over.
+    ctx.events.on('riteLearned', ({ rite }) => { if (this.screen !== 'title') ((ctx.story as Story).teaching ? this.later : this.notices).push({ kind: 'Rite remembered', title: rite.name, text: `${rite.description} Press K to give it a key.`, icon: riteIcon(rite, ctx.rites.defs), color: elementColor(rite.school), seconds: 5 }); });
     // Sounds take a few seconds to prepare, and browsers only allow it after a key or click.
     const wake = () => ctx.audio.start();
     for (const e of ['pointerdown', 'keydown'] as const) addEventListener(e, wake, { once: true, capture: true });
@@ -144,6 +146,7 @@ export class UI implements UiApi {
   hush() { this.subs.clear(); }
   toast(text: string) { this.toasts.add(text); }
   notice(n: Notice) { this.notices.push(n); }
+  get carding() { return this.notices.busy; }
   teach(keys: string[] | null, text?: string) { this.hud.teach(keys, text); }
   /** Cuts to black and opens again slowly. */
   curtain() { live($('void')).kick('curtain'); }
@@ -162,6 +165,7 @@ export class UI implements UiApi {
     this.talk.update(dt);
     if (s === 'dialogue') { (this.ctx.story as Story).animate(dt); for (const f of this.listening) f(dt); }
     if (playing) { this.hud.update(dt); this.subs.update(dt); this.notices.update(dt, this.banners.loud); }
+    if (this.later.length && !(this.ctx.story as Story).teaching) for (const n of this.later.splice(0)) this.notices.push(n);
     if (playing || s === 'dead') this.banners.update(dt);
     this.toasts.update(dt);
     this.numbers.update(playing ? dt : 0);

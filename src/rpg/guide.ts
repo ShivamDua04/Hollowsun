@@ -17,11 +17,11 @@ const FOE_NAMES: Record<string, string> = {
 const MET: Record<string, number> = { husk: 16, mawling: 6, mournwolf: 4, ashdeer: 4, gravecrow: 3, wailer: 2 };
 const list = (all: string[], most = 3) => { const a = [...new Set(all)].slice(0, most); return a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a.at(-1)}` : a[0] ?? ''; };
 
-export function foundOn(id: ItemId): string {
+export function foundOn(id: ItemId, most = 4): string {
   // Best source first: how often it drops times how many.
   const foes = Object.entries(FOES).flatMap(([kind, f]) => f.drops.filter((d) => d.id === id && !DUNGEON_BOSSES.has(kind) && !HERALD_KINDS.has(kind)).map((d) => ({ kind, worth: d.chance * ((d.min ?? 1) + (d.max ?? 1)) * (MET[kind] ?? 1) }))).sort((a, b) => b.worth - a.worth).map((x) => FOE_NAMES[x.kind] ?? x.kind);
   const guards = [...DUNGEON_BOSSES].some((k) => FOES[k].drops.some((d) => d.id === id)), out = [...foes.slice(0, 2), ...blockSources(id).slice(0, 1), ...(guards ? ['dungeon guardians'] : []), ...(inChests(id) ? ['chests'] : [])];
-  return list(out, 4);
+  return list(out, most);
 }
 
 export function usedFor(id: ItemId): string {

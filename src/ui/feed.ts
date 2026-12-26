@@ -113,6 +113,8 @@ export class Notices {
   }
 
   push(n: Notice) { if (!this.queue.some((q) => q.title === n.title)) this.queue.push(n); }
+  /** A card is up or waiting, so a tip would only talk over it. */
+  get busy() { return this.left > 0 || this.queue.length > 0; }
 
   update(dt: number, wait: boolean) {
     this.card.toggle('wait', wait);

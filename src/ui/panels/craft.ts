@@ -1,13 +1,13 @@
 import type { Ctx, ItemDef, Recipe } from '../../core/contract';
-import { howTo } from '../../rpg/guide';
 import { nextTemper } from '../../rpg/tempering';
 import { button, el } from '../dom';
 import { elementColor } from '../icons';
 import { costRow, itemCard, nameOf, roman } from './items';
+import { needed, purpose, shopping } from './needed';
 
 const SHELVES: [name: string, kinds: ItemDef['kind'][]][] = [['Home', ['furniture']], ['Arms', ['weapon', 'tool']], ['Garbs', ['garb']], ['Charms', ['charm']], ['Supplies', ['consumable', 'key', 'material']], ['Blocks', ['block']]];
 
-/** Recipes for one station, in shelves. What you can make now comes first. */
+/** Recipes for one station, in shelves. What matters now comes first, then what you can make. Every row says what the thing is for, and what is missing. */
 export class Recipes {
   readonly root = el('div', 'craft');
   private shelf = ''; private ready = false; private list = el('div', 'recipes'); private chips = el('div', 'chips');
@@ -20,13 +20,15 @@ export class Recipes {
     const chip = (name: string, on: boolean, fn: () => void) => button(el('span', {}, name), `chip${on ? ' on' : ''}`, () => { fn(); this.paint(); this.list.scrollTop = 0; }, { 'aria-pressed': String(on) });
     this.chips.hidden = all.length < 7;
     this.chips.replaceChildren(chip('All', !this.shelf, () => { this.shelf = ''; }), ...(shelves.length > 1 ? shelves.map(([name]) => chip(name, this.shelf === name, () => { this.shelf = name; })) : []), chip(`Can make ${able.size}`, this.ready, () => { this.ready = !this.ready; }));
-    const kinds = shelves.find(([name]) => name === this.shelf)?.[1], shown = all.filter((r) => (!kinds || kinds.includes(kind(r)!)) && (!this.ready || able.has(r))).sort((a, b) => +able.has(b) - +able.has(a));
-    this.list.replaceChildren(...shown.map((r) => this.row(r, able.has(r))), ...(shown.length ? [] : [el('p', 'empty', this.ready ? 'Nothing you have the parts for.' : 'Nothing to make here yet.')]));
+    const now = needed(ctx), first = (r: Recipe) => (now.has(r.out.id) && all.find((x) => x.out.id === r.out.id) === r ? 0 : able.has(r) ? 1 : 2);
+    const kinds = shelves.find(([name]) => name === this.shelf)?.[1], shown = all.filter((r) => (!kinds || kinds.includes(kind(r)!)) && (!this.ready || able.has(r))).sort((a, b) => first(a) - first(b));
+    const top = shown.filter((r) => !first(r)), rest = shown.filter((r) => first(r));
+    this.list.replaceChildren(...(top.length ? [el('h5', 'shelf', 'Needed now'), ...top.map((r) => this.row(r, able.has(r), now.get(r.out.id))), el('h5', 'shelf', 'Everything else')] : []), ...rest.map((r) => this.row(r, able.has(r))), ...(shown.length ? [] : [el('p', 'empty', this.ready ? 'Nothing you have the parts for.' : 'Nothing to make here yet.')]));
   }
 
-  private row(r: Recipe, ok: boolean) {
-    const { ctx } = this, def = ctx.rpg.items.get(r.out.id);
-    return button([el('img', { attr: { src: ctx.rpg.icon(r.out.id), alt: '' } }), el('div', {}, el('h4', {}, `${def?.name ?? r.out.id}${r.out.count > 1 ? ` x${r.out.count}` : ''}`), def?.kind === 'garb' ? el('p', {}, howTo(def.id)) : null, costRow(ctx, r.needs))], `recipe${ok ? '' : ' off'}`, () => {
+  private row(r: Recipe, ok: boolean, why?: string) {
+    const { ctx } = this, def = ctx.rpg.items.get(r.out.id), missing = ok ? '' : shopping(ctx, r);
+    return button([el('img', { attr: { src: ctx.rpg.icon(r.out.id), alt: '' } }), el('div', {}, el('h4', {}, `${def?.name ?? r.out.id}${r.out.count > 1 ? ` x${r.out.count}` : ''}`), why ? el('p', 'why', why) : null, el('p', 'for', purpose(ctx, r.out.id)), costRow(ctx, r.needs), missing ? el('p', 'missing', missing) : null)], `recipe${ok ? '' : ' off'}${why ? ' now' : ''}`, () => {
       if (ctx.rpg.craft(r.id)) { ctx.audio.sfx('craft'); this.after(); } else ctx.audio.sfx('denied');
     }, { 'data-rarity': def?.rarity ?? 'common', title: def?.description ?? '' });
   }
