@@ -41,7 +41,7 @@ export class Hud {
   private combo = live(el('div', 'combo')); private comboWord = el('div', 'rank'); private comboCount = live(el('b')); private rank = -1; private lastCombo = 0; private comboFade = 0;
   private bossRoot = live(el('div', 'boss')); private bossHead = el('div', 'boss-name'); private bossPips = el('div', 'pips'); private bossBar: GhostBar; private bossMarks: BossMarks; private bossKey = ''; private bossHp = 0;
   private reticle = live(el('div', 'reticle')); private reticleHp = live(el('i', 'fill'));
-  private charge = live(el('div', 'charge')); private chargeFill = live(el('i', 'fill'));
+  private charge = live(el('div', 'charge')); private chargeFill = live(el('i', 'fill')); private chargeNote = el('small', {}, 'No dodge');
   private crosshair = live(el('div', 'crosshair'));
   private promptBox = live(el('div', 'prompt')); private promptText = live(el('span'));
   private lesson = live(el('div', 'lesson'));
@@ -87,7 +87,7 @@ export class Hud {
     this.bossRoot.el.append(this.bossHead, bossBar, el('div', 'bar boss-stagger', this.bossStagger.el), this.broken.el, this.bossPips, (this.bossMarks = new BossMarks(ctx)).root);
     this.combo.el.append(this.comboWord, el('div', 'count', this.comboCount.el, el('small', {}, 'cuts')));
     this.reticle.el.append(el('div', { class: 'mark', html: '<svg viewBox="0 0 64 64"><path d="M32 2 L40 14 L32 10 L24 14Z M62 32 L50 40 L54 32 L50 24Z M32 62 L24 50 L32 54 L40 50Z M2 32 L14 24 L10 32 L14 40Z" fill="currentColor"/></svg>' }), el('div', 'bar', this.reticleHp.el));
-    this.charge.el.append(this.chargeFill.el);
+    this.charge.el.append(this.chargeFill.el, this.chargeNote);
     this.promptBox.el.append(el('kbd', {}, 'E'), this.promptText.el);
     this.quest.el.append(this.questParts.chapter.el, this.questParts.title.el, this.questParts.detail.el);
     this.ash.el.append(el('span', {}, 'Ash'), this.ashText.el);
@@ -183,8 +183,11 @@ export class Hud {
       if (cell.wasCooling && left <= 0) cell.root.kick('ready');
       cell.wasCooling = left > 0;
     });
-    this.charge.toggle('on', rites.charge > 0.02);
-    if (rites.charge > 0.02) { this.chargeFill.fill(rites.charge); this.charge.toggle('full', rites.charge >= 1); }
+    // The same bar shows a rite or a heavy cut charging. While a heavy cut has the body it says so.
+    const locked = combat.locked, charge = Math.max(rites.charge, combat.charge, locked ? 1 : 0);
+    this.charge.toggle('on', charge > 0.02).toggle('locked', locked);
+    if (charge > 0.02) { this.chargeFill.fill(charge); this.charge.toggle('full', charge >= 1); }
+    this.crosshair.toggle('locked', locked);
   }
 
   private updateHotbar(dt: number) {

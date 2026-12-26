@@ -35,6 +35,8 @@ export abstract class Boss extends Enemy {
   readonly element: Element;
   phase = 1;
   phases = 3;
+  /** Between the glint and the blow. */
+  get winding() { return this.fighting && Math.abs(this.ctx.time - this.glintAt - 0.09) < 0.29; }
   /** Name shown on the health bar. */
   title: { name: string; title: string };
   /** The fight is on: it thinks and can be hurt. */
@@ -76,6 +78,7 @@ export abstract class Boss extends Enemy {
   private usedAt = new Map<string, number>();
   private ultAt = -1;
   private ascending = false;
+  private glintAt = -9;
   private off: () => void;
 
   /** Where the face is during the last scene, in body heights. */
@@ -145,9 +148,11 @@ export abstract class Boss extends Enemy {
 
   protected think(dt: number) {
     // A blinded Sovereign still swings, but turns too slowly to follow a player who keeps moving.
-    if (this.track > 0) this.faceTowards(this.target.pos, this.track * (this.hasStatus('blind') ? 0.2 : 1), dt);
+    // Dazed, everything it does comes a little late.
+    const dazed = this.hasStatus('dazed');
+    if (this.track > 0) this.faceTowards(this.target.pos, this.track * (this.hasStatus('blind') ? 0.2 : 1) * (dazed ? 0.5 : 1), dt);
     if (this.fighting && !this.main.busy) this.main.run(this.nextTurn());
-    this.main.tick(dt);
+    this.main.tick(dazed ? dt * 0.55 : dt);
     if (!this.main.busy && !this.fighting) this.halt(dt);
   }
 
@@ -341,6 +346,7 @@ export abstract class Boss extends Enemy {
   /** The glint before a blow. White can be parried, the boss's own colour (with a low bell) must be dodged. `wait` holds the written cue back when the blow is far off. */
   protected glint(parry = true, at?: THREE.Vector3, wait = 0) {
     const p = at ?? this.handAt();
+    this.glintAt = this.ctx.time + wait;
     if (wait > 0) this.later(wait, () => this.ctx.ui.cue('parry')); else this.ctx.ui.cue(parry ? 'parry' : 'dodge');
     this.ctx.audio.sfx('telegraph', { at: this.pos, pitch: parry ? 1.5 : 0.75 });
     this.ctx.fx.burst(p, { color: parry ? 0xffffff : this.color, count: parry ? 8 : 18, speed: parry ? 2.5 : 4, size: parry ? 0.1 : 0.16, seconds: 0.3 });
@@ -445,7 +451,7 @@ export abstract class Boss extends Enemy {
 
   /** Moves in a straight line, stopping at walls. `each` runs every frame. */
   protected *rush(dir: THREE.Vector3, distance: number, seconds: number, each?: (dt: number) => void): Script {
-    const speed = distance / seconds;
+    const speed = (distance / seconds) * this.limp * this.limp;
     for (let t = 0; t < seconds;) { const dt = yield; t += dt; this.vel.x = dir.x * speed; this.vel.z = dir.z * speed; each?.(dt); }
     this.vel.x *= 0.15; this.vel.z *= 0.15;
   }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Ctx, Damage, Element } from '../../core/contract';
+import type { Ctx, Damage, Element, StatusKind } from '../../core/contract';
 import { Enemy, type EnemyStats } from '../enemy';
 import type { Model } from './model';
 import { clamp01, damp, ease } from './motion';
@@ -87,7 +87,7 @@ export abstract class Creature extends Enemy {
     if (this.script) {
       const s = this.script;
       this.stepping = true;
-      const over = s.next(this.hasStatus('chill') || this.hasStatus('blind') ? dt * 0.7 : dt).done;
+      const over = s.next(this.hasStatus('dazed') ? dt * 0.6 : this.hasStatus('chill') || this.hasStatus('blind') ? dt * 0.7 : dt).done;
       this.stepping = false;
       // A parry or a death inside its own blow has already replaced or ended the script.
       if (this.script !== s) s.return(); else if (over) this.finish();
@@ -99,6 +99,7 @@ export abstract class Creature extends Enemy {
   }
 
   get acting() { return !!this.script; }
+  get winding() { return !!this.script && this.charge > 0; }
   /** Starts a scripted action, replacing any other. */
   protected run(s: Script) { this.drop(); this.script = s; this.mood = 'attack'; s.next(); }
   /** A generator cannot be closed from inside itself, so a running one is closed after its step. */
@@ -110,7 +111,7 @@ export abstract class Creature extends Enemy {
   }
   /** Runs an attack if the group allows another attacker. `rest` is the pause afterwards. */
   protected attack(make: () => Script, rest: number, ranged = false): boolean {
-    if (this.ready > 0 || !pack.ask(this, ranged)) return false;
+    if (this.ready > 0 || this.hasStatus('dazed') || !pack.ask(this, ranged)) return false;
     this.ready = rest * (0.8 + Math.random() * 0.4);
     this.run(make());
     return true;
@@ -238,12 +239,13 @@ export abstract class Creature extends Enemy {
   }
   /** Lunges along a direction. It will not throw itself off a cliff. */
   protected *dash(dir: THREE.Vector3, speed: number, seconds: number, each?: (dt: number, t: number) => boolean | void): Script {
-    const x = dir.x, z = dir.z;
+    // Hobbled legs do not lunge.
+    const x = dir.x, z = dir.z, limp = this.limp * this.limp;
     for (let t = 0; t < seconds;) {
       const dt = yield;
       t += dt;
       const go = this.flying || !this.onGround || this.safe(x, z, 0.4);
-      this.vel.x = go ? x * speed : 0; this.vel.z = go ? z * speed : 0;
+      this.vel.x = go ? x * speed * limp : 0; this.vel.z = go ? z * speed * limp : 0;
       if (each?.(dt, Math.min(1, t / seconds))) return;
     }
   }
@@ -280,6 +282,14 @@ export abstract class Creature extends Enemy {
   protected onStagger() {
     this.cancel();
     this.ready = Math.max(this.ready, 0.5);
+  }
+  /** A concussion knocks the blow it was winding up out of it. A boss only slows down. */
+  applyStatus(kind: StatusKind, seconds: number, power = 1) {
+    super.applyStatus(kind, seconds, power);
+    if (kind !== 'dazed' || !this.alive || this.isBoss) return;
+    this.cancel();
+    this.staggered = Math.max(this.staggered, 0.45);
+    this.ready = Math.max(this.ready, seconds * 0.5);
   }
   /** The target deflected its blow. It reels, wide open. */
   parried() {

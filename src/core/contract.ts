@@ -47,7 +47,8 @@ export type GarbId =
 // --- Actors and damage ------------------------------------------------------
 
 export type Team = 'player' | 'hollow' | 'beast' | 'neutral';
-export type StatusKind = 'burn' | 'shock' | 'chill' | 'frozen' | 'bleed' | 'stagger' | 'gravity' | 'marked' | 'blind';
+/** `dazed` and `hobbled` come from fully charged heavy cuts: the next attack is late, or the legs will not lunge. */
+export type StatusKind = 'burn' | 'shock' | 'chill' | 'frozen' | 'bleed' | 'stagger' | 'gravity' | 'marked' | 'blind' | 'dazed' | 'hobbled';
 
 export interface Damage {
   amount: number;
@@ -332,6 +333,10 @@ export interface CombatApi {
   readonly invulnerable: boolean;
   /** True while a weapon attack, dodge or cast prevents building. */
   readonly busy: boolean;
+  /** 0..1 while a heavy cut is charging. */
+  readonly charge: number;
+  /** A heavy cut has the body: no dodge, no guard until it lands. */
+  readonly locked: boolean;
   lockOn: Actor | null;
   /** True when enemies are engaged, for music and regen. */
   readonly inCombat: boolean;
