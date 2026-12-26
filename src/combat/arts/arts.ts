@@ -92,6 +92,7 @@ export class Arts {
   /** Learning an art gets its own moment, once the fight is over. */
   private announce({ id, tier }: { id: WeaponId; tier: 1 | 2 }) {
     const { ctx } = this, art = ARTS[id], def = ctx.rpg.items.get(id), color = ELEMENT_COLOR[def?.weapon?.element === 'steel' || !def?.weapon ? 'cleave' : def.weapon.element];
+    ctx.flags.add('art:told');
     const text = tier === 1 ? `${art.text} Hold guard and click, or press H.` : `${art.honed} It comes back sooner.`;
     (ctx.ui as UI).notice({ kind: tier === 1 ? 'Weapon art learned' : 'Weapon art honed', title: art.name, text, icon: `<img src="${ctx.rpg.icon(id)}" alt="">`, color: `#${color.toString(16).padStart(6, '0')}`, seconds: 6 });
     ctx.audio.sfx('enchant', { pitch: 1.1 }); ctx.audio.sfx('bell', { volume: 0.4, pitch: 0.9 });
