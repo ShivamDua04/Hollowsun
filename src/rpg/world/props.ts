@@ -19,21 +19,19 @@ const smooth = (t: number) => { const v = Math.min(1, Math.max(0, t)); return v 
 const centre = (v: number) => (Number.isInteger(v) ? v + 0.5 : v);
 const _v = new THREE.Vector3();
 
-/** A piece of furniture built from a world marker. Subclasses add meshes and behaviour. */
+/** A model that stands in the world and can be used. Subclasses add meshes and behaviour. */
 export abstract class Prop {
   readonly root = new THREE.Group();
   readonly pos: THREE.Vector3;
   protected readonly mat = propMaterial();
-  protected readonly key: string;
   private lightClock = Math.random() * 0.5;
   /** How far the player is kept from the middle. */
   protected solid = 0.75;
 
-  constructor(protected ctx: Ctx, readonly marker: Marker, protected hooks: PropHooks) {
-    this.key = `${marker.kind}:${marker.id}`;
-    this.pos = new THREE.Vector3(centre(marker.x), marker.y, centre(marker.z));
+  constructor(protected ctx: Ctx, protected readonly key: string, at: { x: number; y: number; z: number; yaw?: number }) {
+    this.pos = new THREE.Vector3(centre(at.x), at.y, centre(at.z));
     this.root.position.copy(this.pos);
-    this.root.rotation.y = marker.yaw ?? 0;
+    this.root.rotation.y = at.yaw ?? 0;
     ctx.scene.add(this.root);
     ctx.lightAt(this.pos, this.mat.uniforms.uLight.value as THREE.Color);
   }
@@ -69,7 +67,12 @@ export abstract class Prop {
   dispose() { this.withdraw(); this.root.removeFromParent(); this.mat.dispose(); }
 }
 
-class Chest extends Prop {
+/** Furniture that the world generator asked for. */
+abstract class Placed extends Prop {
+  constructor(ctx: Ctx, readonly marker: Marker, protected hooks: PropHooks) { super(ctx, `${marker.kind}:${marker.id}`, marker); }
+}
+
+class Chest extends Placed {
   private type: ChestType;
   private lid: THREE.Mesh; private seals: THREE.Mesh;
   /** Seconds since the lid started to move, or -1 while shut. */
@@ -179,7 +182,7 @@ class Chest extends Prop {
 }
 const UP = new THREE.Vector3(0, 1, 0);
 
-class Shrine extends Prop {
+class Shrine extends Placed {
   protected override solid = 0.95;
   private lantern: THREE.Mesh;
   private lit: number;
@@ -236,7 +239,7 @@ class Shrine extends Prop {
   }
 }
 
-class Forge extends Prop {
+class Forge extends Placed {
   protected override solid = 1.1;
   private seed = Math.random() * 20;
   private spark = 1;
@@ -259,7 +262,7 @@ class Forge extends Prop {
   }
 }
 
-class Altar extends Prop {
+class Altar extends Placed {
   protected override solid = 1.05;
   private heart: THREE.Mesh; private halo: THREE.Mesh; private outer: THREE.Mesh;
   private seed = Math.random() * 20;

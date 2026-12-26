@@ -345,7 +345,7 @@ export type ItemId = string; // weapons use WeaponId, blocks use `block:<number>
 export type Rarity = 'common' | 'rare' | 'cursed' | 'sovereign';
 export interface EnchantDef { id: string; name: string; element: Element; description: string; maxLevel: number }
 export interface ItemDef {
-  id: ItemId; name: string; kind: 'weapon' | 'tool' | 'block' | 'consumable' | 'material' | 'charm' | 'key';
+  id: ItemId; name: string; kind: 'weapon' | 'tool' | 'block' | 'consumable' | 'material' | 'charm' | 'key' | 'furniture';
   rarity: Rarity; description: string; stack: number;
   weapon?: { class: WeaponClass; damage: number; speed: number; poise: number; element: Element };
   use?: (ctx: Ctx) => boolean;
@@ -359,6 +359,24 @@ export interface PlayerStats {
   critChance: number; critDamage: number; dreadGain: number; lifesteal: number;
 }
 export interface SkillDef { id: string; name: string; description: string; max: number; cost: (rank: number) => number; needs?: string; branch?: string; tier?: number }
+
+/** The player's own place: a hearth to wake at, strongboxes to fill and weapons on show. */
+export interface HomesteadApi {
+  /** The burning hearth, or null. `stand` is where a traveller arrives. */
+  readonly hearth: { readonly x: number; readonly y: number; readonly z: number; readonly stand: THREE.Vector3 } | null;
+  nearHearth(x: number, z: number, radius: number): boolean;
+  /** The strongbox being looked into. `linked` ones can be used from any forge or altar. */
+  readonly box: { readonly slots: readonly (ItemStack | null)[]; readonly linked: boolean } | null;
+  /** Sets down the furniture in hand. Says why when it cannot. */
+  place(x: number, y: number, z: number): boolean;
+  /** Whether the furniture in a cell may be taken up. Says why when it may not. */
+  mayBreak(x: number, y: number, z: number): boolean;
+  /** Moves one stack from the bag into the open strongbox, or back. */
+  stash(slot: number): boolean;
+  unstash(index: number): boolean;
+  stashMaterials(): void;
+  unstashAll(): void;
+}
 
 export interface RpgApi {
   readonly items: ReadonlyMap<ItemId, ItemDef>;
@@ -380,6 +398,9 @@ export interface RpgApi {
   give(id: ItemId, count?: number, silent?: boolean): void;
   take(id: ItemId, count?: number): boolean;
   count(id: ItemId): number;
+  /** What there is to craft with: the bag, and the strongboxes near the hearth. */
+  stock(id: ItemId): number;
+  readonly homestead: HomesteadApi;
   select(slot: number): void;
   move(from: number, to: number): void;
   equipCharm(slot: number, index: number): void;
@@ -429,7 +450,7 @@ export interface StoryApi {
 }
 
 export type Screen = 'title' | 'pause' | 'play' | 'panel' | 'dialogue' | 'dead';
-export type PanelId = 'inventory' | 'forge' | 'altar' | 'rites' | 'skills' | 'journal' | 'map';
+export type PanelId = 'inventory' | 'forge' | 'altar' | 'rites' | 'skills' | 'journal' | 'map' | 'strongbox';
 export interface UiApi {
   readonly screen: Screen;
   show(s: Screen): void;
@@ -504,6 +525,9 @@ export interface GameEvents {
   enchanted: { stack: ItemStack; enchant: string };
   levelUp: { level: number };
   riteLearned: { rite: RiteDef };
+  /** Any rest, at a road lantern or at the player's own hearth. */
+  rested: Record<string, never>;
+  /** Rest at a road lantern. Comes after `rested`. */
   shrineRest: { id: string };
   npcTalk: { id: string };
   loreRead: { id: string };
@@ -546,5 +570,6 @@ export interface Ctx {
   /** Sites near a point, closest first. */
   sites(x: number, z: number, radius: number): Site[];
   save(): void;
-  respawnAt(p: THREE.Vector3): void;
+  /** Moves the place the player wakes up at. Returns where it was before. */
+  respawnAt(p: THREE.Vector3): THREE.Vector3;
 }

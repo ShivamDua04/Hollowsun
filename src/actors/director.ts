@@ -7,6 +7,8 @@ import { pack } from './mobs/pack';
 import { refillSearches } from './mobs/pathing';
 
 const WAKE = 46, SLEEP = 78, CAP = 26;
+/** Nothing appears within HOME of the player's hearth, and nobody new sets out for a player who is within REST of it. */
+const HOME = 22, REST = 14;
 const BEASTS = new Set(['ashdeer', 'mournwolf', 'gravecrow', 'emberfox']);
 const KEEPERS = ['dirgebearer', 'ironpilgrim', 'manyhands'];
 
@@ -52,7 +54,7 @@ export class Director {
       this.posted.delete(m.id);
       if (m.kind === 'dungeonBoss') flags.add(`cleared:${m.id}`); else this.fallen.add(m.id);
     });
-    events.on('shrineRest', () => this.reset(14));
+    events.on('rested', () => this.reset(14));
     events.on('respawn', () => { this.duel = false; this.reset(0); });
     events.on('playerDeath', () => { this.duel = false; });
     events.on('sovereignEngaged', () => { this.duel = true; this.dismiss(); });
@@ -90,7 +92,7 @@ export class Director {
     if (this.ctx.mode === 'builder' || this.duel) return;
     const { player, world, flags, actors } = this.ctx, p = player.pos;
     for (const m of this.markers.values()) {
-      if (this.posted.has(m.id) || this.fallen.has(m.id) || Math.abs(m.x - p.x) > WAKE || Math.abs(m.z - p.z) > WAKE || Math.abs(m.y - p.y) > 28) continue;
+      if (this.posted.has(m.id) || this.fallen.has(m.id) || Math.abs(m.x - p.x) > WAKE || Math.abs(m.z - p.z) > WAKE || Math.abs(m.y - p.y) > 28 || this.ctx.rpg.homestead.nearHearth(m.x, m.z, REST)) continue;
       if (m.kind === 'dungeonBoss' ? flags.has(`cleared:${m.id}`) : actors.list.length >= CAP + 10) continue;
       if (!world.isReady(m.x, m.z)) continue;
       const kind = m.type && actors.kinds().includes(m.type) ? m.type : m.kind === 'dungeonBoss' ? KEEPERS[hash(m.id) % KEEPERS.length] : m.kind === 'elite' ? (hash(m.id) % 2 ? 'boneknight' : 'gravewarden') : 'husk';
@@ -128,7 +130,7 @@ export class Director {
 
   // --- Roaming ------------------------------------------------------------
 
-  private sheltered() { const p = this.ctx.player.pos; return this.ctx.sites(p.x, p.z, 10).some((s) => s.kind === 'sanctuary' || s.kind === 'arena'); }
+  private sheltered() { const p = this.ctx.player.pos; return this.ctx.rpg.homestead.nearHearth(p.x, p.z, REST) || this.ctx.sites(p.x, p.z, 10).some((s) => s.kind === 'sanctuary' || s.kind === 'arena'); }
   private underground() { const p = this.ctx.player.pos; return this.ctx.world.lightAt(Math.floor(p.x), Math.floor(p.y + 1), Math.floor(p.z))[0] < 0.35; }
   /** Danger grows with distance from home, but never runs far ahead of the player's own strength. */
   private get tier() {
@@ -184,7 +186,7 @@ export class Director {
   /** Dry, open, unlit ground outside protected places, or null. */
   private floor(x: number, z: number, near: number): THREE.Vector3 | null {
     const { world, sites } = this.ctx, bx = Math.floor(x), bz = Math.floor(z);
-    if (!world.isReady(bx, bz)) return null;
+    if (!world.isReady(bx, bz) || this.ctx.rpg.homestead.nearHearth(x, z, HOME)) return null;
     const y = world.topSolid(bx, bz), id = world.get(bx, y, bz);
     if (Math.abs(y - near) > 14 || BLOCKS[id]?.shape !== 'cube' || waterLevel(world.get(bx, y + 1, bz)) > 0 || world.lightAt(bx, y + 1, bz)[1] > 0.35) return null;
     if (sites(x, z, 10).some((s) => s.kind === 'sanctuary' || s.kind === 'arena' || s.kind === 'dungeon')) return null;

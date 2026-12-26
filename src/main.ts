@@ -129,7 +129,7 @@ class Game {
     c.crater = (at, radius, o) => this.crater(at, radius, o);
     c.sites = (x, z, radius) => c.world.gen.structures.near(x, z, radius);
     c.save = () => void this.save();
-    c.respawnAt = (p) => { this.spawnPoint.copy(p); };
+    c.respawnAt = (p) => { const before = this.spawnPoint.clone(); this.spawnPoint.copy(p); return before; };
 
     c.world = new World(seed, saved?.edits ?? new Map());
     c.player = new Player(c.world);
@@ -363,7 +363,7 @@ class Game {
     let chips = 0;
     for (let y = cy - R; y <= cy + R; y++) for (let z = cz - R; z <= cz + R; z++) for (let x = cx - R; x <= cx + R; x++) {
       const id = w.get(x, y, z);
-      if (id <= 0 || id === B.BEDROCK || B.waterLevel(id) || places.isProtected(x, y, z)) continue;
+      if (id <= 0 || id === B.BEDROCK || B.isFurniture(id) || B.waterLevel(id) || places.isProtected(x, y, z)) continue;
       const d = Math.hypot(x + 0.5 - at.x, y + 0.5 - at.y, z + 0.5 - at.z) + (Math.random() - 0.5) * Math.min(1.6, radius * 0.25);
       if (d < radius) {
         cells.push([x, y, z, B.AIR]);
@@ -395,14 +395,21 @@ class Game {
     const c = this.ctx, def = c.rpg.heldDef;
     if (def?.kind === 'consumable') return c.rpg.use(c.rpg.selected);
     if (def?.kind === 'block') { this.placePause = 0.24; return this.placeBlock(+def.id.slice(6)); }
+    if (def?.kind === 'furniture') { const at = this.target(); return !!at && c.rpg.homestead.place(...at); }
     return false;
   }
 
+  /** The cell that something set down now would go into. */
+  private target(): [number, number, number] | null {
+    const h = this.hit;
+    if (!h) return null;
+    return B.REPLACEABLE[h.id] ? [h.x, h.y, h.z] : [h.x + h.normal.x, h.y + h.normal.y, h.z + h.normal.z];
+  }
+
   private placeBlock(id: number): boolean {
-    const h = this.hit, c = this.ctx, w = c.world;
-    if (!h) return false;
-    let { x, y, z } = h;
-    if (!B.REPLACEABLE[h.id]) { x += h.normal.x; y += h.normal.y; z += h.normal.z; }
+    const at = this.target(), c = this.ctx, w = c.world;
+    if (!at) return false;
+    const [x, y, z] = at;
     const old = w.get(x, y, z);
     if (old < 0 || !B.REPLACEABLE[old] || old === id || !this.canChange(x, y, z)) return false;
     if (B.SOLID[id] && c.player.overlapsCell(x, y, z)) return false;
@@ -435,7 +442,7 @@ class Game {
     if (!c.hero.current) c.hero.play('interact', { speed: 1.6 });
     if (!k.active || k.x !== h.x || k.y !== h.y || k.z !== h.z) Object.assign(k, { x: h.x, y: h.y, z: h.z, progress: 0, sound: 0, active: true });
     const block = B.BLOCKS[h.id];
-    if (this.minePause > 0 || block.hardness === Infinity || !this.canChange(h.x, h.y, h.z)) { this.crack.visible = false; return; }
+    if (this.minePause > 0 || block.hardness === Infinity || !this.canChange(h.x, h.y, h.z) || (B.isFurniture(h.id) && !c.rpg.homestead.mayBreak(h.x, h.y, h.z))) { this.crack.visible = false; return; }
     k.progress += (dt / block.hardness) * (c.mode === 'builder' ? 1 : c.rpg.heldDef?.kind === 'tool' ? 0.8 : 0.35);
     k.sound -= dt;
     if (k.sound <= 0 && k.progress < 0.9) {

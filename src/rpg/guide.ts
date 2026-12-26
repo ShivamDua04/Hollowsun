@@ -44,6 +44,7 @@ export function howTo(id: ItemId): string {
     case 'charm': return 'Works only while worn. Double-click it in your bag. You can wear three.';
     case 'weapon': return 'Drag it to a slot from 1 to 9. Maren can make it stronger.';
     case 'tool': return 'Hold it, then hold click to dig.';
+    case 'furniture': return 'Hold it with 1 to 9, then right click to set it down. Mine it to take it back.';
     default: return '';
   }
 }

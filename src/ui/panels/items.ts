@@ -3,7 +3,7 @@ import { foundOn, howTo, usedFor } from '../../rpg/guide';
 import { el } from '../dom';
 import { elementColor } from '../icons';
 
-const KIND: Record<ItemDef['kind'], string> = { weapon: 'Weapon', tool: 'Tool', block: 'Block', consumable: 'Consumable', material: 'Material', charm: 'Charm', key: 'Key' };
+const KIND: Record<ItemDef['kind'], string> = { weapon: 'Weapon', tool: 'Tool', block: 'Block', consumable: 'Consumable', material: 'Material', charm: 'Charm', key: 'Key', furniture: 'Home' };
 const CLASS = { katana: 'Katana', greatsword: 'Greatsword', twin: 'Twin blades', spear: 'Spear', scythe: 'Scythe', hammer: 'Hammer', rapier: 'Rapier' };
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 export const roman = (n: number) => ROMAN[n] ?? String(n);
@@ -36,7 +36,7 @@ export function costRow(ctx: Ctx, needs: { id: ItemId; count: number }[], ash = 
   const row = el('div', 'cost');
   if (ash) row.append(el('span', ctx.rpg.ash >= ash ? '' : 'short', `${ash} ash`));
   for (const n of needs) {
-    const own = ctx.rpg.count(n.id);
+    const own = ctx.rpg.stock(n.id);
     row.append(el('span', { class: own >= n.count ? '' : 'short' }, el('img', { attr: { src: ctx.rpg.icon(n.id), alt: '' } }), `${ctx.rpg.items.get(n.id)?.name ?? n.id} ${Math.min(own, 999)}/${n.count}`));
   }
   return row;

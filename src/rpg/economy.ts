@@ -53,7 +53,7 @@ export const DUPLICATE_ASH: Record<Rarity, number> = { common: 60, rare: 140, cu
 /** Ash for breaking down what you no longer need. Forged levels return a third of their price. */
 export const SALVAGE: Record<Rarity, number> = { common: 15, rare: 60, cursed: 120, sovereign: 200 };
 export function salvageAsh(kind: string, rarity: Rarity, count: number, weaponLevel: number) {
-  if (kind === 'block') return 0;
+  if (kind === 'block' || kind === 'furniture') return 0;
   if (kind === 'material' || kind === 'consumable') return count * (rarity === 'common' ? 1 : 6);
   let forged = 0;
   for (let l = 0; l < weaponLevel; l++) forged += upgradeAsh(l) / 3;
