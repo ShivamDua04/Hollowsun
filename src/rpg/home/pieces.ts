@@ -73,6 +73,17 @@ export class StrongboxProp extends Prop {
   }
 }
 
+/** Furniture that only has to be there: a bed to sleep in, a bench to work at. People at the hearth use them. */
+export class PlainProp extends Prop {
+  constructor(ctx: Ctx, at: Spot, kind: 'bedroll' | 'workbench') {
+    super(ctx, keyOf(kind, at), at);
+    this.solid = kind === 'bedroll' ? 0 : 0.6;
+    this.mesh(kind === 'bedroll' ? M.bedroll() : M.workbench());
+    this.glow = 0;
+  }
+  protected tick() {}
+}
+
 /** The tallest a weapon may stand, so that spears fit under a ceiling. */
 const TALLEST = 1.85;
 

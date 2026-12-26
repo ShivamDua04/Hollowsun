@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { shared } from './materials';
 import { clamp, hash3, smoothstep } from './noise';
 import { makeDome } from './look/dome';
-import { blendMood, moodFor, newMood, type Mood } from './look/moods';
+import { BLOOD, blendMood, moodFor, newMood, type Mood } from './look/moods';
 import type { SkyApi, SkyMood, SovereignId } from './core/contract';
 
 /** Real seconds for a full dusk and night. */
@@ -16,6 +16,8 @@ const BLEND = 2;
 export class Sky implements SkyApi {
   shards = 0;
   time = 0.09;
+  /** 0..1, how far an eclipse night has taken the open sky. Arenas keep their own. */
+  red = 0;
   readonly light = new THREE.DirectionalLight(0xffffff, 1);
   /** Light on open ground, used by models that are not blocks. */
   readonly ambient = new THREE.HemisphereLight(0xffffff, 0x8a7a90, 1);
@@ -74,6 +76,7 @@ export class Sky implements SkyApi {
     const night = smoothstep(0.54, NIGHT_AT, t) * (1 - smoothstep(0.93, 1, t));
     this.blend = Math.min(1, this.blend + dt / BLEND);
     moodFor(this.wanted, night, this.target);
+    if (this.red > 0 && (!this.wanted || this.wanted === 'calm')) blendMood(this.target, this.target, BLOOD, this.red);
     blendMood(m, this.from, this.target, this.blend * this.blend * (3 - 2 * this.blend));
     this.shardGlow += (this.shards - this.shardGlow) * (this.started ? 1 - Math.exp(-dt * 0.8) : 1);
     this.started = true;

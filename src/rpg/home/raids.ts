@@ -6,6 +6,7 @@ import { ITEMS } from '../items';
 import type { Homestead } from './homestead';
 import type { OwedRaid } from './homestead';
 import { assess, WEAK } from './safety';
+import { eclipse } from '../../world/eclipse';
 
 /** What the land around the hearth would send, and how strong. Weights per kind. */
 export interface RaidPlan { kinds: [string, number][]; tier: number }
@@ -92,7 +93,8 @@ export class Raids {
     const s = this.home.safety;
     if (!s || ctx.combat.inCombat || ctx.combat.dead || ctx.actors.list.some((a) => a.isBoss && a.alive)) return;
     if (this.home.log.calm < (s.word === 'Hidden' ? HIDDEN_GRACE : GRACE)) return;
-    if (Math.random() < (ROLL / Raids.mean(s.score)) * (ctx.sky.isNight ? 1.6 : 0.5)) this.start();
+    // An eclipse night brings them three times as often.
+    if (Math.random() < (ROLL / Raids.mean(s.score)) * (ctx.sky.isNight ? 1.6 : 0.5) * (eclipse.active ? 3 : 1)) this.start();
   }
 
   /**

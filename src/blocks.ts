@@ -165,8 +165,10 @@ export const HEARTH = seat(88, 'hearth', 'Hearth', 'blackstone', 0.95, { light: 
 export const COLD_HEARTH = seat(89, 'cold_hearth', 'Cold Hearth', 'blackstone', 0.95);
 export const STRONGBOX = seat(90, 'strongbox', 'Strongbox', 'dark_planks', 0.85, { sound: 'wood' });
 export const TROPHY_STAND = seat(91, 'trophy_stand', 'Trophy Stand', 'blackstone', 0.7);
+export const BEDROLL = seat(92, 'bedroll', 'Bedroll', 'cursed_cloth', 0.25, { sound: 'cloth' });
+export const WORKBENCH = seat(93, 'workbench', 'Workbench', 'dark_planks', 0.9, { sound: 'wood' });
 /** Only its owner can move it: powers, water and sand leave it alone. */
-export const isFurniture = (id: number) => id >= HEARTH && id <= TROPHY_STAND;
+export const isFurniture = (id: number) => id >= HEARTH && id <= WORKBENCH;
 
 export function blockId(key: string): number {
   const id = byKey.get(key);
