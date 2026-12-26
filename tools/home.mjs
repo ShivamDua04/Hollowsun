@@ -17,6 +17,9 @@ async function enter() {
     /** Looks at the middle of a cell's floor from two blocks south of it. */
     window.face = async (x, y, z) => { const p = c.player; c.cam.first = true; p.pos.set(x + 0.5, y, z + 2.6); p.vel.set(0, 0, 0); p.yaw = 0; p.pitch = Math.atan2(0.1 - 1.62, 2.1); await step(0.1); };
     window.use = (key) => c.interactables.get(key)?.use();
+    // Only the enemies this test asks for: a wanderer would start a fight, and nobody rests or travels in one.
+    const wild = game.extras.find((e) => 'garrison' in e); wild.hunt = wild.beasts = wild.nightEvent = wild.garrison = () => {};
+    c.player.onLand = () => {}; // goto drops the player from the sky
     window.calm = () => { for (const a of [...c.actors.list]) if (a.team !== 'player') c.actors.remove(a); };
     /** Everything the player owns, wherever it lies, as one comparable list. */
     window.owned = (id) => { const h = c.rpg.homestead; return c.rpg.count(id) + h.pieces.flatMap((p) => p.slots).reduce((n, s) => n + (s?.id === id ? s.count : 0), 0); };
@@ -31,10 +34,10 @@ try {
   await enter();
   const pad = await g.js(() => { const w = game.ctx.world.gen; for (let r = 150; r < 500; r += 12) for (let k = 0; k < 16; k++) { const x = Math.round(Math.cos(k) * r), z = Math.round(Math.sin(k) * r), c = w.column(x, z); if (c.h > 52 && c.h < 75 && !w.structures.near(x, z, 24).length) return [x, z]; } });
   await g.goto(...pad);
-  const [X, Y, Z] = await g.js(() => {
+  const [X, Y, Z] = await g.js(async () => {
     const c = game.ctx, p = c.player.pos, x = Math.floor(p.x), y = Math.floor(p.y), z = Math.floor(p.z), cells = [];
     for (let i = -8; i <= 8; i++) for (let k = -8; k <= 8; k++) { cells.push([x + i, y - 1, z + k, 77]); for (let j = 0; j < 10; j++) cells.push([x + i, y + j, z + k, 0]); }
-    c.world.setMany(cells); calm(); return [x, y, z];
+    c.world.setMany(cells); calm(); for (let i = 0; i < 60 && c.combat.inCombat; i++) await step(0.25); return [x, y, z];
   });
   const at = { hearth: [X, Y, Z], box: [X - 3, Y, Z], stand: [X + 3, Y, Z], second: [X, Y, Z - 5] };
 
@@ -157,7 +160,7 @@ try {
   await g.page.waitForFunction(([x, z]) => game.ctx.world.progress(x, z, 3) >= 1, [X, Z], { timeout: 20000 });
   const back = await g.js(async ([x, y, z]) => {
     const c = game.ctx, p = c.player.pos; await step(1); const landed = Math.abs(p.y - y) < 0.6, models = c.rpg.homestead.props.size; use(`hearth:${x},${y},${z}`); await step(1); const wake = Math.hypot(game.spawnPoint.x - x, game.spawnPoint.z - z) < 5, l = c.story.lit[0];
-    c.ui.open('map'); await new Promise((r) => setTimeout(r, 120)); const v = c.ui.panel.view; v.x = l.x; v.z = l.z; v.dirty = true; v.update(); document.querySelector('.site.shrine.lit')?.click(); const ok = press('Walk through the flame'), there = Math.hypot(p.x - l.x, p.z - l.z);
+    /* Wanderers may have found the player, and nobody travels mid-fight. */ for (let i = 0; i < 40 && c.combat.inCombat; i++) { calm(); await step(0.25); } c.ui.open('map'); await new Promise((r) => setTimeout(r, 120)); const v = c.ui.panel.view; v.x = l.x; v.z = l.z; v.dirty = true; v.update(); document.querySelector('.site.shrine.lit')?.click(); const ok = press('Walk through the flame'), there = Math.hypot(p.x - l.x, p.z - l.z);
     p.set(x + 0.5, y, z + 2); return { landed, models, wake, ok, there };
   }, at.hearth);
   check('home survives being far away', back.landed && back.models === 3 && back.wake, back);

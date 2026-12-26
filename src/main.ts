@@ -262,7 +262,7 @@ class Game {
       // A quick tap of Shift dodges; holding it sprints.
       if (code === 'ShiftLeft' && c.ui.screen === 'play' && this.realTime - this.shiftAt < 0.2) c.combat.dodge();
     };
-    c.events.on('playerDeath', () => { setTimeout(() => { c.ui.show('dead'); input.unlock(); }, 1800); });
+    c.events.on('playerDeath', () => { setTimeout(() => { if (!c.combat.dead) return; c.ui.show('dead'); input.unlock(); }, 1800); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) void this.save(); });
     addEventListener('pagehide', () => void this.save());
   }
