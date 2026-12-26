@@ -6,9 +6,11 @@ import { brushWord } from './brush';
 import { $, button, calmMotion, el } from './dom';
 import { SUN } from './icons';
 import { paintEclipse, paintTitle } from './logo';
+import { fillNight } from './night';
+import { TRIAL } from '../modes/trial';
 
-type Page = 'main' | 'settings' | 'controls' | 'new' | 'again';
-const HEAD: Record<Page, string> = { main: 'Paused', settings: 'Settings', controls: 'Controls', new: 'Dig a new grave', again: 'Walk it again' };
+type Page = 'main' | 'settings' | 'controls' | 'new' | 'again' | 'night';
+const HEAD: Record<Page, string> = { main: 'Paused', settings: 'Settings', controls: 'Controls', new: 'Dig a new grave', again: 'Walk it again', night: 'The Long Night' };
 
 const SLIDERS: [label: string, key: 'distance' | 'fov' | 'sensitivity' | 'volume' | 'music', min: number, max: number, show: (v: number) => string][] = [
   ['View distance', 'distance', 4, 16, (v) => `${v * 16} m`], ['Field of view', 'fov', 60, 100, (v) => `${v}°`], ['Look speed', 'sensitivity', 10, 150, (v) => `${v}%`],
@@ -33,6 +35,9 @@ export class Menu {
   private ready = -1; private hasSave = false; private screen: Screen = 'title'; private mode: GameMode = 'story'; private difficulty: Difficulty = 'normal'; private openedAt = 0;
   /** New Game+, offered once an ending has been reached. */
   private again = button(el('span', {}, 'Walk it again'), '', () => this.go('again'));
+  /** The boss rush, offered once an ending has been reached. */
+  private night = button(el('span', {}, 'The Long Night'), '', () => this.go('night'));
+  private nightPage = el('div', { class: 'page', data: { name: 'night' } });
 
   constructor(private ctx: Ctx, private hooks: UiHooks) {
     $('logo').append(paintEclipse(), paintTitle());
@@ -40,7 +45,7 @@ export class Menu {
     this.play.onclick = () => hooks.play();
     $('quit').onclick = () => hooks.quit();
     for (const b of this.root.querySelectorAll<HTMLElement>('[data-open]')) b.onclick = () => this.go(b.dataset.open as Page);
-    this.play.after(this.again);
+    this.play.after(this.again, this.night);
     this.buildSettings(); this.buildControls(); this.buildNew(); this.buildAgain();
   }
 
@@ -50,7 +55,8 @@ export class Menu {
     if (s !== 'title' && s !== 'pause') return;
     this.go('main');
     this.ready = -1;
-    this.again.hidden = this.ctx.mode !== 'story' || this.ctx.story.chapter < 7;
+    this.again.hidden = this.ctx.mode !== 'story' || this.ctx.story.chapter < 7 || this.ctx.flags.has(TRIAL);
+    this.night.hidden = this.again.hidden;
     this.standing();
   }
 
@@ -61,6 +67,7 @@ export class Menu {
   }
 
   private go(page: Page) {
+    if (page === 'night') fillNight(this.nightPage, this.ctx, this.hooks, this.backButton('Not tonight'));
     this.root.dataset.page = page;
     $('heading').replaceChildren(brushWord(HEAD[page], 64));
     if (!calmMotion.matches) { this.root.classList.remove('turn'); void this.root.offsetWidth; this.root.classList.add('turn'); }
@@ -145,7 +152,7 @@ export class Menu {
       el('p', {}, 'You keep your level, skills, weapons, garbs, charms, rites, and everything at home. Your graves come back to you first.'),
       el('p', {}, 'The forge goes one further each walk, up to +12. Ash and finds are richer. The Sovereigns remember what you said to them.'),
       el('div', 'pair', button(el('span', {}, 'Walk it again'), 'act danger', () => this.hooks.again()), this.backButton('Not yet')));
-    $('standing').before(page);
+    $('standing').before(page, this.nightPage);
   }
 
   get saved() { return this.hasSave; }

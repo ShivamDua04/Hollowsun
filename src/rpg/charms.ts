@@ -7,6 +7,8 @@ export interface CharmDef {
   id: string; name: string; rarity: Rarity; text: string;
   mods?: PartialMods;
   when?: { is: Condition; mods: PartialMods };
+  /** Left by a Herald. Never found in chests. */
+  herald?: true;
 }
 
 /** Charms with an effect that numbers cannot express are finished in procs.ts, by id. */
@@ -54,5 +56,16 @@ export const CHARMS: CharmDef[] = [
     text: 'It hums along. Kills shatter into frost that chills and cuts everything near.' },
   { id: 'nameless-crown', name: 'Nameless Crown', rarity: 'sovereign', mods: { maxDread: 25 }, when: { is: 'brimming', mods: { attack: 0.35, rite: 0.35, speed: 0.1 } },
     text: 'Heavy only when full. Above 90% Dread: +35% to all damage, +10% speed.' },
+
+  { id: 'drummers-knot', name: 'Drummer’s Knot', rarity: 'rare', herald: true, mods: { speed: 0.06, maxStamina: 20 },
+    text: 'Tied round a drumstick worn flat. It still counts in. +6% speed, +20 stamina.' },
+  { id: 'kettle-lid', name: 'Kettle Lid', rarity: 'rare', herald: true, mods: { defense: 0.12, maxHp: 15 },
+    text: 'Still warm, somehow. +12% defence, +15 health.' },
+  { id: 'second-voice', name: 'Second Voice', rarity: 'rare', herald: true, mods: { rite: 0.15, maxDread: 15 },
+    text: 'She knew the whole part. +15% rite damage, +15 Dread.' },
+  { id: 'falling-circle', name: 'Falling Circle', rarity: 'rare', herald: true, mods: { airJumps: 1, critDamage: 0.1 },
+    text: 'Down is a suggestion. Jump once more in the air, +10% critical damage.' },
+  { id: 'borrowed-button', name: 'Borrowed Button', rarity: 'rare', herald: true, mods: { critChance: 0.04 }, when: { is: 'unhurt', mods: { attack: 0.2, speed: 0.05 } },
+    text: 'From your own coat. You lost it before you were buried. +4% critical chance. Above 90% health: +20% weapon damage, +5% speed.' },
 ];
 export const CHARM_BY_ID: ReadonlyMap<string, CharmDef> = new Map(CHARMS.map((c) => [c.id, c]));

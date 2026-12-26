@@ -1,5 +1,5 @@
 import type { Ctx, ItemId, SovereignId } from '../core/contract';
-import { FOES, DUNGEON_BOSSES, blockSources, inChests } from './drops';
+import { FOES, DUNGEON_BOSSES, HERALD_KINDS, blockSources, inChests } from './drops';
 import { MAX_WEAPON_LEVEL, upgradeNeeds } from './economy';
 import { ENCHANTS } from './enchants';
 import { ITEMS } from './items';
@@ -19,7 +19,7 @@ const list = (all: string[], most = 3) => { const a = [...new Set(all)].slice(0,
 
 export function foundOn(id: ItemId): string {
   // Best source first: how often it drops times how many.
-  const foes = Object.entries(FOES).flatMap(([kind, f]) => f.drops.filter((d) => d.id === id && !DUNGEON_BOSSES.has(kind)).map((d) => ({ kind, worth: d.chance * ((d.min ?? 1) + (d.max ?? 1)) * (MET[kind] ?? 1) }))).sort((a, b) => b.worth - a.worth).map((x) => FOE_NAMES[x.kind] ?? x.kind);
+  const foes = Object.entries(FOES).flatMap(([kind, f]) => f.drops.filter((d) => d.id === id && !DUNGEON_BOSSES.has(kind) && !HERALD_KINDS.has(kind)).map((d) => ({ kind, worth: d.chance * ((d.min ?? 1) + (d.max ?? 1)) * (MET[kind] ?? 1) }))).sort((a, b) => b.worth - a.worth).map((x) => FOE_NAMES[x.kind] ?? x.kind);
   const guards = [...DUNGEON_BOSSES].some((k) => FOES[k].drops.some((d) => d.id === id)), out = [...foes.slice(0, 2), ...blockSources(id).slice(0, 1), ...(guards ? ['dungeon guardians'] : []), ...(inChests(id) ? ['chests'] : [])];
   return list(out, 4);
 }
