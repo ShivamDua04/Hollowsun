@@ -20,6 +20,7 @@ export function guidePages(ctx: Ctx, known: SovereignId[]): { name: string; page
       { title: 'How a fight works', body: () => [
         text('Every enemy has health and balance. Hits, heavy cuts and parries wear the balance down. When it runs out the enemy is broken: it stops, takes more damage, and can be finished with one blow.'),
         text('So the plan is always the same. Dodge or parry what it does, hit it while it recovers, break it, finish it. A Sovereign shows its balance as the thin white line under its health.'),
+        text('A Sovereign will not stand still for you. After a full string of four cuts it flares and bursts: dodge out, and it stands open for a moment. Keep cutting instead and the cuts glance off its body. Light cuts barely shake its balance. Parries, heavy cuts and powers break it.'),
         rows([['Click', 'Cut. Four in a row. Each of the first three opens a bleeding wound, and the fourth tears them all open'], ['Hold click', 'Heavy cut. Far more damage and balance, but no dodge or guard until it lands'], ['S + Click', 'Throw a small enemy into the air. Click again to follow'], ['T', 'Lock on, so your cuts and dodges follow one enemy'], ['E', 'Finish a broken enemy. It also heals you a little']]),
       ] },
       { title: 'Light or heavy', body: () => [

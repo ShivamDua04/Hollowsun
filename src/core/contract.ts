@@ -332,6 +332,8 @@ export interface CombatApi {
   readonly reactions: ReactionsApi;
   readonly dead: boolean;
   readonly invulnerable: boolean;
+  /** In the middle of a dodge. */
+  readonly dodging: boolean;
   /** True while a weapon attack, dodge or cast prevents building. */
   readonly busy: boolean;
   /** 0..1 while a heavy cut is charging. */
