@@ -3,6 +3,7 @@ import { SOVEREIGNS, type Ctx, type Site, type SovereignId, type StoryApi } from
 import { elementColor, SUN } from '../ui/icons';
 import type { UI } from '../ui/ui';
 import { READY, TELLS, bestBlade, readyFor, readyText } from '../rpg/guide';
+import { AGAIN } from './again';
 import { Coach } from './coach';
 import { Endings } from './endings';
 import { floorNear } from './ground';
@@ -158,9 +159,9 @@ export class Story implements StoryApi {
       const { player } = this.ctx, g = this.grave, h = this.home;
       if (Math.hypot(player.pos.x - g.x, player.pos.z - g.z) > 6) { player.pos.copy(g); this.ctx.respawnAt(g.clone()); }
       player.yaw = Math.atan2(g.x - h.x, g.z - h.z); player.pitch = 0;
-      this.scenes.unshift('grave');
+      this.scenes.unshift(this.ctx.stakes.cycle ? 'again' : 'grave');
       this.nextScene();
-    } else if (this.log.is('wake', 'open') && !this.scenes.includes('grave')) this.lesson = new Tutorial(this.ctx, this.home);
+    } else if (this.log.is('wake', 'open') && !this.scenes.some((s) => s === 'grave' || s === 'again')) this.lesson = new Tutorial(this.ctx, this.home);
     // Worlds begun before Maren had anything to say about swords.
     else if (this.log.is('lantern', 'done') && !this.slain.size && !this.log.is('prepare')) this.act('prepare');
   }
@@ -298,7 +299,7 @@ export class Story implements StoryApi {
       m.flags.add(key); this.seen.add(s.id);
       if (id !== 'vey') this.log.open(`hunt:${id}`);
       if (!readyFor(this.ctx, id)) {
-        this.ui.notice({ kind: 'You are not ready', title: SOVEREIGNS[id].name, text: `A fair fight at ${readyText(id)}. You are level ${this.ctx.rpg.level}, with a +${bestBlade(this.ctx)}. Losing costs no ash, so you can try.`, seconds: 8 });
+        this.ui.notice({ kind: 'You are not ready', title: SOVEREIGNS[id].name, text: `A fair fight at ${readyText(id)}. You are level ${this.ctx.rpg.level}, with a +${bestBlade(this.ctx)}. Losing leaves your ash at the gate, a short walk back, so you can try.`, seconds: 8 });
       } else this.ui.notice({ kind: 'Remember', title: SOVEREIGNS[id].name, text: TELLS[id][0], color: elementColor(SOVEREIGNS[id].element), seconds: 7 });
       this.ctx.ui.banner({ title: s.name, subtitle: SOVEREIGNS[id].title, kind: 'place' });
       this.whisper(id === 'vey' ? MERIDIAN_APPROACH : COURTS[id].approach);
@@ -476,14 +477,15 @@ export class Story implements StoryApi {
     const [what, id] = name.split(':'), done = () => { this.current = null; this.ctx.save(); };
     this.current = name;
     if (what === 'grave') this.play(GRAVE, () => { done(); this.rise(); }, true);
+    else if (what === 'again') this.play(AGAIN, () => { done(); this.rise(false); this.log.close('wake'); this.open('lantern'); }, true);
     else if (what === 'shard') this.shard(id as CourtId, done);
     else if (what === 'iori') { this.people.summon(); this.play(IORI.find((x) => x.id === id)?.script ?? [], () => { this.talked.add(id); done(); }); }
     else if (what === 'turn') this.turn(done);
     else if (what === 'last') this.endings.last(done);
   }
 
-  /** Out of the ground, with the dead sun overhead. */
-  private rise() {
+  /** Out of the ground, with the dead sun overhead. The lessons come only the first time. */
+  private rise(teach = true) {
     const { hero, cam, player: p, audio } = this.ctx, f = new THREE.Vector3(-Math.sin(p.yaw), 0, -Math.cos(p.yaw)), side = new THREE.Vector3(f.z, 0, -f.x);
     const at = (ahead: number, across: number, up: number) => {
       const v = p.pos.clone().addScaledVector(f, ahead).addScaledVector(side, across);
@@ -493,8 +495,8 @@ export class Story implements StoryApi {
     hero.play('rise', { speed: 0.7 });
     cam.cinematic({ from: at(4.4, 1.6, 0.7), to: at(5.6, 0.4, 1.9), look: () => p.pos.clone().setY(p.pos.y + 1.2), seconds: 3.4, fov: 48 });
     this.ui.letterbox();
-    this.ctx.ui.banner({ title: 'Ninety-nine days', subtitle: 'Prologue', kind: 'chapter', seconds: 3.6 });
-    this.lesson = new Tutorial(this.ctx, this.home);
+    this.ctx.ui.banner({ title: 'Ninety-nine days', subtitle: teach ? 'Prologue' : `Walk ${this.ctx.stakes.cycle + 1}`, kind: 'chapter', seconds: 3.6 });
+    if (teach) this.lesson = new Tutorial(this.ctx, this.home);
   }
 
   private shard(id: CourtId, done: () => void) {
@@ -534,6 +536,13 @@ export class Story implements StoryApi {
       this.whisper([['', HOLLOW_CHEST]]);
       done();
     }, !here), true), !here);
+  }
+
+  newCycle() {
+    this.log.restore({ states: [], tracked: null });
+    this.slain.clear(); this.talked.clear();
+    this.scenes = []; this.current = null; this.deaths = 0;
+    this.shine();
   }
 
   // --- Saving -------------------------------------------------------------

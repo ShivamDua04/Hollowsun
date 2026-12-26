@@ -1,10 +1,13 @@
 import type { Edits } from './world';
 import type { GameMode } from './core/contract';
+import type { SavedStakes } from './core/stakes';
 
 export interface SaveState {
   seed: number; time: number; mode: GameMode;
   player: { x: number; y: number; z: number; yaw: number; pitch: number; flying: boolean };
   spawn: [number, number, number]; flags: string[];
+  /** Missing in saves from before difficulty existed, which are Normal. */
+  stakes?: SavedStakes;
   /** Each system's own data, keyed by name. */
   systems: Record<string, unknown>;
 }

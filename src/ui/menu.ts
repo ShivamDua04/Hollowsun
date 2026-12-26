@@ -1,13 +1,14 @@
 import type { Ctx, GameMode, Screen, UiHooks } from '../core/contract';
 import type { Settings } from '../settings';
+import { DIFFICULTIES, RULES, type Difficulty } from '../core/stakes';
 import type { Story } from '../story/story';
 import { brushWord } from './brush';
 import { $, button, calmMotion, el } from './dom';
 import { SUN } from './icons';
 import { paintEclipse, paintTitle } from './logo';
 
-type Page = 'main' | 'settings' | 'controls' | 'new';
-const HEAD: Record<Page, string> = { main: 'Paused', settings: 'Settings', controls: 'Controls', new: 'Dig a new grave' };
+type Page = 'main' | 'settings' | 'controls' | 'new' | 'again';
+const HEAD: Record<Page, string> = { main: 'Paused', settings: 'Settings', controls: 'Controls', new: 'Dig a new grave', again: 'Walk it again' };
 
 const SLIDERS: [label: string, key: 'distance' | 'fov' | 'sensitivity' | 'volume' | 'music', min: number, max: number, show: (v: number) => string][] = [
   ['View distance', 'distance', 4, 16, (v) => `${v * 16} m`], ['Field of view', 'fov', 60, 100, (v) => `${v}°`], ['Look speed', 'sensitivity', 10, 150, (v) => `${v}%`],
@@ -29,7 +30,9 @@ const TAGLINES = ['The sun was eaten. Eat it back.', 'Ninety-nine days dark. One
 /** Title, pause, settings, controls and new world. */
 export class Menu {
   private root = $('menu'); private play = $<HTMLButtonElement>('play'); private playText = this.play.querySelector('span')!; private playBar = this.play.querySelector('i')!;
-  private ready = -1; private hasSave = false; private screen: Screen = 'title'; private mode: GameMode = 'story'; private openedAt = 0;
+  private ready = -1; private hasSave = false; private screen: Screen = 'title'; private mode: GameMode = 'story'; private difficulty: Difficulty = 'normal'; private openedAt = 0;
+  /** New Game+, offered once an ending has been reached. */
+  private again = button(el('span', {}, 'Walk it again'), '', () => this.go('again'));
 
   constructor(private ctx: Ctx, private hooks: UiHooks) {
     $('logo').append(paintEclipse(), paintTitle());
@@ -37,7 +40,8 @@ export class Menu {
     this.play.onclick = () => hooks.play();
     $('quit').onclick = () => hooks.quit();
     for (const b of this.root.querySelectorAll<HTMLElement>('[data-open]')) b.onclick = () => this.go(b.dataset.open as Page);
-    this.buildSettings(); this.buildControls(); this.buildNew();
+    this.play.after(this.again);
+    this.buildSettings(); this.buildControls(); this.buildNew(); this.buildAgain();
   }
 
   show(s: Screen) {
@@ -46,6 +50,7 @@ export class Menu {
     if (s !== 'title' && s !== 'pause') return;
     this.go('main');
     this.ready = -1;
+    this.again.hidden = this.ctx.mode !== 'story' || this.ctx.story.chapter < 7;
     this.standing();
   }
 
@@ -80,7 +85,18 @@ export class Menu {
     if (this.screen !== 'pause' || !story || this.ctx.mode === 'builder') { box.replaceChildren(); return; }
     const q = story.trackedQuest, n = [...story.slain].filter((s) => s !== 'vey').length;
     box.replaceChildren(el('div', 'suns', ...Array.from({ length: 5 }, (_, i) => el('span', { class: i < n ? 'on' : '', html: SUN }))), el('small', {}, `${n} of 5 shards returned`),
-      ...(q ? [el('h3', {}, q.title), el('p', {}, q.detail)] : []), el('small', {}, `Level ${this.ctx.rpg.level}   ${story.deaths === 0 ? 'Not dead since the first time' : story.deaths === 1 ? 'Died once more' : `Died ${story.deaths} more times`}`));
+      ...(q ? [el('h3', {}, q.title), el('p', {}, q.detail)] : []), el('small', {}, `Level ${this.ctx.rpg.level}   ${story.deaths === 0 ? 'Not dead since the first time' : story.deaths === 1 ? 'Died once more' : `Died ${story.deaths} more times`}`),
+      el('small', {}, this.ctx.stakes.label), ...(this.ctx.stakes.difficulty === 'hard' ? [this.easeButton()] : []));
+  }
+
+  /** Hard can be stepped down to Normal for good. It asks twice. */
+  private easeButton() {
+    let sure = false;
+    const b = button(el('span', {}, 'Ease to Normal'), 'ease', () => {
+      if (!sure) { sure = true; b.firstElementChild!.textContent = 'Sure? There is no going back to Hard'; return; }
+      this.ctx.stakes.ease(); this.ctx.save(); this.standing();
+    });
+    return b;
   }
 
   private buildSettings() {
@@ -112,11 +128,24 @@ export class Menu {
     const seed = el('input', { attr: { type: 'text', maxlength: '40', autocomplete: 'off', spellcheck: 'false', placeholder: 'Any word or number, or leave it empty' } });
     const option = (mode: GameMode, title: string, text: string) => el('button', { class: 'mode', data: { mode }, attr: { type: 'button', 'aria-pressed': String(mode === this.mode) }, on: { click: () => { this.mode = mode; page.querySelectorAll<HTMLElement>('.mode').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode))); } } }, el('h3', {}, title), el('p', {}, text));
     seed.onkeydown = (e) => { if (e.code === 'Enter') create(); };
-    const create = () => this.hooks.newWorld({ seed: seed.value.trim(), mode: this.mode });
+    const create = () => this.hooks.newWorld({ seed: seed.value.trim(), mode: this.mode, difficulty: this.difficulty });
+    const level = (d: Difficulty) => el('button', { class: 'mode', data: { difficulty: d }, attr: { type: 'button', 'aria-pressed': String(d === this.difficulty) }, on: { click: () => { this.difficulty = d; page.querySelectorAll<HTMLElement>('[data-difficulty]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.difficulty === d))); } } }, el('h3', {}, RULES[d].name), el('p', {}, RULES[d].blurb));
     page.append(el('div', 'modes', option('story', 'Story', 'Five Sovereigns, one sun, and a voice in your chest.'), option('builder', 'Builder', 'Every block, flight, no enemies, no story.')),
+      el('div', 'modes', ...DIFFICULTIES.map(level)),
+      el('p', 'hint', 'Difficulty is for Story. Hard can be eased to Normal later. Normal cannot be made Hard.'),
       el('label', 'seed', el('span', {}, 'World seed'), seed),
       el('p', 'warning', 'There is only one world at a time. Making a new one deletes the current one for good: everything you built, carried and killed.'),
       el('div', 'pair', button(el('span', {}, 'Bury this world, start a new one'), 'act danger', create), this.backButton('Keep my world')));
+  }
+
+  private buildAgain() {
+    const page = el('div', { class: 'page', data: { name: 'again' } });
+    page.append(
+      el('p', 'warning', 'The same world, from the grave again. The story, the Sovereigns, quests and chests start over, and everything in the dark is stronger.'),
+      el('p', {}, 'You keep your level, skills, weapons, garbs, charms, rites, and everything at home. Your graves come back to you first.'),
+      el('p', {}, 'The forge goes one further each walk, up to +12. Ash and finds are richer. The Sovereigns remember what you said to them.'),
+      el('div', 'pair', button(el('span', {}, 'Walk it again'), 'act danger', () => this.hooks.again()), this.backButton('Not yet')));
+    $('standing').before(page);
   }
 
   get saved() { return this.hasSave; }

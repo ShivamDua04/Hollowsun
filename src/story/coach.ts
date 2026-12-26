@@ -116,10 +116,10 @@ export class Coach {
   lastWords(): string {
     const { ctx } = this, id = this.lostTo, r = ctx.rpg;
     this.tries++;
-    if (!id) return ['Half your ash is lying where you fell. Go and take it back.', 'Lanterns on the road refill your flasks and move the place you wake up.', 'Two of them at once? Step to one side, so that one is always in the other’s way.', 'Tap Shift through a blow, not away from it. Nothing touches you halfway.'][this.tries % 4];
+    if (!id) return ['Lanterns are safe. A strongbox at home is safer: what is in it is never left in a grave.', 'Lanterns on the road refill your flasks and move the place you wake up.', 'Two of them at once? Step to one side, so that one is always in the other’s way.', 'Tap Shift through a blow, not away from it. Nothing touches you halfway.'][this.tries % 4];
     const want = READY[id], blade = bestBlade(ctx), weak = [r.level < want.level ? `level ${want.level} (you are ${r.level})` : '', blade < want.blade ? `a +${want.blade} weapon (yours is +${blade})` : ''].filter(Boolean);
     // Advice about strength first, then every tell in turn.
-    if (weak.length && this.tries % 2) return `${SOVEREIGNS[id].name} is a fair fight at ${weak.join(' and ')}. You lost no ash. Come back stronger.`;
+    if (weak.length && this.tries % 2) return `${SOVEREIGNS[id].name} is a fair fight at ${weak.join(' and ')}. Pick up your grave at the gate, then come back stronger.`;
     return TELLS[id][Math.floor(this.tries / (weak.length ? 2 : 1)) % TELLS[id].length];
   }
 }

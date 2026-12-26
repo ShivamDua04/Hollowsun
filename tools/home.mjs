@@ -82,7 +82,9 @@ try {
     const c = game.ctx, p = c.player.pos; p.set(x + 7.5, y, z + 7.5); await step(0.2);
     for (let i = 0; i < 30 && !c.combat.dead; i++) { c.combat.defence.mercy = 0; c.combat.actor.takeDamage({ amount: 900, element: 'steel', source: null, kind: 'melee', parryable: false }); await step(0.2); }
     const died = c.combat.dead; game.respawn(); await step(0.3);
-    return { died, away: +Math.hypot(p.x - x - 0.5, p.z - z - 0.5).toFixed(1), y: p.y - y };
+    const out = { died, away: +Math.hypot(p.x - x - 0.5, p.z - z - 0.5).toFixed(1), y: p.y - y };
+    for (const g of [...c.rpg.graves]) { p.copy(g.pos); await step(0.2); } // what was carried waits where you fell
+    return out;
   }, at.hearth);
   check('you wake at the hearth', death.died && death.away < 3 && Math.abs(death.y) < 0.6, death);
   const walled = await g.js(async ([x, y, z]) => {

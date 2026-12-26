@@ -146,6 +146,7 @@ export class MapPanel {
     }
     const home = this.ctx.rpg.homestead.hearth;
     if (home) put(el('button', { class: 'site hearth', html: siteIcon('hearth'), attr: { type: 'button', 'aria-label': 'Your hearth' }, on: { click: () => this.home() } }, el('span', {}, 'Your hearth')), home.x, home.z);
+    for (const g of this.ctx.rpg.graves) put(el('div', { class: 'site grave', html: siteIcon('grave'), attr: { title: 'Your grave' } }, el('span', {}, 'Your grave')), g.pos.x, g.pos.z);
     if (q) put(el('div', { class: 'goal', html: siteIcon('quest') }), q.x, q.z);
     const me = el('div', { class: 'me', html: siteIcon('player') });
     (me.firstElementChild as SVGElement).style.transform = `rotate(${-p.yaw}rad)`;

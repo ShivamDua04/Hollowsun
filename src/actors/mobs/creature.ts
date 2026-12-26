@@ -99,6 +99,8 @@ export abstract class Creature extends Enemy {
   }
 
   get acting() { return !!this.script; }
+  /** Extra attackers the pack lets through at once. */
+  get packRoom() { return this.ctx.stakes.rules.crowd; }
   /** Starts a scripted action, replacing any other. */
   protected run(s: Script) { this.drop(); this.script = s; this.mood = 'attack'; s.next(); }
   /** A generator cannot be closed from inside itself, so a running one is closed after its step. */
@@ -215,7 +217,9 @@ export abstract class Creature extends Enemy {
 
   // --- Building blocks for attack scripts ---
 
+  /** Stands still for a while. On Hard every pause is shorter, so there is less time to punish it. */
   protected *wait(seconds: number, each?: (dt: number, t: number) => void): Script {
+    seconds *= this.ctx.stakes.rules.recovery;
     for (let t = 0; t < seconds;) {
       const dt = yield;
       t += dt;
