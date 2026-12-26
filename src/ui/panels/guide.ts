@@ -56,8 +56,11 @@ export function guidePages(ctx: Ctx, known: SovereignId[]): { name: string; page
         el('div', 'stuff', ...[...rpg.items.values()].filter((d) => d.kind === 'material').map((d) => el('div', { class: 'thing', data: { rarity: d.rarity } }, el('img', { attr: { src: rpg.icon(d.id), alt: '' } }), el('div', {}, el('h4', {}, `${d.name}`, el('small', {}, ` ${rpg.count(d.id)}`)), el('p', {}, [usedFor(d.id) && `For ${usedFor(d.id)}.`, foundOn(d.id) && `From ${foundOn(d.id)}.`].filter(Boolean).join(' ')))))),
       ] },
       { title: 'Dying', body: () => [
-        text('You wake at the last lantern you rested at, or at your hearth, with full flasks. Half your ash stays where you fell. Walk back and take it.'),
-        text('A Sovereign takes nothing. If you lose, you wake at the edge of the arena with your ash and full flasks, and can try again at once.'),
+        text('You wake at the last lantern you rested at, or at your hearth, with full flasks. Everything you carried that can be counted stays where you fell: all your ash and every material. Weapons, garbs, charms, keys, supplies and blocks stay with you.'),
+        text('It waits in a red flame, on your compass and your map. Walk into it to take it all back. If you fell into water or off the world, it waits at the last dry ground you stood on.'),
+        text(ctx.stakes.rules.graves > 1 ? `On ${ctx.stakes.rules.name} the world keeps ${ctx.stakes.rules.graves} graves for you. Die with that many waiting and the oldest is lost for good.` : `On ${ctx.stakes.rules.name} the world keeps one grave. Die again before you reach it and it is lost for good.`),
+        text('Lose to a Sovereign and your grave is left at the arena gate. You wake a short walk back, pick it up on the way in, and try again.'),
+        text('What is in a strongbox is never lost. Before a long trip or a hard fight, put what you cannot bear to lose in one at home.'),
       ] },
     ] },
     { name: 'Home', pages: [
@@ -66,7 +69,7 @@ export function guidePages(ctx: Ctx, known: SovereignId[]): { name: string; page
         rows([['Tab', 'Open your bag. Everything for a home is under Home, in Made by hand'], ['Right click', 'Set down what you hold'], ['Hold click', 'Mine it to take it back. Hold the Gravepick for speed'], ['E', 'Use what you have built']]),
         el('div', 'stuff', ...(['hearth', 'strongbox', 'trophy-stand'] as const).map((id) => el('div', 'thing', el('img', { attr: { src: rpg.icon(id), alt: '' } }), el('div', {}, el('h4', {}, rpg.items.get(id)!.name), costRow(ctx, rpg.recipes.find((r) => r.id === id)!.needs))))),
         text('The hearth comes first. Rest there to heal, fill your flasks and wake there when you die. It is on your map, and you can walk through the flame between it and any lit lantern. Only one burns at a time.'),
-        text('Put strongboxes within 16 blocks of it. Then Maren and Brother Ash can use what is inside, and you can stop carrying it all.'),
+        text('Put strongboxes within 16 blocks of it. Then Maren and Brother Ash can use what is inside, and you can stop carrying it all. Nothing in a strongbox is ever left in a grave.'),
         text('A trophy stand holds one weapon, exactly as it is. It can wait there until you want it.'),
       ] },
     ] },

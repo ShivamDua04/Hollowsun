@@ -4,8 +4,11 @@ import { Arena } from './arena';
 import { Boss, Minion } from './boss';
 import { Barrier } from './kit/props';
 import { Runner, over, type Script } from './kit/script';
+import { remembered } from '../../story/again';
 
 const WALL = 30;
+/** After a loss you wake this far back from the gate, and walk to the grave you left there. */
+const BACK = 14;
 
 /** One Sovereign fight from the first step into the arena to the last line. */
 export class Duel {
@@ -18,8 +21,10 @@ export class Duel {
   private lost = false; private won = false;
   private offs: (() => void)[] = [];
   private clock = 0;
-  /** Where the player last stood before stepping in. The next try starts here. */
+  /** Where the player last stood before stepping in. A loss leaves its grave here. */
   private gate: THREE.Vector3 | null = null;
+  /** A little farther out on the way in. The next try starts here. */
+  private back: THREE.Vector3 | null = null;
 
   constructor(private ctx: Ctx, readonly site: Site) {
     const id = site.sovereign ?? (site.id.slice(6) as SovereignId);
@@ -35,7 +40,8 @@ export class Duel {
     this.offs.push(
       ctx.events.on('playerDeath', () => { if (this.state === 'running' && !this.won) { this.lost = true; this.flow.run(this.defeat()); } }),
       ctx.events.on('respawn', () => {
-        if (this.lost && this.gate) { const p = ctx.player; p.pos.copy(this.gate); p.vel.set(0, 0, 0); p.yaw = Math.atan2(-(site.x - p.pos.x), -(site.z - p.pos.z)); p.pitch = 0; }
+        const wake = this.back ?? this.gate;
+        if (this.lost && wake) { const p = ctx.player; p.pos.copy(wake); p.vel.set(0, 0, 0); p.yaw = Math.atan2(-(site.x - p.pos.x), -(site.z - p.pos.z)); p.pitch = 0; }
         if (this.lost || this.state === 'running') this.end();
       }),
     );
@@ -87,8 +93,10 @@ export class Duel {
       boss.play(boss.entrance());
       yield 1.1;
     }
+    const memory = remembered((f) => ctx.flags.has(f), this.id);
+    if (memory) { boss.say(memory, 3.2); yield 2.4; }
     boss.engage(phase);
-    ctx.events.emit('sovereignEngaged', { id: this.id });
+    ctx.events.emit('sovereignEngaged', { id: this.id, gate: this.gate ?? undefined });
   }
 
   private *defeat(): Script {
@@ -140,7 +148,10 @@ export class Duel {
   update(dt: number) {
     const { ctx, boss } = this;
     if (!ctx.actors.list.includes(boss)) { this.end(); return; }
-    if (this.state === 'waiting') { const p = ctx.player; if (p.onGround && !ctx.combat.dead && this.arena.distance(p.pos) > Math.min(this.site.radius, 30) * 0.72 + 4) (this.gate ??= new THREE.Vector3()).copy(p.pos); }
+    if (this.state === 'waiting') {
+      const p = ctx.player, edge = Math.min(this.site.radius, 30) * 0.72 + 4, d = this.arena.distance(p.pos);
+      if (p.onGround && !p.inWater && !ctx.combat.dead && d > edge) { (this.gate ??= new THREE.Vector3()).copy(p.pos); if (d > edge + BACK) (this.back ??= new THREE.Vector3()).copy(p.pos); }
+    }
     if (this.state !== 'running') return;
     this.flow.tick(dt); this.wall.tick(dt);
     if (!this.barrier) return;

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { ELEMENT_COLOR, type Actor, type Ctx, type Damage } from '../core/contract';
 import type { Combat } from './combat';
 
-const PARRY = 0.24, PARRY_SPAM = 0.07;
+const PARRY_SPAM = 0.07;
 const DODGE_COST = 20, DODGE_TIME = 0.26, DODGE_FRAMES = 0.32, PERFECT = 0.24, AFTER_HIT = 0.4;
 const POISE = 30;
 const SHOT = new THREE.SphereGeometry(0.16, 10, 8), SHOT_GLOW = new THREE.MeshBasicMaterial({ color: 0xffe2b0 });
@@ -12,7 +12,7 @@ export class Defence {
   guarding = false;
   private held = false;
   private guardFor = 0;
-  private window = PARRY;
+  private window = 0;
   private sinceGuard = 9;
   private sincePress = 9;
   /** A parry was landed with this guard, so letting go is not mashing. */
@@ -41,7 +41,7 @@ export class Defence {
   guard(down: boolean) {
     this.held = down;
     if (!down) { this.stopGuard(); return; }
-    this.window = this.sinceGuard < 0.3 ? PARRY_SPAM : PARRY;
+    this.window = this.sinceGuard < 0.3 ? PARRY_SPAM : this.ctx.stakes.rules.parry;
     this.sincePress = 0;
     this.raise();
   }

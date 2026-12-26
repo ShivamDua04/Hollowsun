@@ -75,6 +75,8 @@ export abstract class Boss extends Enemy {
   private recent: string[] = [];
   private usedAt = new Map<string, number>();
   private ultAt = -1;
+  /** The last attack ran straight into this one. Never twice in a row. */
+  private chained = false;
   private ascending = false;
   private off: () => void;
 
@@ -155,8 +157,11 @@ export abstract class Boss extends Enemy {
     if (this.hp <= this.gate + 1 && this.phase < this.phases) { yield* this.ascend(); return; }
     this.track = 5;
     const wild = this.hp < this.maxHp * 0.12 ? 0.6 : 1;
-    yield* this.prowl((this.pauses[this.phase - 1] ?? 0.6) * wild * (0.8 + Math.random() * 0.4));
-    if (this.phase === this.phases && (this.ultAt < 0 ? this.hp < this.maxHp * (this.gates[this.phases - 2] * 0.8) : this.fightTime - this.ultAt > 55)) {
+    const rules = this.ctx.stakes.rules;
+    // On Hard it sometimes goes straight from one attack into the next, with no opening between.
+    if (!this.chained && Math.random() < rules.chain) this.chained = true;
+    else { this.chained = false; yield* this.prowl((this.pauses[this.phase - 1] ?? 0.6) * rules.recovery * wild * (0.8 + Math.random() * 0.4)); }
+    if (this.phase === this.phases && (this.ultAt < 0 ? this.hp < this.maxHp * (this.gates[this.phases - 2] * 0.8) : this.fightTime - this.ultAt > rules.ultimateEvery)) {
       this.ultAt = this.fightTime;
       this.steady = true;
       this.say(this.lines.ultimate, 3);
