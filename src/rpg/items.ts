@@ -2,6 +2,7 @@ import { WEAPON_CLASS, type Element, type ItemDef, type Rarity, type SovereignId
 import { BLOCKS } from '../blocks';
 import { CHARMS } from './charms';
 import { CONSUMABLES } from './consumables';
+import { FURNITURE } from './home/furniture';
 import type { PartialMods } from './mods';
 
 interface WeaponRow { name: string; rarity: Rarity; element: Element; damage: number; speed: number; poise: number; text: string; mods?: PartialMods }
@@ -75,6 +76,7 @@ function build(): ItemDef[] {
   for (const [id, name, rarity, description] of KEYS) out.push({ id, name, kind: 'key', rarity, description, stack: 1 });
   for (const c of CONSUMABLES) out.push({ id: c.id, name: c.name, kind: 'consumable', rarity: c.rarity, description: c.text, stack: c.stack, use: c.use });
   for (const c of CHARMS) out.push({ id: c.id, name: c.name, kind: 'charm', rarity: c.rarity, description: c.text, stack: 1 });
+  for (const f of FURNITURE) out.push({ id: f.id, name: f.name, kind: 'furniture', rarity: 'common', description: f.text, stack: 20 });
   for (const b of BLOCKS) if (b?.category) out.push({ id: blockItem(b.id), name: b.name, kind: 'block', rarity: 'common', description: b.light >= 8 ? 'Gives light.' : b.gravity ? 'Falls when nothing holds it up.' : '', stack: 250 });
   return out;
 }

@@ -75,13 +75,26 @@ export class MapPanel {
   /** Blocks per CSS pixel. */
   private get blocks() { return 1.7 / this.zoom * (900 / innerHeight); }
 
+  /** Everywhere that burns for the player: road lanterns, and the hearth at home. */
+  private get flames() { const h = this.ctx.rpg.homestead.hearth; return h ? [...this.story.lit, h.stand] : this.story.lit; }
+  private walk(to: { x: number; y: number; z: number }) {
+    const p = this.ctx.player.pos, here = this.flames.some((l) => Math.hypot(l.x - p.x, l.z - p.z) < 14);
+    if (Math.hypot(to.x - p.x, to.z - p.z) < 14) return el('p', 'hint', 'You are here. From this flame you can walk to any other.');
+    return here && !this.ctx.combat.inCombat ? button(el('span', {}, 'Walk through the flame'), 'act', () => this.travel(to)) : el('p', 'hint', 'Stand at a lit shrine or your hearth to walk from one flame to another.');
+  }
+
+  private home() {
+    const h = this.ctx.rpg.homestead.hearth, p = this.ctx.player.pos;
+    if (h) this.info.replaceChildren(el('h2', {}, 'Your hearth'), el('p', {}, `Home, ${Math.round(Math.hypot(h.x - p.x, h.z - p.z))} m away`), this.walk(h.stand));
+  }
+
   private legend(site: Site | null) {
     const p = this.ctx.player.pos, s = this.story, box: (HTMLElement | null)[] = [];
     if (site) {
-      const lit = s.lit.find((l) => Math.hypot(l.x - site.x, l.z - site.z) < site.radius + 12), here = s.lit.some((l) => Math.hypot(l.x - p.x, l.z - p.z) < 14);
+      const lit = s.lit.find((l) => Math.hypot(l.x - site.x, l.z - site.z) < site.radius + 12);
       box.push(el('h2', {}, site.name), el('p', {}, `${{ sanctuary: 'Sanctuary', arena: 'Court of a Sovereign', dungeon: 'Dungeon', shrine: lit ? 'Lit shrine' : 'Dark shrine', landmark: 'Landmark' }[site.kind]}, ${Math.round(Math.hypot(site.x - p.x, site.z - p.z))} m away`));
       if (site.kind !== 'sanctuary' && site.kind !== 'shrine') box.push(el('p', {}, `Danger ${roman(site.tier)}`));
-      if (lit) box.push(here && !this.ctx.combat.inCombat ? button(el('span', {}, 'Walk through the flame'), 'act', () => this.travel(lit)) : el('p', 'hint', 'Stand at a lit shrine to walk from one flame to another.'));
+      if (lit) box.push(this.walk(lit));
     } else {
       const q = s.trackedQuest;
       box.push(el('h2', {}, 'The dark'), q ? el('p', {}, `${q.title}. ${q.detail}`) : null, el('p', 'hint', 'Drag to move, scroll to zoom. Choose a place to read about it.'), button(el('span', {}, 'Find me'), 'act', () => { this.x = p.x; this.z = p.z; this.dirty = true; }));
@@ -131,6 +144,8 @@ export class MapPanel {
       const lit = v.kind === 'shrine' && s.lit.some((l) => Math.hypot(l.x - v.x, l.z - v.z) < v.radius + 12), done = v.sovereign && s.slain.has(v.sovereign);
       put(el('button', { class: `site ${v.kind}${lit ? ' lit' : ''}${done ? ' done' : ''}`, html: siteIcon(v.kind), attr: { type: 'button', 'aria-label': v.name }, on: { click: () => this.legend(v) } }, el('span', {}, v.name)), v.x, v.z);
     }
+    const home = this.ctx.rpg.homestead.hearth;
+    if (home) put(el('button', { class: 'site hearth', html: siteIcon('hearth'), attr: { type: 'button', 'aria-label': 'Your hearth' }, on: { click: () => this.home() } }, el('span', {}, 'Your hearth')), home.x, home.z);
     if (q) put(el('div', { class: 'goal', html: siteIcon('quest') }), q.x, q.z);
     const me = el('div', { class: 'me', html: siteIcon('player') });
     (me.firstElementChild as SVGElement).style.transform = `rotate(${-p.yaw}rad)`;

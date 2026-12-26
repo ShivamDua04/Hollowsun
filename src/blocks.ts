@@ -40,6 +40,8 @@ export interface Block {
   /** Falls when unsupported. */
   gravity: boolean;
   category: 'Nature' | 'Building' | 'Colour' | 'Decoration' | null;
+  /** Selection box, where the shape does not say enough. */
+  hit?: readonly number[];
 }
 
 export interface ThinBox { from: readonly [number, number, number]; to: readonly [number, number, number]; layer: number; lit: boolean }
@@ -157,6 +159,15 @@ export const CHARM = def(87, 'charm', 'Paper Charm', 'paper_screen', {
   boxes: [thin('paper_screen', [5, 3, 7.5], [11, 16, 8.5]), thin('cursed_cloth', [7, 5, 7.2], [9, 13, 8.8])],
 });
 
+// --- Furniture: these hold the cell, the light and the pick's attention. The model itself comes from rpg/home. ---
+const seat = (id: number, key: string, name: string, tex: Tile, height: number, o: Opts = {}) => def(id, key, name, tex, { shape: 'thin', hardness: 0.8, category: null, hit: [0.04, 0, 0.04, 0.96, height, 0.96], ...o });
+export const HEARTH = seat(88, 'hearth', 'Hearth', 'blackstone', 0.95, { light: 14 });
+export const COLD_HEARTH = seat(89, 'cold_hearth', 'Cold Hearth', 'blackstone', 0.95);
+export const STRONGBOX = seat(90, 'strongbox', 'Strongbox', 'dark_planks', 0.85, { sound: 'wood' });
+export const TROPHY_STAND = seat(91, 'trophy_stand', 'Trophy Stand', 'blackstone', 0.7);
+/** Only its owner can move it: powers, water and sand leave it alone. */
+export const isFurniture = (id: number) => id >= HEARTH && id <= TROPHY_STAND;
+
 export function blockId(key: string): number {
   const id = byKey.get(key);
   if (id === undefined) throw new Error(`Unknown block: ${key}`);
@@ -200,7 +211,8 @@ for (const b of BLOCKS) {
 
 /** Selection/ray box for a block as [x0, y0, z0, x1, y1, z1] in 0..1. */
 export function hitBox(id: number): readonly number[] {
-  const s = BLOCKS[id].shape;
+  const { shape: s, hit } = BLOCKS[id];
+  if (hit) return hit;
   if (s === 'plant') return [0.15, 0, 0.15, 0.85, 0.75, 0.85];
   if (s === 'torch') return [0.38, 0, 0.38, 0.62, 0.65, 0.62];
   if (s === 'thin') return [0.25, 0, 0.25, 0.75, 1, 0.75];

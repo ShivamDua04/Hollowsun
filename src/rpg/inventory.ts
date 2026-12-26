@@ -5,11 +5,11 @@ import { ITEMS } from './items';
 export const HOTBAR = 9, SLOTS = 36;
 type Slot = ItemStack | null;
 
-const limit = (id: ItemId) => ITEMS.get(id)?.stack ?? 1;
+export const limit = (id: ItemId) => ITEMS.get(id)?.stack ?? 1;
 /** Stacks merge only if nothing on them would be lost. */
-const plain = (s: ItemStack) => !s.level && !s.enchants?.length;
+export const plain = (s: ItemStack) => !s.level && !s.enchants?.length;
 /** Things you reach for go to the hotbar first; the rest goes straight to the bag. */
-const handy = (id: ItemId) => { const k = ITEMS.get(id)?.kind; return k === 'weapon' || k === 'tool' || k === 'consumable' || k === 'block'; };
+const handy = (id: ItemId) => { const k = ITEMS.get(id)?.kind; return k === 'weapon' || k === 'tool' || k === 'consumable' || k === 'block' || k === 'furniture'; };
 
 /** Slot arithmetic with no side effects, so it can be tested on its own. */
 export class Inventory {
@@ -88,7 +88,7 @@ export class Inventory {
 
   /** Merges stacks and orders the bag by kind. The hotbar is left alone. */
   sort() {
-    const order = ['weapon', 'charm', 'consumable', 'tool', 'material', 'key', 'block'];
+    const order = ['weapon', 'charm', 'consumable', 'tool', 'material', 'key', 'furniture', 'block'];
     const bag = this.slots.splice(HOTBAR).filter((s): s is ItemStack => !!s);
     const merged: ItemStack[] = [];
     for (const s of bag) {

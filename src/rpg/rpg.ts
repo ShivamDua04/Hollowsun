@@ -11,6 +11,7 @@ import { ENCHANTS, ENCHANT_BY_ID } from './enchants';
 import type { RpgHost } from './host';
 import { itemIcon } from './icons';
 import { itemArt } from './art/paint';
+import { Homestead, type SavedHomestead } from './home/homestead';
 import { HOTBAR, Inventory, SLOTS } from './inventory';
 import { ITEMS, SOVEREIGN_RELIC, SOVEREIGN_WEAPON, blockItem } from './items';
 import { noMods, type PartialMods } from './mods';
@@ -31,6 +32,7 @@ interface Saved {
   forged: number; crafted: string[]; slain: SovereignId[]; seen: ItemId[]; home: [number, number, number] | null;
   misses: Record<string, number>; placed: string[]; ground: SavedPickup[]; remains: SavedRemains | null;
   procs: { wickReady?: boolean };
+  homestead: SavedHomestead;
   /** Items this version does not know, kept so a newer one can hand them back. */
   unknown: ItemStack[];
 }
@@ -50,6 +52,7 @@ export class Rpg implements RpgHost, StatSource {
   readonly charms: Slot[] = [null, null, null];
   readonly stats: PlayerStats = newStats();
   readonly buffs = new Map<string, Buff>();
+  readonly homestead: Homestead;
   selected = 0; level = 1; xp = 0; ash = 0;
   home: THREE.Vector3 | null = null;
 
@@ -91,15 +94,19 @@ export class Rpg implements RpgHost, StatSource {
       loot: (type, tier, at) => this.openChest(type, tier, at),
       found: (m) => this.lanternFound(m), rest: (m) => this.rest(m),
     });
+    this.homestead = new Homestead(ctx, {
+      rest: () => { this.recover(); ctx.save(); }, wake: (at) => this.wakeAt(at),
+      spend: (id) => this.free || this.take(id), drop: (id, at) => this.pickups.item(id, 1, at, { force: 0.45, wait: 0.25 }), changed: () => this.refresh(),
+    });
     this.remains = new Remains(ctx, (ash, at) => this.reclaim(ash, at));
     ctx.scene.add(this.glow.mesh);
-    this.stock();
+    this.outfit();
     this.listen();
     this.refresh();
     if (import.meta.env.DEV) void import('./validate').then((v) => { for (const line of v.validateData()) console.error('Item data:', line); });
   }
 
-  private stock() {
+  private outfit() {
     const put = (i: number, id: ItemId, count: number) => { this.slots[i] = { id, count }; };
     if (this.free) {
       put(0, 'gravebrand', 1); put(1, 'gravepick', 1);
@@ -114,7 +121,7 @@ export class Rpg implements RpgHost, StatSource {
   private listen() {
     const { events } = this.ctx;
     events.on('kill', (e) => { if (e.byPlayer) this.slew(e.actor); });
-    events.on('blockBroken', (e) => this.mined(e));
+    events.on('blockBroken', (e) => { this.mined(e); this.homestead.broken(e.x, e.y, e.z); });
     events.on('blockPlaced', (e) => {
       if (!hasFinds(e.id) || this.free) return;
       if (this.placed.size >= MAX_PLACED) this.placed.delete(this.placed.values().next().value!);
@@ -140,6 +147,7 @@ export class Rpg implements RpgHost, StatSource {
   get slain() { return this.fallen.size; }
 
   count(id: ItemId) { return this.bag.count(id); }
+  stock(id: ItemId) { return this.count(id) + this.homestead.stored(id); }
   owns(id: ItemId) { return this.count(id) > 0 || this.wears(id); }
   wears(id: string) { return this.charms.some((c) => c?.id === id); }
 
@@ -235,11 +243,14 @@ export class Rpg implements RpgHost, StatSource {
 
   // --- Crafting -------------------------------------------------------------
 
-  private canPay(needs: readonly { id: ItemId; count: number }[]) { return this.free || needs.every((n) => this.count(n.id) >= n.count); }
-  private pay(needs: readonly { id: ItemId; count: number }[]) { if (!this.free) for (const n of needs) this.take(n.id, n.count); }
+  private canPay(needs: readonly { id: ItemId; count: number }[]) { return this.free || needs.every((n) => this.stock(n.id) >= n.count); }
+  /** The bag pays first, then the strongboxes at home. */
+  private pay(needs: readonly { id: ItemId; count: number }[]) {
+    if (!this.free) for (const n of needs) { const own = Math.min(n.count, this.count(n.id)); this.take(n.id, own); this.homestead.draw(n.id, n.count - own); }
+  }
   /** "2 Ember Core, 40 ash", listing only what is still missing. */
   private missing(ash: number, needs: readonly { id: ItemId; count: number }[]) {
-    const out = needs.filter((n) => this.count(n.id) < n.count).map((n) => `${n.count - this.count(n.id)} ${ITEMS.get(n.id)!.name}`);
+    const out = needs.filter((n) => this.stock(n.id) < n.count).map((n) => `${n.count - this.stock(n.id)} ${ITEMS.get(n.id)!.name}`);
     if (this.ash < ash) out.push(`${ash - this.ash} ash`);
     return `You still need ${out.join(', ')}.`;
   }
@@ -498,6 +509,14 @@ export class Rpg implements RpgHost, StatSource {
     this.addXp(Math.round(30 * tierScale(m.tier)));
   }
   private rest(m: Marker) {
+    this.recover();
+    this.wakeAt(this.ctx.player.pos);
+    this.ctx.events.emit('shrineRest', { id: m.id });
+    this.ctx.save();
+  }
+  private wakeAt(at: THREE.Vector3) { this.home = at.clone(); return this.ctx.respawnAt(this.home); }
+  /** Everything that a rest does, wherever it is taken. */
+  private recover() {
     const { ctx } = this;
     ctx.combat.freeze(0.7);
     ctx.hero.play('interact', { speed: 0.6 });
@@ -505,10 +524,7 @@ export class Rpg implements RpgHost, StatSource {
     this.fillFlasks();
     ctx.post.flash(0xffa040, 0.35, 0.8);
     ctx.audio.sfx('shrine'); ctx.audio.sfx('heal');
-    this.home = ctx.player.pos.clone();
-    ctx.respawnAt(this.home);
-    ctx.events.emit('shrineRest', { id: m.id });
-    ctx.save();
+    ctx.events.emit('rested', {});
   }
   private fillFlasks() {
     const extra = this.slots.filter((s) => s?.id === FLASK);
@@ -539,6 +555,7 @@ export class Rpg implements RpgHost, StatSource {
     this.glow.begin(this.ctx.time);
     this.pickups.update(dt, this.glow);
     this.props.update(dt, this.glow);
+    this.homestead.update(dt, this.glow);
     this.remains.update(this.glow);
     this.glow.end();
     this.procs.observe();
@@ -552,7 +569,7 @@ export class Rpg implements RpgHost, StatSource {
       level: this.level, xp: this.xp, ash: this.ash + this.pickups.pendingAsh, bonusPoints: this.bonusPoints, ranks: Object.fromEntries(this.ranks),
       forged: this.forged, crafted: [...this.crafted], slain: [...this.fallen], seen: [...this.seen], home: this.home ? [this.home.x, this.home.y, this.home.z] : null,
       misses: this.luck.misses, placed: [...this.placed], ground: this.pickups.serialize(), remains: this.remains.serialize(),
-      procs: this.procs.serialize(), unknown: this.unknown,
+      procs: this.procs.serialize(), unknown: this.unknown, homestead: this.homestead.serialize(),
     };
   }
 
@@ -583,6 +600,7 @@ export class Rpg implements RpgHost, StatSource {
     this.procs.restore(d.procs);
     this.pickups.restore((d.ground ?? []).filter((g) => ITEMS.has(g.id)));
     this.remains.restore(d.remains);
+    this.homestead.restore(d.homestead, arrive);
     // Items unknown when this was saved may be known now.
     for (const s of d.unknown ?? []) {
       const i = ITEMS.has(s.id) ? this.bag.freeSlot(false) : -1;

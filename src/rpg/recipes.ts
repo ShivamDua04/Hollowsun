@@ -13,11 +13,17 @@ const make = (station: Recipe['station'], out: string, count: number, needs: Nee
 const hand = make.bind(null, 'hand'), forge = make.bind(null, 'forge'), altar = make.bind(null, 'altar');
 
 /** Sovereign charms appear once you hold what they left behind. */
-const relicFound = (s: SovereignId): Recipe['unlocked'] => (ctx) => ctx.mode === 'builder' || ctx.rpg.count(SOVEREIGN_RELIC[s]!) > 0;
+const relicFound = (s: SovereignId): Recipe['unlocked'] => (ctx) => ctx.mode === 'builder' || ctx.rpg.stock(SOVEREIGN_RELIC[s]!) > 0;
 /** Some work is beyond Maren until the first Sovereign falls. */
 const afterFirstSovereign: Recipe['unlocked'] = (ctx) => ctx.mode === 'builder' || host(ctx).slain > 0;
 
 export const RECIPES: Recipe[] = [
+  // A place of your own, by hand
+  hand('hearth', 1, { '#stone': 12, '#dark_planks': 4, cinder: 2 }),
+  hand('hearth', 1, { '#blackstone': 12, '#dark_planks': 4, cinder: 2 }, { id: 'hearth-blackstone' }),
+  hand('strongbox', 1, { '#dark_planks': 8, 'hollow-iron': 1 }),
+  hand('trophy-stand', 1, { '#dark_planks': 4, 'bone-shard': 3 }),
+
   // Building, by hand
   hand('#dark_planks', 4, { '#crimson_log': 1 }),
   hand('#dark_planks', 4, { '#pale_log': 1 }, { id: 'dark_planks-pale' }),

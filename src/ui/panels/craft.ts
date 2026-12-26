@@ -3,7 +3,7 @@ import { button, el } from '../dom';
 import { elementColor } from '../icons';
 import { costRow, itemCard, nameOf, roman } from './items';
 
-const SHELVES: [name: string, kinds: ItemDef['kind'][]][] = [['Arms', ['weapon', 'tool']], ['Charms', ['charm']], ['Supplies', ['consumable', 'key', 'material']], ['Blocks', ['block']]];
+const SHELVES: [name: string, kinds: ItemDef['kind'][]][] = [['Home', ['furniture']], ['Arms', ['weapon', 'tool']], ['Charms', ['charm']], ['Supplies', ['consumable', 'key', 'material']], ['Blocks', ['block']]];
 
 /** Recipes for one station, in shelves. What you can make now comes first. */
 export class Recipes {
@@ -48,7 +48,7 @@ export class Forge {
     this.recipes.paint();
     this.root.replaceChildren(bench(ctx, this.slot, (i) => { this.slot = i; this.paint(); }, (slot) => {
       const s = r.slots[slot]!, level = s.level ?? 0, cost = r.upgradeCost(slot), top = !cost.ash && !cost.needs.length;
-      const ok = !top && r.ash >= cost.ash && cost.needs.every((n) => r.count(n.id) >= n.count), now = r.weaponDamage(slot), next = r.weaponDamage(slot, level + 1);
+      const ok = !top && r.ash >= cost.ash && cost.needs.every((n) => r.stock(n.id) >= n.count), now = r.weaponDamage(slot), next = r.weaponDamage(slot, level + 1);
       return el('div', 'work', itemCard(ctx, s, slot), ...(top ? [el('p', 'hint', 'This blade cannot be made any better. You can.')] : [
         el('div', 'step', el('h4', {}, `Temper to +${level + 1}`), el('p', 'better', `Damage ${Math.round(now)} `, el('b', {}, `to ${Math.round(next)}`)), costRow(ctx, cost.needs, cost.ash)),
         button(el('span', {}, ok ? 'Strike' : 'Not enough'), `act${ok ? '' : ' off'}`, () => { if (r.upgradeWeapon(slot)) { ctx.audio.sfx('craft'); this.paint(); } else ctx.audio.sfx('denied'); })]));
@@ -66,7 +66,7 @@ export class Altar {
       const s = r.slots[slot]!, used = s.enchants?.length ?? 0, room = r.enchantSlots(slot);
       const list = r.enchants.map((e) => {
         const now = s.enchants?.find((x) => x.id === e.id)?.level ?? 0, full = now >= e.maxLevel, cost = r.enchantCost(slot, e.id), needs = full ? [] : r.enchantNeeds(slot, e.id), crowded = !now && used >= room;
-        const ok = !full && !crowded && r.ash >= cost && needs.every((n) => r.count(n.id) >= n.count);
+        const ok = !full && !crowded && r.ash >= cost && needs.every((n) => r.stock(n.id) >= n.count);
         const b = button([el('i', 'dot'), el('div', {}, el('h4', {}, `${e.name} ${roman(Math.min(e.maxLevel, now + 1))}`), el('p', {}, e.description), full ? null : costRow(ctx, needs, cost)), el('b', {}, full ? 'Bound' : now ? roman(now) : '')], `rune${ok ? '' : ' off'}${now ? ' bound' : ''}`, () => {
           if (r.enchant(slot, e.id)) { ctx.audio.sfx('enchant'); this.paint(); } else ctx.audio.sfx('denied');
         });

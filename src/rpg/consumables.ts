@@ -82,7 +82,7 @@ export const CONSUMABLES: ConsumableDef[] = [
       ctx.actors.damageArea('player', at, 7, { amount: 10 * ctx.rpg.stats.rite, element: 'frost', source: ctx.combat.actor, kind: 'rite', poise: 25, status: { kind: 'frozen', seconds: 2.5 } });
       return true;
     } },
-  { id: 'homeward-candle', name: 'Homeward Candle', rarity: 'common', stack: 10, text: 'Light it and close your eyes. Returns you to the last lantern you rested at.',
+  { id: 'homeward-candle', name: 'Homeward Candle', rarity: 'common', stack: 10, text: 'Light it and close your eyes. Returns you to the last place you rested.',
     use(ctx) {
       if (ctx.combat.inCombat) return refuse(ctx, 'Something is watching. The wick will not take.');
       const { home } = host(ctx);
