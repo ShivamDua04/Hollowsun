@@ -2,7 +2,7 @@
 
 ![The HOLLOWSUN title screen](docs/media/title.jpg)
 
-### [Play it now in your browser](https://shivamdua04.github.io/hollowsun/)
+### [Play it now in your browser](https://shivamdua04.github.io/Hollowsun/)
 
 Free, nothing to install. You need a computer with a keyboard and mouse or a controller, and a recent Chrome, Edge or Firefox.
 
@@ -13,7 +13,7 @@ Made with TypeScript and Three.js. Everything is generated in code, with no down
 |---|---|---|
 | ![Fighting Goroth in his furnace](docs/media/goroth.jpg) | ![Raijuna's storm closing in](docs/media/raijuna.jpg) | ![Kagerou's cut crossing her arena](docs/media/kagerou.jpg) |
 
-**Played it?** Choose **Send feedback** in the pause menu, or [open an issue](https://github.com/ShivamDua04/hollowsun/issues/new/choose). One honest line about where you got stuck or bored helps more than a star.
+**Played it?** Choose **Send feedback** in the pause menu, or [open an issue](https://github.com/ShivamDua04/Hollowsun/issues/new/choose). One honest line about where you got stuck or bored helps more than a star.
 
 ## Run it on your own computer
 
@@ -21,7 +21,7 @@ You need a computer with a keyboard and mouse (Mac, Windows or Linux), Google Ch
 
 1. **Get the game.** On GitHub, press the green **Code** button.
    - Easiest: **Download ZIP**, then unzip it anywhere.
-   - Or, with Git: `git clone https://github.com/ShivamDua04/hollowsun.git hollowsun`
+   - Or, with Git: `git clone https://github.com/ShivamDua04/Hollowsun.git hollowsun`
 2. **Start it.**
    - **Mac:** double-click `Play.command`. The first time, macOS may refuse to open it: right-click it, choose **Open**, then **Open** again.
    - **Windows:** double-click `Play.bat`. If Windows warns you, choose **More info**, then **Run anyway**.
