@@ -2,7 +2,7 @@
 # Needs Settings > Pages > Source set to "GitHub Actions" once.
 name: Play online
 on:
-  push: { branches: [main] }
+  push: { branches: [main, 'daily/**'] }
   pull_request:
   workflow_dispatch:
 permissions: { contents: read }
