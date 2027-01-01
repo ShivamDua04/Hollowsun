@@ -41,6 +41,8 @@ export class Menu {
   constructor(private ctx: Ctx, private hooks: UiHooks) {
     $('logo').append(paintEclipse(), paintTitle());
     if (Math.random() < 0.4) $('tagline').textContent = TAGLINES[1 + Math.floor(Math.random() * 2)];
+    // A phone or tablet with nothing plugged in. A controller can still be connected, so the game stays playable.
+    if (!matchMedia('(any-pointer: fine)').matches) $('tagline').textContent = 'Needs a keyboard or controller.';
     this.play.onclick = () => hooks.play();
     $('quit').onclick = () => hooks.quit();
     $('feedback').onclick = () => { open(feedbackUrl(), '_blank', 'noopener'); };

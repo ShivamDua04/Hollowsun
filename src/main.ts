@@ -777,10 +777,13 @@ function seedFrom(text: string): number {
   return h >>> 1;
 }
 
-const game = new Game();
 declare global { interface Window { game: Game } }
-window.game = game;
-game.start().catch((e) => {
+// Creating the game already fails where the browser has no 3D graphics, so that is caught too.
+try {
+  window.game = new Game();
+  await window.game.start();
+} catch (e) {
   console.error(e);
   document.getElementById('tagline')!.textContent = 'The game could not start. Try the latest Chrome or Safari with hardware acceleration on.';
-});
+  for (const b of document.querySelectorAll<HTMLElement>('#menu nav button')) b.hidden = true;
+}

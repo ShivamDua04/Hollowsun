@@ -19,7 +19,8 @@ jobs:
         uses: actions/upload-pages-artifact@v5
         with: { path: dist }
   deploy:
-    if: github.ref == 'refs/heads/main'
+    # Free accounts can only publish public repositories.
+    if: github.ref == 'refs/heads/main' && !github.event.repository.private
     needs: build
     runs-on: ubuntu-latest
     permissions: { pages: write, id-token: write }
