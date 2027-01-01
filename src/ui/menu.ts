@@ -10,6 +10,7 @@ import { fillNight } from './night';
 import { TRIAL } from '../modes/trial';
 import { ControlsPage } from '../controls/page';
 import { binds } from '../controls/keys';
+import { feedbackUrl } from '../report/feedback';
 import { PRESETS, QUALITIES, choose } from '../controls/quality';
 
 type Page = 'main' | 'settings' | 'controls' | 'new' | 'again' | 'restore' | 'night';
@@ -42,6 +43,7 @@ export class Menu {
     if (Math.random() < 0.4) $('tagline').textContent = TAGLINES[1 + Math.floor(Math.random() * 2)];
     this.play.onclick = () => hooks.play();
     $('quit').onclick = () => hooks.quit();
+    $('feedback').onclick = () => { open(feedbackUrl(), '_blank', 'noopener'); };
     for (const b of this.root.querySelectorAll<HTMLElement>('[data-open]')) b.onclick = () => this.go(b.dataset.open as Page);
     this.play.after(this.again, this.night);
     this.buildSettings(); this.buildControls(); this.buildNew(); this.buildAgain(); this.buildRestore();

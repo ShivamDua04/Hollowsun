@@ -4,11 +4,11 @@ Thanks for helping. This page is everything you need to make a change and get it
 
 ## 1. Set up once
 
-1. Ask the owner to add you to the repository (you need a free GitHub account), and accept the email invite.
+1. Fork the repository on GitHub (you need a free account). If the owner has added you to it, you can skip the fork.
 2. Install [Git](https://git-scm.com), [Node.js 22 or newer](https://nodejs.org) (LTS) and Google Chrome. [VS Code](https://code.visualstudio.com) is a good editor; its Source Control panel can do every Git step below with buttons.
 3. Get the code and its libraries:
 
-        git clone https://github.com/ShivamDua04/Project.git hollowsun
+        git clone https://github.com/YOUR-NAME/hollowsun.git
         cd hollowsun
         npm install
         npm run dev

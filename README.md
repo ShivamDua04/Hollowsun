@@ -1,15 +1,27 @@
 # HOLLOWSUN
 
+![The HOLLOWSUN title screen](docs/media/title.jpg)
+
+### [Play it now in your browser](https://shivamdua04.github.io/hollowsun/)
+
+Free, nothing to install. You need a computer with a keyboard and mouse or a controller, and a recent Chrome, Edge or Firefox.
+
 A dark anime sword-fighting game in a world you can cut apart: dungeons, powers, homes, and six Sovereigns who ate the sun.
 Made with TypeScript and Three.js. Everything is generated in code, with no downloaded art or sound. For the story and features, read [SUMMARY.md](SUMMARY.md).
 
-## Play it on your computer
+| Goroth, the Furnace Saint | Raijuna, Bride of the Storm | Kagerou, the Thousandth Cut |
+|---|---|---|
+| ![Fighting Goroth in his furnace](docs/media/goroth.jpg) | ![Raijuna's storm closing in](docs/media/raijuna.jpg) | ![Kagerou's cut crossing her arena](docs/media/kagerou.jpg) |
+
+**Played it?** Choose **Send feedback** in the pause menu, or [open an issue](https://github.com/ShivamDua04/hollowsun/issues/new/choose). One honest line about where you got stuck or bored helps more than a star.
+
+## Run it on your own computer
 
 You need a computer with a keyboard and mouse (Mac, Windows or Linux), Google Chrome, Edge or Firefox, and **Node.js 22 or newer** (free, the LTS version from [nodejs.org](https://nodejs.org)).
 
 1. **Get the game.** On GitHub, press the green **Code** button.
    - Easiest: **Download ZIP**, then unzip it anywhere.
-   - Or, with Git: `git clone https://github.com/ShivamDua04/Project.git hollowsun`
+   - Or, with Git: `git clone https://github.com/ShivamDua04/hollowsun.git hollowsun`
 2. **Start it.**
    - **Mac:** double-click `Play.command`. The first time, macOS may refuse to open it: right-click it, choose **Open**, then **Open** again.
    - **Windows:** double-click `Play.bat`. If Windows warns you, choose **More info**, then **Run anyway**.
@@ -32,7 +44,7 @@ Saves live in your browser, tied to that address: use the same browser each time
 
 ## Reporting a problem
 
-Press **F8** (on a Mac laptop, **fn + F8**) the moment something looks or feels wrong, anywhere: in a fight, in a menu, on the death screen. The game pauses and asks for one line ("the Goroth fight felt unfair"). Enter saves the report, Esc saves it without a line. Your browser downloads one file, `hollowsun-report-<date>.json`. Send that file to whoever makes the game.
+Press **F8** (on a Mac laptop, **fn + F8**) the moment something looks or feels wrong, anywhere: in a fight, in a menu, on the death screen. The game pauses and asks for one line ("the Goroth fight felt unfair"). Enter saves the report, Esc saves it without a line. Your browser downloads one file, `hollowsun-report-<date>.json`. Then choose **Send feedback** in the pause menu: it opens a GitHub issue that starts from your line, and you drag the file in. You need a free GitHub account to post it, and issues are public.
 
 It holds a picture of the screen, your whole save, your settings, which build you play, your browser and graphics chip, the frame rate, where you stand and what is around you, the last minute of what happened, and any errors. Nothing is sent anywhere by itself.
 

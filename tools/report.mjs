@@ -58,6 +58,11 @@ try {
   const box = await g.js(() => ({ hidden: document.getElementById('report').hidden, toast: toasts.at(-1) ?? '' }));
   check('then it closes and says where the file went', box.hidden && /Report saved as hollowsun-report-/.test(box.toast), box);
 
+  // Send feedback opens a GitHub issue that starts from the note. The page is stubbed: nothing leaves this computer.
+  const url = await g.js(() => { let to = ''; const real = window.open; window.open = (u) => { to = String(u); return null; }; document.getElementById('feedback').click(); window.open = real; return to; });
+  const issue = new URL(url || 'about:blank');
+  check('Send feedback starts an issue from the note', /^\/[^/]+\/[^/]+\/issues\/new$/.test(issue.pathname) && issue.hostname === 'github.com' && issue.searchParams.get('title') === r.note && issue.searchParams.get('body').includes(r.build) && /hollowsun-report-.*\.json/.test(issue.searchParams.get('body')), url);
+
   // Esc skips the note; the death screen reports too.
   const skipped = await report(g, '', 'Escape');
   await g.js(async () => { const c = game.ctx; c.ui.show('play'); for (let i = 0; i < 40 && !c.combat.dead; i++) { c.combat.defence.mercy = 0; c.combat.defence.dodgeFor = 9; c.combat.actor.takeDamage({ amount: 900, element: 'steel', source: null, kind: 'melee', parryable: false }); await step(0.1); } });

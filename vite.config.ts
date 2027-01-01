@@ -13,5 +13,6 @@ export default defineConfig({
   base: './',
   worker: { format: 'es' },
   build: { target: 'es2022', chunkSizeWarningLimit: 1500 },
-  define: { __BUILD__: JSON.stringify(build()) },
+  // GitHub Actions names the repository it builds, so a fork's feedback goes to the fork.
+  define: { __BUILD__: JSON.stringify(build()), __REPO__: JSON.stringify(process.env.GITHUB_REPOSITORY ?? 'ShivamDua04/hollowsun') },
 });

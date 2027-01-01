@@ -62,7 +62,7 @@ button:focus-visible, input:focus-visible { outline: .14rem solid var(--gold); o
 #play { font-size: 2.5rem !important; font-weight: 700 !important; color: var(--bone) !important; }
 #play:disabled { font-size: 1.55rem !important; color: var(--dim) !important; cursor: default; font-variant-numeric: tabular-nums; }
 #play i { position: absolute; left: 1.2rem; bottom: 0; width: 18rem; height: .16rem; background: var(--crimson); transform: scaleX(0); transform-origin: 0 50%; }
-[data-screen=title] #quit { display: none; }
+[data-screen=title] :is(#quit, #feedback) { display: none; }
 #standing { position: absolute; right: 6vw; bottom: 9vh; width: 23rem; display: grid; gap: .5rem; text-align: right; }
 [data-screen=title] #standing, #menu:not([data-page=main]) #standing { display: none; }
 #standing .ease { justify-self: end; font: 600 1rem/1.3 var(--sans); color: var(--dim); text-decoration: underline; } #standing .ease:is(:hover, :focus-visible) { color: var(--bone); outline: none; }

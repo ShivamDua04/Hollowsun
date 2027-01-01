@@ -2,6 +2,7 @@ import type * as THREE from 'three';
 import type { Actor, Ctx } from '../core/contract';
 import { encode, fileName, REPORT_FORMAT, type World } from './backup';
 import { binds } from '../controls/keys';
+import { remember } from './feedback';
 import type { Journal } from './journal';
 
 /** What the report needs from the game, which main.ts provides. */
@@ -90,7 +91,8 @@ export class Reporter {
     a.download = name;
     a.click();
     URL.revokeObjectURL(a.href);
-    this.hooks.ctx.ui.toast(`Report saved as ${name}. Send it to whoever makes the game.`);
+    remember(note, name);
+    this.hooks.ctx.ui.toast(`Report saved as ${name}. To send it, choose Send feedback in the pause menu.`);
   }
 
   private gather(): Record<string, unknown> {
